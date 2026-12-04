@@ -3728,3 +3728,10 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - **Nostrapedia:** a new companions entry, **Catharsis Spawn** (Chapter IV, once you've anointed one), with the Spawn model, how they're made yours in Ulmira Maltez, and *Alignment: Chaotic Evil (−100) · Chaotic Good once swayed to neutral or good*. Every Spawn in your crew also gets a file of its own, with the same alignment rule.
 - **Their own voice in a fight:** Spawn have their own combat chatter (*"FRESH MEAT! Scatter, scatter, it's more fun when you scatter!"*), a good set once they turn, instead of the Pontifex's lines.
 - A Spawn isn't darkened or "corrupted" like a Pontifex as it goes deeper into evil: it already looks the part.
+
+### Anointing Catharsis Spawn in Chapters III and V
+- **Chapter III, at war with the Catharsis:** beat one of their governors (taking their world), or Lord Zark in his hall, and you can **anoint one of the brood**. It rises as a Catharsis Spawn (Chaotic Evil, −100) and waits for you in Ulmira Maltez, the same as one anointed aboard the Jewel. **Not recommended:** the Catharsis are the Grek Empire's puppet in Chapter III, so the Grek come in to defend them, and to win you'd face Archamus and Am-Grek at once. The Diplomacy warning before you declare now says so, and says Spawn can be anointed in that war.
+- **Chapter V, resident empires ruled by a Spawn:** beat the Spawn ruling a resident empire, and one of its brood can be anointed, as a Pontifex's or a Sister's guard can.
+- **Spawn residents:** a Spawn you make a resident (Diplomacy → Crew) now lives in the world as a Catharsis Spawn (its own body and colour, *Catharsis Spawn* as its species), instead of as a Pontifex. If it founds and rules an empire, you face it as a Spawn.
+- One Spawn waits for you at a time wherever it was anointed; if one is already waiting, the choice says so.
+- Code: `spawnAnoint()` (shared with the Jewel), `spawnTroopChoice()`, `spawnWarCh3()`; residents `resSp: 'spawn'`.

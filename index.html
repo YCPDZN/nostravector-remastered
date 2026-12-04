@@ -14056,7 +14056,7 @@ function leadSpec(key) { // the leaders: their moves, their words, their model, 
 function leadCompSpec(id) { const lv = compLevel(id); return { key: 'comp:' + id, boss: compName(id), full: `${compName(id)}, on the throne you gave them`, lv, hp: Math.round(4000 + lv * 160), theme: 'wrong', load: () => companionRig(id), core: ['slam', 'charge', 'volley', 'blink'], p2: ['nova'], sig: 'spiral', seq: ['charge', 'slam', 'volley', 'blink'],
   lines: { intro: 'You put me on this throne. Don’t make me defend it against you.', p2: 'I learned this from you, you know.', p3: 'I WON’T GO EASY!', win: 'Alright… alright. You win. You always do.' } }; }
 function leadResSpec(c) { const lv = resLevel(c), sp = spOf(c); return { key: 'res:' + c.id, boss: c.name, full: `${c.name}, ruler of ${(resEmpOf(c.id) || {}).name || 'a resident empire'}`, lv, hp: Math.round(3500 + lv * 150), theme: 'wrong',
-  load: resIsPont(c) ? () => pontRig({ col: c.pontCol, sex: c.resSp === 'sister' ? 'f' : 'm' }) : resIsTared(c) ? () => leadTared() : async () => { const R = await brawlRig({ sp, c: [0x2e3440, 0x8fe3ff], name: c.name, female: c.identity === 'female' }); if (R) armRig(R, 'sword'); return R; },
+  load: c.resSp === 'spawn' ? () => spawnRig({ col: c.pontCol }) : resIsPont(c) ? () => pontRig({ col: c.pontCol, sex: c.resSp === 'sister' ? 'f' : 'm' }) : resIsTared(c) ? () => leadTared() : async () => { const R = await brawlRig({ sp, c: [0x2e3440, 0x8fe3ff], name: c.name, female: c.identity === 'female' }); if (R) armRig(R, 'sword'); return R; },
   core: ['slam', 'charge', 'volley', 'blink'], p2: ['nova', 'pools'], sig: 'spiral', seq: ['charge', 'volley', 'slam', 'blink'],
   lines: { intro: `You want my empire, ${wanderer ? wanderer.name : 'wanderer'}? Come and take it.`, p2: 'I built this from nothing!', p3: 'NOT LIKE THIS!', win: 'Fine… it’s yours. It was always going to be.' } }; }
 // who you'd face, and where, in a war with faction F
@@ -14115,7 +14115,7 @@ function leaderResChallenge(eid) {
   const e = resEmp.emp[eid], c = e && resRuler(e); if (!c) return;
   if (!isPl() || DGN.on || state !== 'explore') { lootMsg('Challenge them from a planet’s surface (not inside a lair)', '#ff8f86'); return; }
   const W = { lid: 'r' + eid + Date.now().toString(36) }, p = player.position, L = leaderLair(null, W, { list: [leadResSpec(c)], resEmp: eid }, world.planet.P);
-  if (resIsPont(c)) L.pontRuler = c.name; // beat them and their guard can be anointed
+  if (resIsPont(c)) { L.pontRuler = c.name; L.spawnRuler = c.resSp === 'spawn'; } // beat them and their guard can be anointed (a Spawn's brood rise as Spawn)
   lairEnter(L, { x: p.x, z: p.z }, 1);
 }
 function leaderBossWin(B) { // a leader falls: the war is won (or the resident empire falls), or the co-leader steps up
@@ -14136,7 +14136,8 @@ function leaderBossWin(B) { // a leader falls: the war is won (or the resident e
   }
   lairSetProg(L, L.floors + 1);
   if (L.war) { dipScore(L.war, 100, `${Bd.short} defeated in their hall`); setTimeout(() => lootMsg('The war is won · settle it in Diplomacy', '#ffd36a'), 2400); }
-  if (L.pontRuler) setTimeout(() => pontTroopChoice(L.pontRuler), 3200);
+  if (L.pontRuler) setTimeout(() => L.spawnRuler ? spawnTroopChoice(L.pontRuler) : pontTroopChoice(L.pontRuler), 3200); // (a Spawn ruler's guard are Spawn)
+  else if (L.war && spawnWarCh3(DIP_FAC.find(o => o.id === L.war))) setTimeout(() => spawnTroopChoice('Lord Zark’s court'), 3200); // Chapter III: Zark's hall
   if (L.obra) { const from = L.obra.from; setTimeout(() => { try { obraPlayerTake(from); } catch (er) { console.error(er); } }, 1200); } // the Citadel of Obra-Spira: it's yours
   if (L.resEmp && ywAt(L.resEmp)) ywWon(L.resEmp, 'duel'); // at war with them: beating their ruler wins it
   if (L.resEmp && resEmp.emp[L.resEmp] && resEmp.emp[L.resEmp].pup) { const e = resEmp.emp[L.resEmp]; // one of your uplifted empires: beaten, but not gone. It falls, and it can be restored (Diplomacy → Crew → Uplift: Restore them, or on its own in about five minutes)
@@ -18003,7 +18004,9 @@ function tiCapture(pid) {
   if (F0 && !(F0.id === 'ti' && dip().wars.ti.theirs)) { // your own war: the world is occupied (it goes back if you make peace)
     const W = dip().wars[F0.id]; if (TIW.gov) { for (const R of TIW.gov.R) if (R.cb) { const i = fauna.list.indexOf(R.cb); if (i >= 0) fauna.list.splice(i, 1); } if (TIW.gov.g.parent) TIW.gov.g.parent.remove(TIW.gov.g); TIW.gov = null; }
     W.held = [...new Set([...(W.held || []), pid])]; dipSave(); sfx.chime(); notice(dipFacName(F0), `${P0.name.toUpperCase()} OCCUPIED`, 4200);
-    setTimeout(() => dipScore(F0.id, pid === F0.capital ? 25 : 15, pid === F0.capital ? 'their capital taken' : `${P0.name} taken`), 1400); return; }
+    setTimeout(() => dipScore(F0.id, pid === F0.capital ? 25 : 15, pid === F0.capital ? 'their capital taken' : `${P0.name} taken`), 1400);
+    if (spawnWarCh3(F0)) setTimeout(() => spawnTroopChoice(`${P0.name}’s guard`), 3400); // Chapter III: the Catharsis governor's guard are Spawn
+    return; }
   const D = dip(), W = D.wars.ti, P = bodyById(pid); if (!P || D.col[pid]) return;
   if (TIW.gov) { for (const R of TIW.gov.R) if (R.cb) { const i = fauna.list.indexOf(R.cb); if (i >= 0) fauna.list.splice(i, 1); } if (TIW.gov.g.parent) TIW.gov.g.parent.remove(TIW.gov.g); TIW.gov = null; }
   D.col[pid] = { gov: null, from: 'ti' }; if (D.surge && D.surge.own) delete D.surge.own[pid]; if (W) W.held = [...new Set([...(W.held || []), pid])];
@@ -18455,12 +18458,12 @@ function pontToResident(id) {
   if (residents.length >= MAX_RESIDENTS) { lootMsg(`The world already has ${MAX_RESIDENTS} residents`, '#ff8f86'); return; }
   const base = JSON.parse(JSON.stringify(curChar() || wanderer));
   for (const k of ['party', 'ponts', 'dip', 'place', 'lairs', 'cmds', 'aboard', 'dungeon', 'ch1', 'ch2', 'ch3', 'orion', 'persona', 'resSp', 'look', 'gear']) delete base[k];
-  residents.push(Object.assign(base, P.kind === 'uplift' ? { id: ccId(), name: P.name, species: P.sp && SPECIES[P.sp.race] ? P.sp.race : 'human', identity: 'other', resSp: P.sp && SPECIES[P.sp.race] ? null : 'uplift', resUp: P.sp && SPECIES[P.sp.race] ? null : P.sp, sentAt: Date.now(), persona: null, align: undefined } : { id: ccId(), name: P.name, species: 'human', identity: P.sex === 'f' ? 'female' : 'male', resSp: P.sex === 'f' ? 'sister' : 'pontifex', pontCol: P.col || '', sentAt: Date.now(), persona: null, align: undefined }));
+  residents.push(Object.assign(base, P.kind === 'uplift' ? { id: ccId(), name: P.name, species: P.sp && SPECIES[P.sp.race] ? P.sp.race : 'human', identity: 'other', resSp: P.sp && SPECIES[P.sp.race] ? null : 'uplift', resUp: P.sp && SPECIES[P.sp.race] ? null : P.sp, sentAt: Date.now(), persona: null, align: undefined } : { id: ccId(), name: P.name, species: 'human', identity: P.kind === 'spawn' ? 'other' : P.sex === 'f' ? 'female' : 'male', resSp: P.kind === 'spawn' ? 'spawn' : P.sex === 'f' ? 'sister' : 'pontifex', pontCol: P.col || '', sentAt: Date.now(), persona: null, align: undefined }));
   wanderer.ponts = PONTS().filter(o => o !== P); wanderer.party = (wanderer.party || []).filter(x => x !== 'pont:' + id); pontDrop('pont:' + id); pontSave(); refreshJamesUI();
   sfx.chime(); notice(pontTitle(P), `${P.name.toUpperCase()} NOW LIVES IN THIS WORLD · A RESIDENT`, 3600);
 }
 async function resPontModel(c) {
-  const R = await pontRig({ col: c.pontCol, sex: c.resSp === 'sister' ? 'f' : 'm' }); if (!R) return null;
+  const R = c.resSp === 'spawn' ? await spawnRig({ col: c.pontCol }) : await pontRig({ col: c.pontCol, sex: c.resSp === 'sister' ? 'f' : 'm' }); if (!R) return null;
   if (tiPhone()) R.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
   return { m: R.root, L: { ra: R.ra, la: R.la, rl: R.rl, ll: R.ll }, human: false, tared: true };
 }
@@ -26194,7 +26197,7 @@ function dipRender() {
         if (r.st === 'tributary') h += `<div class="dip-row"><button class="btn small" data-a="release" data-f="${F.id}"><span>End the tribute</span></button></div>`;
         if (r.st === 'vassal') h += `<div class="dip-row"><input class="dip-in" data-a="rename" data-f="${F.id}" value="${(r.name || F.name).replace(/"/g, '&quot;')}" maxlength="40"><button class="btn small" data-a="doRename" data-f="${F.id}"><span>Rename</span></button></div>`;
         if (lock) h += `<div class="dip-warn">${lock}</div>`;
-        else if (DIPV.confirm && DIPV.confirm.f === F.id && DIPV.confirm.cb !== 'crush') h += `<div class="dip-warn"><b>Not recommended.</b> ${dipFacName(F)} is part of Chapter ${['', 'I', 'II', 'III', 'IV', 'V'][ch]}'s story: a war on them can break quests. Declare ${CBS[DIPV.confirm.cb].name} anyway?</div><div class="dip-row"><button class="btn small primary" data-a="declare" data-f="${F.id}" data-cb="${DIPV.confirm.cb}"><span>Declare anyway</span></button><button class="btn small" data-a="cancel"><span>Cancel</span></button></div>`;
+        else if (DIPV.confirm && DIPV.confirm.f === F.id && DIPV.confirm.cb !== 'crush') h += `<div class="dip-warn"><b>Not recommended.</b> ${dipFacName(F)} is part of Chapter ${['', 'I', 'II', 'III', 'IV', 'V'][ch]}'s story: a war on them can break quests.${spawnWarCh3(F) ? ' The Grek Empire comes in to defend its puppet, so to win you’d face Archamus and Am-Grek at once. (You can anoint Catharsis Spawn in this war: beat a governor, and one of its guard can rise as yours.)' : ''} Declare ${CBS[DIPV.confirm.cb].name} anyway?</div><div class="dip-row"><button class="btn small primary" data-a="declare" data-f="${F.id}" data-cb="${DIPV.confirm.cb}"><span>Declare anyway</span></button><button class="btn small" data-a="cancel"><span>Cancel</span></button></div>`;
         else h += `<div class="dip-row">${['annihilation', 'subjugation', 'vassal', 'tribute'].filter(cb => !(cb === 'vassal' && r.st === 'vassal') && !(cb === 'tribute' && r.st === 'tributary')).map(cb => `<button class="btn small" data-a="${warnCh ? 'ask' : 'declare'}" data-f="${F.id}" data-cb="${cb}" title="${CBS[cb].desc}"><span>War · ${CBS[cb].name}</span></button>`).join('')}</div>`;
       }
       h += `</div>`;
@@ -27331,13 +27334,28 @@ function csfWin() {
   setTimeout(() => cathWinSpeak(() => { CSF.on = false; ui.xhud.classList.remove('csf'); if (CSF.light && CSF.light.parent) CSF.light.parent.remove(CSF.light); CSF.light = null; roamReset(); lootMsg('Your crew are back aboard', '#9fe6ff'); }), 3800); // then they speak
 }
 function csfNear(p) { if (!CSF.on || spawnHunting()) return null; let best = null, bd = 2; for (const F of CSF.foes) { if (!F.down || F.cmd || F.gone) continue; const d = Math.hypot(F.x - p.x, F.z - p.z); if (d < bd) { bd = d; best = F; } } return best ? { id: 'csfAnoint', ref: best, label: 'Anoint the fallen Spawn', btn: 'ANOINT', d: bd } : null; }
-function csfAnoint(F) { // it rises as yours to win: it slips away, and hunts you across Catharsis space until you beat it again
-  if (!F || F.gone || spawnHunting()) return;
+function spawnAnoint() { // a fallen Spawn rises as yours to win, and goes to wait for you in Ulmira Maltez (one at a time)
+  if (spawnHunting()) return null;
   const P = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: 'spawn', name: spawnName(), col: '', lv: Math.min(PONT_MAX_LV, plvNow() + 3), st: 'shunt', made: Date.now() };
   wanderer.ponts = [...PONTS(), P]; const st = alState(); st.c['pont:' + P.id] = { a: SPAWN_AL, inf: 30 }; alSave(); pontSave(); // it rises as evil as anything can be
-  F.gone = true; burst(F.x, 1.2, F.z, 36, 4, .62, .2, 1, 1, -.4, 1.6); if (F.R.root.parent) F.R.root.parent.remove(F.R.root); sfx.thud(); ex.shake = .6;
+  sfx.thud(); ex.shake = .6; if (DGN.on) DGN.flashL = 2.2;
   notice('Anointed', `${P.name.toUpperCase()} RISES AS A CATHARSIS SPAWN`, 4200);
   setTimeout(() => lootMsg(tiPhone() ? `${P.name} slips away · it waits in Ulmira Maltez (Ulmira I)` : `${P.name} slips away into the dark · it waits for you in Ulmira Maltez, Lord Zark’s capital on Ulmira I · beat it again there and it’s yours`, '#c9a2ff'), 1800);
+  return P;
+}
+/* Spawn outside the Jewel: in Chapter III, at war with the Catharsis (beat one of their governors, or Lord Zark in his hall), and in
+   Chapter V, when you beat a resident empire ruled by a Spawn. One of the brood can be anointed, as a Pontifex's guard can. */
+function spawnTroopChoice(who) {
+  openChoice(`${String(who).toUpperCase()} · THE BROOD`, [spawnHunting()
+    ? { text: '(A Spawn is already waiting for you in Ulmira Maltez · deal with it first)', onPick: () => lootMsg('Only one Catharsis Spawn can be anointed at a time', '#ff8f86') }
+    : { text: 'Anoint one of the brood · it rises as a Catharsis Spawn (Chaotic Evil, −100) and waits for you in Ulmira Maltez', onPick: () => spawnAnoint() },
+    { text: 'Leave them', onPick: () => {} }]);
+}
+const spawnWarCh3 = F => F && F.id === 'catharsis' && (wanderer.chapter | 0) === 3; // the Catharsis' war in Chapter III
+function csfAnoint(F) { // it rises as yours to win: it slips away, and waits for you in Ulmira Maltez until you beat it again
+  if (!F || F.gone || spawnHunting()) return;
+  const P = spawnAnoint(); if (!P) return;
+  F.gone = true; burst(F.x, 1.2, F.z, 36, 4, .62, .2, 1, 1, -.4, 1.6); if (F.R.root.parent) F.R.root.parent.remove(F.R.root);
 }
 
 /* The Jewel retaken: the Catharsis speak again, this time in your language (they chose to), in their own demonic voice.
@@ -34463,8 +34481,8 @@ function resGroundOk() {
 // older model (data/taredGlb.js): blue skin, dark armour with teal inlays, a sheer cape. ----
 const RES_TARED = { label: 'Taredesiban', src: null };
 function resIsTared(c) { return !!(c && (c.resSp === 'taredesiban' || (!c.resSp && c.species === 'taredesiban'))); } // a resident made Taredesiban, or a Taredesiban wanderer sent into the world // function declarations: the roster can ask before this part of the file has run
-function resIsPont(c) { return !!(c && (c.resSp === 'pontifex' || c.resSp === 'sister')); }
-function resSpLabel(c) { return c && c.resSp === 'uplift' ? `Uplifted ${titleName((c.resUp && c.resUp.name) || 'species')}` : resIsTared(c) ? 'Taredesiban' : c && c.resSp === 'pontifex' ? 'Pontifex Maximus' : c && c.resSp === 'sister' ? 'Sister of Hawthorne' : SPECIES[spOf(c)].label; }
+function resIsPont(c) { return !!(c && (c.resSp === 'pontifex' || c.resSp === 'sister' || c.resSp === 'spawn')); } // (a Spawn lives in the world like a Pontifex: its own body, no outfit)
+function resSpLabel(c) { return c && c.resSp === 'uplift' ? `Uplifted ${titleName((c.resUp && c.resUp.name) || 'species')}` : resIsTared(c) ? 'Taredesiban' : c && c.resSp === 'pontifex' ? 'Pontifex Maximus' : c && c.resSp === 'sister' ? 'Sister of Hawthorne' : c && c.resSp === 'spawn' ? 'Catharsis Spawn' : SPECIES[spOf(c)].label; }
 async function resTaredModel() {
   if (!RES_TARED.src) RES_TARED.src = loadDataScript('taredGlb', 'glb').then(() => embGlb('taredGlb'));
   const src = await RES_TARED.src; if (!src) return null;
