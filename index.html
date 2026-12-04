@@ -26576,6 +26576,8 @@ async function placeGivers() {
   if (P.id === 'xonexi-station-gardens' && (wanderer.chapter | 0) === 4 && wanderer.ch4 && wanderer.ch4.jvTaken && !wanderer.ch4.jvMet) want.push({ javek4: true, name: wanderer.ch4.jvMet ? 'JAVEK' : 'A HOODED FIGURE', x: 4, z: 13, noSea: true }); // the one who brought you here, waiting by your ship
   if (P.id === 'tamez' && (wanderer.chapter | 0) === 4 && wanderer.ch4 && wanderer.ch4.taroCall) { want.push({ taro4: true, name: 'TYROTARONUS', x: TARO_HOUSE.x, z: TARO_HOUSE.z - .6, noSea: true }); if (taroQ()) setTimeout(() => lootMsg('Tyrotaronus is waiting for you in his house nearby (the gold marker)', '#b8bfcc'), 3200); } // Chapter IV: where he said he would be
   if (P.id === 'archiostal-gardens' && ((wanderer.chapter | 0) === 3 || ((wanderer.chapter | 0) === 4 && wanderer.ch4 && wanderer.ch4.timeSkip))) want.push({ arch3: true, name: 'ARCHAMUS', x: 16, z: 21 }); // Chapter III: he wants nothing to do with you (not yet); Chapter IV: the first quest is to find him here
+  if (P.id === 'archiostal-gardens' && apolHere()) { want.push({ apol: true, name: 'APOLINOTHANATUS', x: -10, z: 25 }); // the Vector of Light, among the trees, on the far side of your ship from Archamus
+    if (!(wanderer.apol || {})[apolKey()]) setTimeout(() => { if (state === 'explore' && !ex.dlg && isPl() && world.planet.P.id === 'archiostal-gardens') lootMsg(tiPhone() ? 'A light moves among the trees' : 'A soft light moves among the trees nearby · someone is waiting there', '#fff0c0'); }, 5200); }
   if (P.id === 'earth' && (josiahQ() || (wanderer.chapter | 0) === 3)) { // Chapter IV: at his father's grave near wherever you set down, on the quiet side, away from the stall and its crowd; Chapter III: there already, but it's too soon to meet him
     const wet = (x, z) => plSeaY() != null && wHeight(x, z) < plSeaY() + .6, steep = (x, z) => Math.abs(wHeight(x + 2, z) - wHeight(x - 2, z)) + Math.abs(wHeight(x, z + 2) - wHeight(x, z - 2)) > 2.4 || Math.abs(wHeight(x, z) - wHeight(0, 0)) > 6;
     const far = ([x, z]) => (wet(x, z) ? -100 : 0) + (steep(x, z) ? -50 : 0) + Math.min(m ? Math.hypot(m.px - x, m.pz - z) : 99, ...want.map(w => Math.hypot(w.x - x, w.z - z)), 99);
@@ -26583,7 +26585,7 @@ async function placeGivers() {
     want.push({ josiah: true, jos3: (wanderer.chapter | 0) === 3, name: 'JOSIAH WILLIAMS II', x, z }); }
   for (const w of want) {
     try {
-      const R = w.javek4 ? await companionRig('javek') : w.upGov ? (w.upGov.rec.sp.race && SPECIES[w.upGov.rec.sp.race] ? await upRaceRig(w.upGov.rec.sp.race, w.upGov.who) : upRig(w.upGov.rec.sp)) : w.upTroop ? await upRaceRig(w.upTroop, w.name + Math.random(), 'rifle') : w.taro4 ? await glbRig('vcTaro', 2.6) : w.josiah ? await josiahRig() : w.timpur4 ? await leadTimpur() : w.leader || w.arch3 ? await leaderRig(SQ_LEADERS.find(L => L.id === (w.leader || 'archamus'))) : await giverRig(w.sp, 1.8, w.name);
+      const R = w.javek4 ? await companionRig('javek') : w.upGov ? (w.upGov.rec.sp.race && SPECIES[w.upGov.rec.sp.race] ? await upRaceRig(w.upGov.rec.sp.race, w.upGov.who) : upRig(w.upGov.rec.sp)) : w.upTroop ? await upRaceRig(w.upTroop, w.name + Math.random(), 'rifle') : w.apol ? await apolRig() : w.taro4 ? await glbRig('vcTaro', 2.6) : w.josiah ? await josiahRig() : w.timpur4 ? await leadTimpur() : w.leader || w.arch3 ? await leaderRig(SQ_LEADERS.find(L => L.id === (w.leader || 'archamus'))) : await giverRig(w.sp, 1.8, w.name);
       if (!R || GIVERS.area !== area || curArea() !== area) continue;
       let x = w.x, z = w.z; for (let i = 0; i < 30 && !w.noSea && plSeaY() != null && wHeight(x, z) < plSeaY() + .6; i++) { x += 3; z -= 2; }
       R.root.position.set(x, w.y != null ? w.y : wHeight(x, z), z); R.root.rotation.y = w.noSea ? 0 : Math.atan2(-x, 6 - z); wScene.add(R.root); // Hak faces down the avenue
@@ -26604,6 +26606,7 @@ function giversTick(dt) {
     if (G.josiah) { const near = d < 4.5; G.R.slumpK = clamp((G.R.slumpK == null ? 1 : G.R.slumpK) + (near ? -dt : dt) * .8, .45, 1); // he looks up a little when you come close, and back down at the grave when you go
       G.R.root.rotation.y = angLerp(G.R.root.rotation.y, near ? Math.atan2(p.x - G.x, p.z - G.z) : G.faceGrave, Math.min(1, dt * (near ? 1.4 : .8))); }
     else if (d < 10) G.R.root.rotation.y = angLerp(G.R.root.rotation.y, Math.atan2(p.x - G.x, p.z - G.z), Math.min(1, dt * 3));
+    if (G.R.motes) apolMotes(G.R); // Apolinothanatus: the lights the Grek see moving through the canopy
     if (!G.R.static) { try { G.R.mode = 'idle'; animRig(G.R, dt); } catch (e) { G.R.static = true; } }
   }
 }
@@ -26618,6 +26621,61 @@ async function arch3Talk() { // Chapter III: too soon to meet him
   const vo = await loadDataScript('archCh3Voice').then(ok => ok ? sfx.loadClips('archCh3Voice') : []).catch(() => []);
   if (state !== 'explore' || ex.dlg) return; openDialog('ARCHAMUS', [ARCH_CH3], false, null, vo || []);
 }
+/* ---- Apolinothanatus, the Vector of Light, in the gardens of Archiostal (Chapters III–V) ----
+   A son of Lord Zark who turned and serves his uncle Archamus, and keeps Archiostal in his care (his Nostrapedia entry, PEDIA_VECTORS).
+   He stands among the trees with a halo and three small lights drifting round him. The first time you speak to him in a chapter he says
+   that chapter's piece (and introduces himself, if you've never met); after that, one line at a time. wanderer.apol remembers
+   (met, c3, c4, c5, s5). Chapter IV: only after the two years. Chapter V after the villain's good ending (ch4.gvSlain): you killed
+   Archamus, and he knows. Subtitles only for now: no recordings yet. ---- */
+const apolHere = () => { const ch = wanderer.chapter | 0; return ch === 3 || ch === 5 || (ch === 4 && !!(wanderer.ch4 && wanderer.ch4.timeSkip)); };
+const apolKey = () => { const ch = wanderer.chapter | 0; return ch === 5 && (wanderer.ch4 || {}).gvSlain ? 's5' : 'c' + ch; };
+const APOL_HELLO = oilk => ['You found me. Most people only see a light in the trees and decide they imagined it.',
+  oilk ? 'One of the Oilkoumene, this far from Cyrannus. Then you know my name already, and what my brothers say about me. I am Apolinothanatus, and I chose my uncle.'
+    : 'I am Apolinothanatus. The Grek call me the Vector of Light. Once I was called the Vector of Despair, and I earned it.'];
+const APOL = {
+  c3: { intro: () => ['If you’ve met my uncle in the gardens, forgive him. Archamus isn’t ready to speak to you yet. He will be.',
+      chompyTookGrek() ? 'Hak’s banners hang over the gardens now. Flags change. The trees don’t mind, and neither do I.' : null,
+      ownVile() ? 'There’s something heavy about you. I know it when I see it. I carried it for longer than your stars have burned.' : null,
+      'Until then, Archiostal is safe ground. Rest if you need to. No one is turned away from the light.'],
+    more: ['Walk the canopy at night. If you see a light moving through it, that’s me. Wave.', 'The Grek grieve quietly. I try to make sure it doesn’t last.',
+      'My uncle says almost nothing to anyone. He’s listening. He always is.', 'I don’t talk about the years before I turned. I’m sorry. That isn’t a door I open.'] },
+  c4: { intro: () => ['Two years. You slept through the worst of it, and I’m glad. Someone should have.',
+      'My father’s red is in every sky now but this one. He knows I’m here, and he hasn’t come. I think that’s as close as he gets to love.',
+      'Archamus found you, and Archamus kept you. Listen to him. He’s been waiting for you longer than you’d believe.',
+      ownVile() ? 'You have a little of my father’s look about you now. Be careful. He’ll want you, and he never gives anything back.' : null,
+      'When you go back out there, remember there’s still one light on. I’ll keep it on until you come home.'],
+    more: ['The Catharsis call me a traitor too. It’s the one thing my family agrees on.', 'Lord Zark isn’t a monster to me. He’s my father. That’s why I left.',
+      'The Grek who reached Archiostal are all that’s left of a great many worlds. I walk among them every night.', 'Don’t let the red get into you. It works slowly. I should know.'] },
+  c5: { intro: () => ['You broke the Catharsis. I watched the red go out of the sky from the top of the canopy, and I wept a little.',
+      'And now you’re hunting my father.', 'I won’t stop you, and I won’t help you find him. I betrayed him once. That’s all he’ll ever get from me.',
+      ownVile() ? 'I know what you are. Whatever you want from him, it isn’t justice. I’ll keep the light on anyway. Even for you.' : null,
+      'But if you find him, tell him the light is still on. Tell him it’s on for him too.'],
+    more: ['Archiostal is quiet now. The Grek are planting again.', 'My brothers are scattered. Some of them will come here one day, asking. I’ll let them in.',
+      'Lord Zark has hidden before. For centuries, once. Don’t mistake his silence for an ending.', 'Thank you. For the sky. I don’t say it often enough.'] },
+  s5: { intro: met => ['You killed him.', met ? null : 'You don’t know me. I am Apolinothanatus, and Archamus was my uncle.',
+      'The only one of my family who ever forgave me, and you cut him down in Carax and called it an ending.',
+      'I won’t raise a hand against you. I was the Vector of Despair for longer than your kind has existed. I know where that road goes, and I won’t walk it again.',
+      'But this light was his, not yours. Don’t stay long.'],
+    more: ['The Grek still pray at his empty throne. I let them. I don’t tell them who you are.', 'He would have forgiven you. That’s the worst of it.', 'Say what you came to say, wanderer. Then go.'] }
+};
+let apolLast = -1;
+function apolTalk() {
+  if (state !== 'explore' || ex.dlg) return;
+  const k = apolKey(), A = wanderer.apol || {}, T = APOL[k]; if (!T) return;
+  let lines;
+  if (!A[k]) { // the first time this chapter: the whole piece
+    lines = T.intro(!!A.met).filter(Boolean); if (!A.met && k !== 's5') lines = APOL_HELLO(spOf(wanderer) === 'oilkoumene').concat(lines);
+    wanderer.apol = Object.assign({}, A, { met: true, [k]: 1 }); const c = curChar(); if (c) c.apol = wanderer.apol; saveRoster();
+  } else { let i = Math.floor(Math.random() * T.more.length); if (T.more.length > 1 && i === apolLast) i = (i + 1) % T.more.length; apolLast = i; lines = [T.more[i]]; }
+  openDialog(tiPhone() ? 'APOLINOTHANATUS' : 'APOLINOTHANATUS · VECTOR OF LIGHT', lines);
+}
+async function apolRig() {
+  const R = await glbRig('vcApol', 2.65); if (!R) return null;
+  const halo = glowSprite(0xfff0c0, 3.2, .4); halo.position.y = 1.9; R.root.add(halo);
+  R.motes = []; for (let i = 0; i < 3; i++) { const s = glowSprite(0xfff6d8, .45, .9); R.root.add(s); R.motes.push(s); }
+  apolMotes(R); return R;
+}
+function apolMotes(R) { const t = performance.now() / 1000; R.motes.forEach((s, i) => { const a = t * .55 + i * 2.094; s.position.set(Math.cos(a) * 1.15, 1.5 + Math.sin(t * 1.2 + i * 1.7) * .45, Math.sin(a) * 1.15); }); }
 /* Chapter IV's first quest: meet Archamus in the gardens of Archiostal, where he stood in Chapter III. He found you; now he talks, and
    never quite says anything. CH4ARCHAMUSMEET1–10 (data/archMeetVoices.js). Sets ch4.archMet. */
 const ARCH_MEET = [
@@ -27602,6 +27660,7 @@ function giverTalk(G) {
   if (G.ally4) { allyBark(G); return; } // the leaders gathered with Hak
   if (G.javek4) { jvApologise(); return; }
   if (G.taro4) { taroMeetTalk(); return; }
+  if (G.apol) { apolTalk(); return; }
   if (G.upTroop) { lootMsg('The trooper salutes and holds the line', '#c9a8ff'); return; }
   if (G.upGov) { const U = G.upGov, P = world.planet.P, troop = SPECIES[upTroopRace(U.rec.sp)].label; // your governor, or your puppet's head of state
     openDialog(`${U.title} ${U.who}`.toUpperCase(), U.emp ? [`${wanderer.name}. ${U.emp} stands because you lifted us up. Its banner is ours, and its will is yours.`, `Our ${troop} troops guard ${P.name}. Say the word, and they march.`] : [`${P.name} is yours, ${wanderer.name}, and the ${U.rec.name} keep it for you.`, `The ${troop} troops of our garrison hold it in your name.`]); return; }
