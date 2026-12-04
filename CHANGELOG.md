@@ -3704,3 +3704,7 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - War notices are rarer and tell you who's ahead and about how long is left (*The Chompy Empire and the Grek Empire at war · the Chompy Empire ahead · about 12 min to go*).
 - **The story factions now claim unclaimed space:** every three to five minutes of play, one of them claims the nearest unclaimed star system on its border in the Milky Way, every world in it (*The Erisian Empire claims the Velmira system*). You'll see their territory grow on the empire map, and they can lose it in a war like any other. Systems you or a resident empire hold are never claimed. Resident empires already grew into unclaimed worlds, and still do.
 
+
+### The Catharsis weapon is on Ulmira I (Chapter IV)
+- **Explore the Catharsis world now sends you to Ulmira I**, the desert world in Ulmira Hollow, one of the Catharsis' own first systems at the core and the system their fleet sets out from, instead of the nearest habitable Catharsis world (Tallax IV). The base, its guard and the carapace rifle are there; the objective, the gold galaxy-map and space markers and the rifle's description all follow.
+- If Ulmira I can't be found, the quest falls back to the old choice. A save that already took the rifle on Tallax IV, but hasn't broken the guard yet, keeps the fight there; the world you take the rifle on is now remembered (`ch4.cathAt`).
