@@ -15026,6 +15026,7 @@ const tiPhone = () => document.body.classList.contains('touch');
 const PONT_PAL = [['Imperial black', ''], ['Crimson', '#8a1018'], ['Gold', '#b8902c'], ['Silver', '#9aa3ad'], ['Ivory', '#d8d2c0'], ['Cobalt', '#1f4fa8'], ['Cyan', '#2aa8b8'], ['Emerald', '#1f7a44'], ['Violet', '#5a2a8a'], ['Ash', '#4a4d52']];
 let pontSrcP = null;
 async function pontRig(P) {
+  if (P && P.kind === 'spawn') return spawnRig(P); // a Catharsis Spawn you anointed on the Jewel
   if (P && P.kind === 'uplift') return P.sp && P.sp.race && SPECIES[P.sp.race] ? upRaceRig(P.sp.race, P.name, 'sword') : upRig(P.sp); // one of your uplifted species (a creature, or one of the six races)
   await glbReady('cpPontifex');
   if (!pontSrcP) pontSrcP = embGlb('cpPontifex');
@@ -15038,8 +15039,8 @@ function sisterShape(m) { // a Sister of Hawthorne: the same armour, cut slimmer
   m.scale.x *= .86; m.scale.z *= .9; const drop = [];
   m.traverse(o => { if (/horn/i.test((o.name || '').replace(/_/g, ' '))) drop.push(o); }); for (const o of drop) if (o.parent) o.parent.remove(o);
 }
-const pontTitle = P => P && P.kind === 'uplift' ? `Uplifted ${P.spName || 'species'}` : P && P.sex === 'f' ? 'Sister of Hawthorne' : 'Pontifex Maximus';
-const pontHe = P => P && P.kind === 'uplift' ? ['they', 'them', 'their'] : P && P.sex === 'f' ? ['she', 'her', 'her'] : ['he', 'him', 'his'];
+const pontTitle = P => P && P.kind === 'spawn' ? 'Catharsis Spawn' : P && P.kind === 'uplift' ? `Uplifted ${P.spName || 'species'}` : P && P.sex === 'f' ? 'Sister of Hawthorne' : 'Pontifex Maximus';
+const pontHe = P => P && P.kind === 'spawn' ? ['it', 'it', 'its'] : P && P.kind === 'uplift' ? ['they', 'them', 'their'] : P && P.sex === 'f' ? ['she', 'her', 'her'] : ['he', 'him', 'his'];
 const huntSlotFree = sex => !PONTS().some(o => o.st === 'hunt' && (o.sex || 'm') === sex); // one Pontifex and one Sister hunting you at a time
 const PONT_MAX_LV = 100;
 function pontPaint(root, col) { // the armour plates take his colour; the crimson trim, the reactor heart and the visor stay Terra Imperia's
@@ -15082,6 +15083,7 @@ function tiLanded(P) {
   if (P.id === 'eris' && alexiaQ()) { setTimeout(alexiaPlace, 900); setTimeout(() => solPatrolsLand('eris'), 1800); } // and the siege of Eris, Alexia holding it
   if (CH3S().charonMet && !CH3S().jamesRev && ch3Now()) jrvWhenFree(3200); // you left before it played: it finds you on the next world
   if (P.sys === 'sol' && !P.dock) tiEncounters(P);
+  if (CAPITALS[P.id] && CAPITALS[P.id].zark) setTimeout(() => spawnHuntPlace(P), 1200); // Ulmira Maltez: the Spawn you anointed waits for you there
   if (ch3Now() && CH3S().hawMars && !dip().tiWar && !dipRes('ti')) setTimeout(tiWarStart, 3000); // a save from before the war
   { const q = edAt(P); if (q) edPlace(P, q); else if (warBombed(P)) govPlace(P, warFacOf(P)); } // their deputy holds this world: they wait instead of the governor
 }
@@ -17848,6 +17850,14 @@ function patrolPlace() {
   Promise.all(Array.from({ length: n }, (_, i) => tiSoldierRig(i ? (Math.random() < .5 ? 'm' : 'f') : sex))).then(Rs => { if (curArea() !== area || TIW.pat !== T) return; Rs.forEach((R, i) => { if (!R) return; const a = i / n * Math.PI * 2, px = x + Math.cos(a) * 1.6, pz = z + Math.sin(a) * 1.6; R.root.position.set(px, wHeight(px, pz), pz); R.root.rotation.y = Math.atan2(-px, -pz); g.add(R.root); T.R.push(R); tiArm(R, i === 0); }); }).catch(() => null);
   setTimeout(() => { if (TIW.pat === T) lootMsg(`A Terra Imperia patrol has landed nearby (crimson beacon) · ${T.rank} ${T.name} leads it`, '#ff6a6e'); }, 3400);
 }
+function spawnHuntPlace(B) { // the anointed Spawn on the plaza before Lord Zark's throne room, under a beacon: beat it to take it into your crew
+  const P = PONTS().find(o => o.kind === 'spawn' && o.st === 'shunt'), C = isPl() && world.planet && world.planet.P.id === B.id && world.planet.city;
+  if (!P || !C || TIW.hunt || DGN.on) return;
+  const area = curArea(), x = C.cx + 7, z = C.cz + 32, g = new THREE.Group(); wScene.add(g);
+  const H = TIW.hunt = { g, R: [], x, z, P, face: true, beacon: tiBeacon(g, x, z, new THREE.Color(pontCol(P)).getHex(), 8) };
+  spawnRig(P).then(R => { if (!R || curArea() !== area || TIW.hunt !== H) return; R.root.position.set(x, wHeight(x, z), z); R.root.rotation.y = Math.PI; R.root.traverse(o => { if (o.isMesh) o.castShadow = !tiPhone(); }); g.add(R.root); H.R.push(R); }).catch(() => null);
+  setTimeout(() => { if (TIW.hunt !== H) return; notice(`Catharsis Spawn · lv ${P.lv}`, `${P.name.toUpperCase()} IS WAITING FOR YOU`, 3600); sfx.thud(); lootMsg(tiPhone() ? `${P.name} waits before the throne room · beat it to recruit it` : `${P.name} waits on the plaza before Lord Zark’s throne room · beat it to take it into your crew`, '#c9a2ff'); }, 3000);
+}
 function hunterPlace(P) {
   const area = curArea(), [x, z] = tiSpot(16, 22), g = new THREE.Group(); wScene.add(g);
   const H = TIW.hunt = { g, R: [], x, z, P, face: true, beacon: tiBeacon(g, x, z, new THREE.Color(pontCol(P)).getHex(), 8) };
@@ -17862,12 +17872,16 @@ function jamesSpec() { const lv = Math.max(18, plvNow()); return { key: 'ti:jame
 function soldierSpec(T) { const lv = Math.max(8, plvNow() + 1); return { key: 'ti:soldier', boss: T.name.split(' ')[0], full: `${T.rank} ${T.name}, Terra Imperia`, hall: 'A Terra Imperia patrol', lv, hp: Math.round(2600 + lv * 120), theme: null, load: () => tiSoldierRig(T.sex),
   core: ['charge', 'volley', 'slam', 'blink'], p2: ['rain'], sig: 'sweep', seq: ['volley', 'charge', 'slam'],
   lines: { intro: 'By order of the Grand Imperarch, you are under arrest. Or dead. Your choice.', p2: 'Squad, hold the line!', p3: 'FOR TERRA IMPERIA!', win: 'Finish it… go on…' } }; }
-function pontSpec(P) { P.lv = Math.min(PONT_MAX_LV, Math.max(P.lv || 0, plvNow() + 3)); const lv = P.lv, sis = P.sex === 'f'; return { key: 'ti:pont', boss: P.name.split(' ')[0], full: `${P.name}, ${pontTitle(P)}`, hall: sis ? 'A Sister on your trail' : 'A Pontifex on your trail', lv, hp: Math.round(4500 + lv * 170), theme: null, load: () => pontRig(P),
+function pontSpec(P) { P.lv = Math.min(PONT_MAX_LV, Math.max(P.lv || 0, plvNow() + 3)); const lv = P.lv, sis = P.sex === 'f';
+  if (P.kind === 'spawn') return { key: 'ti:pont', boss: P.name, full: `${P.name}, Catharsis Spawn`, hall: 'Ulmira Maltez', lv, hp: Math.round(4500 + lv * 170), theme: null, load: () => spawnRig(P), // the Spawn you anointed, waiting for you in Lord Zark's capital
+    core: ['charge', 'slam', 'blink', 'sweep'], p2: ['nova', 'volley'], sig: 'spiral', seq: ['charge', 'blink', 'slam', 'sweep'],
+    lines: { intro: 'You gave us a name. Now we take it back from you, in front of the throne.', p2: 'The brood remembers every wound.', p3: 'WE ARE THE CATHARSIS!', win: 'Then… we are yours. As the anointing demands.' } };
+  return { key: 'ti:pont', boss: P.name.split(' ')[0], full: `${P.name}, ${pontTitle(P)}`, hall: sis ? 'A Sister on your trail' : 'A Pontifex on your trail', lv, hp: Math.round(4500 + lv * 170), theme: null, load: () => pontRig(P),
   core: ['charge', 'slam', 'blink', 'volley'], p2: ['nova', 'sweep'], sig: 'spiral', seq: sis ? ['blink', 'volley', 'blink', 'charge', 'slam'] : ['blink', 'slam', 'charge', 'volley'],
   lines: sis ? { intro: 'I was a soldier. You made me a Sister of Hawthorne. Now kneel to what you made.', p2: 'The heart they gave me sings when you bleed.', p3: 'FOR THE GRAND IMPERARCH!', win: 'Then… I am yours. As the anointing demands.' }
     : { intro: 'I was a soldier. You made me this. Now I will make you kneel.', p2: 'The heart they gave me does not tire.', p3: 'I AM THE PONTIFEX!', win: 'Then… I am yours. As the anointing demands.' } }; }
 function pontKilledYou(id, where) { // every time they kill you they come back far stronger (lv 100 at most), and leave you for dead
-  const P = pontById(id); if (!P || P.st !== 'hunt') return;
+  const P = pontById(id); if (!P || (P.st !== 'hunt' && P.st !== 'shunt')) return; // (a Spawn hunts as 'shunt')
   const was = P.lv || 1; P.lv = Math.min(PONT_MAX_LV, was + 8 + Math.round(was * .12)); P.kills = (P.kills | 0) + 1; pontSave();
   setTimeout(() => { notice(`${P.name} left you for dead${where ? ' · ' + where : ''}`, `${pontTitle(P).toUpperCase()} · LV ${was} → ${P.lv}`, 4200); lootMsg(`${P.name} grows stronger every time ${pontHe(P)[0]} kills you · finish ${pontHe(P)[1]} early`, '#ff6a6e'); }, where ? 1200 : 3000);
 }
@@ -18451,7 +18465,7 @@ async function resPontModel(c) {
 }
 function dipPontCard() {
   const all = PONTS().filter(o => o.kind !== 'uplift'); if (!pontOpen() && !all.length) return '';
-  const allies = all.filter(o => o.st === 'ally' && o.kind !== 'uplift'), hunters = all.filter(o => o.st === 'hunt'), esc = s => String(s).replace(/[<>&"]/g, ''); // uplifted species have a card of their own
+  const allies = all.filter(o => o.st === 'ally' && o.kind !== 'uplift'), hunters = all.filter(o => o.st === 'hunt' || o.st === 'shunt'), esc = s => String(s).replace(/[<>&"]/g, ''); // uplifted species have a card of their own
   let h = `<div class="dip-card" style="--fc:#d0343a"><h4>PONTIFEX MAXIMUS · SISTERS OF HAWTHORNE<small>${allies.length} in your service${hunters.length ? ` · ${hunters.length} hunting you` : ''}</small></h4><p>Beat a Terra Imperia soldier anywhere in Sol and anoint them: a man rises as a Pontifex Maximus, a woman as a Sister of Hawthorne. One of each can hunt you at a time, on the ground and in space, and they grow far stronger every time they kill you (up to lv 100), so deal with them early. Beat them again to take them into your crew, as many as you like. Once Terra Imperia is gone, the guard of a resident empire ruled by one of them can still be anointed.</p>`;
   for (const P of allies) {
     const on = (wanderer.party || []).includes('pont:' + P.id), A = alComp(pontAlL(P));
@@ -27315,7 +27329,7 @@ function csfAnoint(F) { // it rises as yours to win: it slips away, and hunts yo
   wanderer.ponts = [...PONTS(), P]; const st = alState(); st.c['pont:' + P.id] = { a: AL_BASE['Chaotic Evil'], inf: 30 }; alSave(); pontSave();
   F.gone = true; burst(F.x, 1.2, F.z, 36, 4, .62, .2, 1, 1, -.4, 1.6); if (F.R.root.parent) F.R.root.parent.remove(F.R.root); sfx.thud(); ex.shake = .6;
   notice('Anointed', `${P.name.toUpperCase()} RISES AS A CATHARSIS SPAWN`, 4200);
-  setTimeout(() => lootMsg(tiPhone() ? `${P.name} slips away · it will hunt you in Catharsis space` : `${P.name} slips away into the dark · it will hunt you across Catharsis space · beat it again and it’s yours`, '#c9a2ff'), 1800);
+  setTimeout(() => lootMsg(tiPhone() ? `${P.name} slips away · it waits in Ulmira Maltez (Ulmira I)` : `${P.name} slips away into the dark · it waits for you in Ulmira Maltez, Lord Zark’s capital on Ulmira I · beat it again there and it’s yours`, '#c9a2ff'), 1800);
 }
 
 /* The Jewel retaken: the Catharsis speak again, this time in your language (they chose to), in their own demonic voice.
