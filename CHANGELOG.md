@@ -3704,3 +3704,14 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - War notices are rarer and tell you who's ahead and about how long is left (*The Chompy Empire and the Grek Empire at war · the Chompy Empire ahead · about 12 min to go*).
 - **The story factions now claim unclaimed space:** every three to five minutes of play, one of them claims the nearest unclaimed star system on its border in the Milky Way, every world in it (*The Erisian Empire claims the Velmira system*). You'll see their territory grow on the empire map, and they can lose it in a war like any other. Systems you or a resident empire hold are never claimed. Resident empires already grew into unclaimed worlds, and still do.
 
+
+### Apolinothanatus in the gardens of Archiostal
+
+- **The Vector of Light now lives on Archiostal in Chapters III–V,** among the trees of the Sanctum Ring, across your landing spot from where Archamus stands. In Chapter IV he's there once you've woken from the two years. He has a soft halo, and three small lights drift round him (the lights the Grek see moving through the canopy at night). The first time you land in a chapter before speaking to him, a note says a light is moving among the trees.
+- **He has his own words for each chapter.** The first time you speak to him in a chapter, he says that chapter's piece. He introduces himself if you've never met: the Vector of Light, once the Vector of Despair. After that he says one line at a time.
+  - **Chapter III:** he apologises for his uncle (Archamus isn't ready to speak to you yet) and offers Archiostal as safe ground.
+  - **Chapter IV:** you slept through the worst of the two years. Every sky is his father's red except Archiostal's, and he'll keep the light on until you come home.
+  - **Chapter V:** he watched the red go out of the sky. He won't stop you hunting his father and won't help you find him, but asks you to tell Zark the light is on for him too.
+  - **Chapter V after the villain's good ending:** you killed Archamus, and he knows. He won't raise a hand against you, because he knows where that road goes. But the light was his uncle's, not yours.
+- **Who you are changes what he says:** an Oilkoumene already knows his name and what his brothers say about him. A villain (alignment −34 or lower) gets a warning in every chapter. If the Chompy Empire took Archiostal in Chapter III, he mentions Hak's banners over the gardens.
+- His lines are subtitles only for now, with no recordings. The game remembers which chapters you've spoken to him in (`apol` on the wanderer), so this goes into your save.
