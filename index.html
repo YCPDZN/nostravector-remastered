@@ -8006,6 +8006,7 @@ const alFact = L => L.al || ((L.facts || []).find(f => f[0] === 'Alignment') || 
 const alBaseOf = L => { const f = alFact(L); return f in AL_BASE ? AL_BASE[f] : null; }; // null = unreadable (James, before the pier)
 function alJamesFix() { const A = wanderer && wanderer.align; if (!A) return;
   if (!A.jv) { A.jv = 1; const C = A.c && A.c['james-ti']; if (C) C.a = clamp(C.a + 63, -100, 100); }
+  if (!A.sp && wanderer.ponts) { A.sp = 1; for (const P of wanderer.ponts) { const C = P.kind === 'spawn' && A.c && A.c['pont:' + P.id]; if (C && C.a === -75) C.a = -100; } } // Spawn anointed before they started at -100 (and never swayed since)
   if (!A.jk) { A.jk = 1; const K = A.c && A.c.javek; if (K && K.a === 0) K.a = clamp(Math.round((A.p || 0) * .5), -100, 100); } // Javek's chart used to be unreadable and never moved: as if he'd moved with you
 } // James's chart used to start at Lawful Evil (-55); spared, he's Lawful Neutral (8)
 function alState() { if (!wanderer.align) wanderer.align = { p: 0, c: {}, jv: 1, jk: 1 }; alJamesFix(); return wanderer.align; }
@@ -8018,7 +8019,7 @@ function alLabel(orig, a) {
   const now = law === 'Neutral' && moral === 'Neutral' ? 'True Neutral' : `${law} ${moral}`;
   return now === orig ? orig : `${now} · was ${orig}`;
 }
-const alLabelOf = L => { const A = alComp(L); return A.hidden ? '' : alLabel(alFact(L), A.met ? A.a : null); };
+const alLabelOf = L => { const A = alComp(L); return A.hidden ? '' : L.spawn ? spawnAlLabel(A.a) : alLabel(alFact(L), A.met ? A.a : null); };
 const alRank = v => v >= 34 ? 'ENLIGHTENED HERO' : v <= -34 ? 'AWAKENED VILLAIN' : 'NEUTRAL';
 // grey, with a subtle hint of cyan or red that grows the further you go
 function alColor(v) {
@@ -8061,7 +8062,7 @@ function alOutfit(root, k, id) {
 // companions: those who started good or neutral darken as they turn; born villains (Sevirrus, Kevin, Peter, Josiah...) stay as they are; Pontifexes and Sisters darken with how evil they are
 function alCompDarkK(id) {
   if (!wanderer) return 0;
-  if (String(id).startsWith('pont:')) { const P = pontById(id.slice(5)); if (!P) return 0; const C = wanderer.align && wanderer.align.c && wanderer.align.c[id]; return alDarkK(C ? C.a : alBaseOf(pontAlL(P))); } // a Pontifex or a Sister: as dark as they are evil
+  if (String(id).startsWith('pont:')) { const P = pontById(id.slice(5)); if (!P || P.kind === 'spawn') return 0; const C = wanderer.align && wanderer.align.c && wanderer.align.c[id]; return alDarkK(C ? C.a : alBaseOf(pontAlL(P))); } // a Pontifex or a Sister: as dark as they are evil
   const L = COMPANIONS.find(c => c.id === id) || AL_EXTRA.find(c => c.id === id); if (!L) return 0;
   const b = alBaseOf(L); if (b == null || b <= -15) return 0;
   return alDarkK(alComp(L).a);
@@ -18476,7 +18477,7 @@ function dipPontCard() {
   for (const P of hunters) h += `<div class="dip-row" style="border-top:1px solid var(--faint);padding:8px 0;justify-content:space-between"><span style="font-size:10px;letter-spacing:.16em">${esc(P.name).toUpperCase()}<br><small style="color:#ff8f86;letter-spacing:.2em;font-size:8px">${pontTitle(P).toUpperCase()} · HUNTING YOU · LV ${P.lv}${P.kills ? ` · HAS KILLED YOU ${P.kills}×` : ''}</small></span></div>`;
   return h + `</div>`;
 }
-const pontAlL = P => ({ id: 'pont:' + P.id, name: P.name.toUpperCase(), al: P.sex === 'f' ? 'Neutral Evil' : 'Lawful Evil', tag: 'cpPontifex', h: P.sex === 'f' ? 1.86 : 1.95, mod: P.sex === 'f' ? 'sister' : '', pcol: P.col || '', pont: true });
+const pontAlL = P => P.kind === 'spawn' ? { id: 'pont:' + P.id, name: P.name.toUpperCase(), al: 'Chaotic Evil', tag: 'cathSpawnGlb', h: 2.05, spawn: true, pont: true } : ({ id: 'pont:' + P.id, name: P.name.toUpperCase(), al: P.sex === 'f' ? 'Neutral Evil' : 'Lawful Evil', tag: 'cpPontifex', h: P.sex === 'f' ? 1.86 : 1.95, mod: P.sex === 'f' ? 'sister' : '', pcol: P.col || '', pont: true });
 function dipPontClick(a, b) {
   const id = b.dataset.p, P = pontById(id); if (!P) return false;
   if (a === 'pontRename') { const v = ($(`#dipBody input[data-a="pontNameIn"][data-p="${id}"]`).value || '').trim().slice(0, 28); if (!v) return true; P.name = v; pontSave(); pontRefresh(id); sfx.chime(); }
@@ -19759,7 +19760,7 @@ let TEST_RUN = null;
       jamesRev: true, jamesFate: 'spared', nyxBeforeJames: true, hakMet: true, hakCall: true, hakBack: true, karrVision: true, siegeOn: true, siegeWon: true, croxFate: 'spared', maliaFate: 'spared', cygDone: true,
       orionGone: false, orionFate: null, croxDead: false, maliaDead: false, nyxDead: false });
     T.ch4 = Object.assign({}, T.ch4, { timeSkip: true, ending: 'neutral' });
-    const ids = COMPANIONS.filter(L => L.tag && !['james', 'orion', 'nico', 'pontifex'].includes(L.id)).map(L => L.id).concat(AL_EXTRA.map(L => L.id)); // Orion and Nico come with the story flags; the story's James is the Pontifex now
+    const ids = COMPANIONS.filter(L => L.tag && !['james', 'orion', 'nico', 'pontifex', 'cathspawn'].includes(L.id)).map(L => L.id).concat(AL_EXTRA.map(L => L.id)); // Orion and Nico come with the story flags; the story's James is the Pontifex now
     T.ponts = [{ id: 'testpm', name: 'Varro Kade', sex: 'm', col: '', lv: Math.min(PONT_MAX_LV, lv + 3), st: 'ally', made: Date.now() }, { id: 'testsh', name: 'Ilse Marrow', sex: 'f', col: '#d8d2c0', lv: Math.min(PONT_MAX_LV, lv + 3), st: 'ally', made: Date.now() }]; // a Pontifex and a Sister, corrupted
     ids.push('pont:testpm', 'pont:testsh');
     T.party = ids; T.cmds = {}; for (const id of ['orion', 'nico', ...ids]) T.cmds[id] = 'follow';
@@ -25997,6 +25998,9 @@ const CCB_LINES = {
     evil: ['Kneel before the burning heart, heretics!', 'Burn. As all unbelievers burn.', 'Pain is the sacrament. Give me more!', 'Rise, my lord! The cruel are not permitted to die so easily.', 'Let the ash remember who walked here. Glory to the one who broke me.'] },
   sister: { good: ['Stand with me. We fight for the living now.', 'Rest. I’ll carry your name into the light.', 'Is that all? My heart is a reactor, child.', 'Wanderer! Lean on me. A Sister never abandons her own.', 'It’s done. Peace to the fallen, even these.'],
     evil: ['Ah, lambs. Come here and let a Sister of Hawthorne teach you to scream.', 'Shh. There. Isn’t the silence beautiful?', 'You marked me. How sweet. I’ll mark you back, all over.', 'Up, wanderer. You promised me so much more cruelty than this.', 'Look how still they are. I do love it when they stop struggling.'] },
+  // every Spawn you recruit shares one voice: Chaotic Evil, or Chaotic Good once swayed to neutral
+  spawn: { good: ['The brood hunts for the living now. Run, little things.', 'Torn. Quick. Kinder than we were made to be.', 'A scratch on the carapace. We have worse from our own.', 'Up, wanderer! The one who named us does not fall here.', 'Done. We will not feed on these. You taught us that.'],
+    evil: ['FRESH MEAT! Scatter, scatter, it’s more fun when you scatter!', 'Ripped open. Delicious.', 'You cracked the shell? Now we take our time with you.', 'Up, wanderer. Nobody eats you but us.', 'All still. All quiet. More. We want MORE.'] },
   josiah2: { good: ['Okay. Okay. Dad, if you’re watching, I could really use some luck.', 'I… I got one. I actually got one.', 'Ow! Fine. I’m fine. Clumsy runs in the family.', 'Wanderer! Get up. I’ve already lost enough people.', 'We’re alive. Huh. That’s twice as good as I expected.'],
     evil: ['Let the record show you were given every chance to surrender.', 'Filed, stamped and closed. Next.', 'You’ll regret that. I have a very long memory, and a longer list.', 'Get up. You’re an asset, wanderer. I don’t waste assets.', 'In my dreams he called it governance. I think I finally understand.'] }, // nervous courage / the Prime Secretary from his dreams
   javek: { good: ['Ah, violence. I had nearly forgotten how tedious it is. Do stand back.', 'Seven billion years, and it is still satisfying. How unbecoming of me.', 'A scratch on a seven-billion-year-old finish. I shall survive.', 'Up, wanderer. You are far too interesting to lose.', 'Finished. Nobody checks the back, and nobody remembers the dead. Shall we?'],
@@ -26014,7 +26018,7 @@ const CCB_LINES = {
   'sev-sevirrus': { good: ['Watching, Zark? Good. Watch your precious prince fight for someone else, you rotten thing.', 'One for the wanderer. None for you, Zark. Never again, you parasite.', 'Bleeding hurts less than hearing your voice ever did, Zark. You make me sick.', 'Wanderer, get up! Zark took everything from me. I will not let that filth take you too!', 'It’s over. Hear that, Zark? Silence. Nobody kneeling. Nobody crowned. Choke on it.'],
     evil: ['Everyone kneels. EVERYONE KNEELS! And whoever won’t, I’ll cut off at the knees and make them kneel anyway!', 'You didn’t even beg. Damix begged. Damix begged BEAUTIFULLY. You were a waste of my blade.', 'You made me bleed? I butchered my own cousin in front of my father and LAUGHED. What do you think I’ll do to YOU?!', 'Get UP! Nobody dies until I say so! Not you! Not them! NOBODY! Lord Zark, tell them!', 'My lord Zark, are you watching? Look at them all, lying so still! Hahaha… MORE! Bring me MORE!'] } // turned on Zark: furious and disgusted with the voice that made him / the Usurper Prince, Zark's own, at his very worst (starts Chaotic Evil, so this set first): packs cmbSevSevirrusVoices, cmbSevSevirrusEvilVoices
 };
-const ccbKey = id => { if (!String(id).startsWith('pont:')) return id; const P = pontById(id.slice(5)); return P ? (P.sex === 'f' ? 'sister' : 'pontifex') : null; }; // whose lines: a Pontifex or a Sister speaks with theirs
+const ccbKey = id => { if (!String(id).startsWith('pont:')) return id; const P = pontById(id.slice(5)); return P ? (P.kind === 'spawn' ? 'spawn' : P.sex === 'f' ? 'sister' : 'pontifex') : null; }; // whose lines: a Pontifex or a Sister speaks with theirs
 /* so they never spam (Settings / Options → Companion chatter): gap = seconds between any two lines, self = before the same companion speaks again,
    perMin = most lines in any minute (all of them together), kill/hurt/low = before that companion repeats that moment, killP = chance a kill gets a line, fight = between two opening (or two victory) lines.
    A victory line also needs a real fight: two kills, or twelve seconds of it. 'off' keeps them quiet. */
@@ -26025,7 +26029,7 @@ const CHATTER = {
 const chatterCfg = () => CHATTER[chatter] || null;
 const CCB = { on: false, t: 0, fk: 0, dur: 0, last: -99, until: 0, line: '', startAt: -99, winAt: -99, hist: [], cd: {}, who: {}, vo: {}, hpLow: false };
 const ccbL = id => { if (String(id).startsWith('pont:')) { const P = pontById(id.slice(5)); return P ? pontAlL(P) : null; } return COMPANIONS.find(c => c.id === id) || AL_EXTRA.find(c => c.id === id); };
-function ccbEvil(id) { if (!wanderer) return false; const L = ccbL(id); if (!L) return false; const a = alComp(L).a; return a != null && a <= -34; } // an Awakened Villain
+function ccbEvil(id) { if (!wanderer) return false; const L = ccbL(id); if (!L) return false; const a = alComp(L).a; return a != null && (L.spawn ? a <= -15 : a <= -34); } // an Awakened Villain (a Spawn: until it turns Chaotic Good) // an Awakened Villain
 function ccbRig(id) { const R = id === 'orion' ? world.orion : id === 'james' ? (james.ready ? james : null) : CREW[id] && CREW[id].R; return R && R.root && R.root.visible && R.root.parent === wScene ? R : null; }
 function ccbHere() { const p = player.position; return partyNow().filter(id => { if (!CCB_LINES[ccbKey(id)]) return false; const R = ccbRig(id); return !!R && Math.hypot(R.root.position.x - p.x, R.root.position.z - p.z) < 40; }); }
 function ccbVo(id, evil) { id = ccbKey(id); const k = 'cmb' + id.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join('') + (evil ? 'Evil' : '') + 'Voices'; /* james-ti → cmbJamesTiVoices */ return CCB.vo[k] || (CCB.vo[k] = loadDataScript(k).then(ok => ok ? sfx.loadClips(k) : []).catch(() => [])); }
@@ -27188,6 +27192,10 @@ const SPAWN_SYL = ['Vekh', 'Naal', 'Orun', 'Keth', 'Saal', 'Thar', 'Vorr', 'Esh'
 const spawnName = () => { const a = pick(SPAWN_SYL); let b = pick(SPAWN_SYL); while (b === a) b = pick(SPAWN_SYL); return `${a}-${b.toLowerCase()}`; };
 const csfDue = () => (wanderer.chapter | 0) === 4 && !!(wanderer.ch4 && wanderer.ch4.cathDone) && !wanderer.ch4.shipClear;
 const csfCleared = () => (wanderer.ch4 && wanderer.ch4.shipDeck) | 0; // decks cleared so far
+/* A Spawn's alignment: anointed at -100, Chaotic Evil. Good can sway it like any companion; once it has come up to neutral (past -15)
+   it turns Chaotic Good, chaos and all (there is no neutral Spawn). */
+const SPAWN_AL = -100;
+const spawnAlLabel = a => a != null && a > -15 ? 'Chaotic Good · was Chaotic Evil' : 'Chaotic Evil';
 const spawnHunting = () => PONTS().some(o => o.kind === 'spawn' && o.st === 'shunt'); // one Spawn hunts you at a time
 async function spawnRig(P, commander) {
   if (!CSF.src) CSF.src = loadDataScript('cathSpawnGlb', 'glb').then(() => embGlb('cathSpawnGlb'));
@@ -27326,7 +27334,7 @@ function csfNear(p) { if (!CSF.on || spawnHunting()) return null; let best = nul
 function csfAnoint(F) { // it rises as yours to win: it slips away, and hunts you across Catharsis space until you beat it again
   if (!F || F.gone || spawnHunting()) return;
   const P = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: 'spawn', name: spawnName(), col: '', lv: Math.min(PONT_MAX_LV, plvNow() + 3), st: 'shunt', made: Date.now() };
-  wanderer.ponts = [...PONTS(), P]; const st = alState(); st.c['pont:' + P.id] = { a: AL_BASE['Chaotic Evil'], inf: 30 }; alSave(); pontSave();
+  wanderer.ponts = [...PONTS(), P]; const st = alState(); st.c['pont:' + P.id] = { a: SPAWN_AL, inf: 30 }; alSave(); pontSave(); // it rises as evil as anything can be
   F.gone = true; burst(F.x, 1.2, F.z, 36, 4, .62, .2, 1, 1, -.4, 1.6); if (F.R.root.parent) F.R.root.parent.remove(F.R.root); sfx.thud(); ex.shake = .6;
   notice('Anointed', `${P.name.toUpperCase()} RISES AS A CATHARSIS SPAWN`, 4200);
   setTimeout(() => lootMsg(tiPhone() ? `${P.name} slips away · it waits in Ulmira Maltez (Ulmira I)` : `${P.name} slips away into the dark · it waits for you in Ulmira Maltez, Lord Zark’s capital on Ulmira I · beat it again there and it’s yours`, '#c9a2ff'), 1800);
@@ -29262,7 +29270,7 @@ function planetTraders(P) {
    Then Orion and Nico bring them back. It happens once (ch3.nightmare). */
 const NM = { on: false, t: 0, phase: null, bi: -1, scene: null, props: null, actors: {}, cam: new THREE.Vector3(), look: new THREE.Vector3(), q: [], vo: {}, race: 'human' };
 // models fetched the first time they're shown, not at start-up: about 9 MB that phones shouldn't pay for until they need it
-const LAZY_GLB = new Set(['cpJavek', 'cpJavekC', 'cpJavekR', 'cpCroxianU', 'cpPontifex']); // cpJavekR: Javek fallen, cloak off and the red optic back
+const LAZY_GLB = new Set(['cpJavek', 'cpJavekC', 'cpJavekR', 'cpCroxianU', 'cpPontifex', 'cathSpawnGlb']); // (cathSpawnGlb: the Spawn's files in the Nostrapedia) // cpJavekR: Javek fallen, cloak off and the red optic back
 const glbReady = tag => LAZY_GLB.has(tag) ? loadDataScript(tag, 'glb') : Promise.resolve(true);
 function loadDataScript(id, kind) { // fetch a data/<id>.js pack only when it's needed
   { const el = document.getElementById(id); if (el && el.textContent.length > 100) return Promise.resolve(true); }
@@ -33897,6 +33905,14 @@ const COMPANIONS = [
       'Beat a soldier of Terra Imperia anywhere in Sol and you can anoint them. A man rises as a Pontifex Maximus, a woman as a Sister of Hawthorne, reactor hearts burning in their chests, and they hunt you across the system, on the ground and in space. One of each can be on your trail at once. Every time they kill you they come back far stronger, so the wise deal with them early.',
       'Beat them a second time and they kneel. Each keeps their own name, armour colour and alignment: evil pleases them, and good can sway them, slowly. Keep them in your crew, or settle them in the world as residents. A Pontifex or a Sister who rules a resident empire keeps a guard of their own, and when Terra Imperia is gone, that guard is the last place new ones can come from.'
     ] },
+  { id: 'cathspawn', tag: 'cathSpawnGlb', h: 2.05, unlockAt: 4, metIf: () => PONTS().some(o => o.kind === 'spawn') || chNow() > 4, name: 'CATHARSIS SPAWN', title: 'The Catharsis’ advance brood · as many as you anoint', // data/cathSpawnGlb.js
+    facts: [['Species', 'Catharsis Spawn'], ['First seen', 'Aboard the Jewel of Archamus'], ['Only hurt by', 'The carapace rifle, aboard the Jewel'], ['Made yours by', 'Anointing a fallen Spawn'], ['Waits for you', 'In Ulmira Maltez, on Ulmira I'], ['Hunting you', 'One at a time'], ['Strength', 'Grows every time it kills you, up to lv 100'], ['Alignment', 'Chaotic Evil (−100) · Chaotic Good once swayed to neutral or good']],
+    align: 'Born for slaughter and anointed at the very bottom of the dark. Nothing but chaos, either way it turns.',
+    paras: [
+      'The Catharsis Spawn are the brood the Catharsis send ahead of themselves: armoured reptilian predators, plated in gunmetal and crimson, with spiked shoulders, a glowing chest, burning red eyes and a bladed tail. They took the Jewel of Archamus deck by deck, and only the carapace rifle could bring them down.',
+      'A Spawn you bring down can be anointed. It rises with a name in its own tongue, Chaotic Evil and at −100, and slips away to Ulmira Maltez, Lord Zark’s capital, to wait for you before his throne room. Every time it kills you it comes back stronger. Beat it there a second time and it kneels: take it into your crew, or end it.',
+      'A Spawn knows no law and no middle ground. Good can sway it, slowly, and once it has come up to neutral it turns Chaotic Good: as wild as ever, but on the side of the living.'
+    ] },
   { id: 'josiah2', tag: 'cpJosiah2', h: 1.85, unlockAt: 4, name: 'JOSIAH WILLIAMS II', title: 'Heir of two families',
     facts: [['Species', 'Human'], ['Grandfather', 'Gareth Williams'], ['Great-grandfather', 'Josiah Richards (died 2047 AD)'], ['Alignment', 'Neutral Good']],
     align: 'Decent, curious and haunted by a family history he does not fully understand.',
@@ -34154,8 +34170,14 @@ const PD_CREW_FILES = [
 ];
 // every Pontifex and Sister in your service has a file of their own; go deep enough into evil (−80) and the reactor takes what's left of them
 const PONT_CORRUPT = -80;
-function pontCorrupt(id) { if (!String(id).startsWith('pont:') || !wanderer || !wanderer.align) return false; const C = wanderer.align.c && wanderer.align.c[id]; return !!C && C.a <= PONT_CORRUPT; }
+function pontCorrupt(id) { if (!String(id).startsWith('pont:') || !wanderer || !wanderer.align || (pontById(id.slice(5)) || {}).kind === 'spawn') return false; const C = wanderer.align.c && wanderer.align.c[id]; return !!C && C.a <= PONT_CORRUPT; } // (a Spawn has no reactor to burn out)
 function pdPontFile(P) {
+  if (P.kind === 'spawn') return { id: 'pont:' + P.id, crewFile: true, spawn: true, tag: 'cathSpawnGlb', h: 2.05, pont: true, name: P.name.toUpperCase(), title: 'Catharsis Spawn · in your service', al: 'Chaotic Evil',
+    facts: [['Species', 'Catharsis Spawn'], ['Brood', 'The advance brood that boarded the Jewel'], ['Anointed by', 'You, the wanderer'], ['Recruited', 'In Ulmira Maltez, before Lord Zark’s throne room'], ['Level', String(compLevel('pont:' + P.id))], ['Alignment', 'Chaotic Evil']],
+    align: 'A predator with a name. It follows you because you broke it twice, and it hungers for the cruelty it was grown for. If you can bring it up to neutral, it turns Chaotic Good: still wild, but fighting for the living.',
+    paras: [`${P.name} was one of the advance brood that took the Jewel of Archamus. You brought it down on her decks and anointed it, and it rose with a name in its own tongue, Chaotic Evil and at the very bottom of the dark (−100).`,
+      `It slipped away to Ulmira Maltez, Lord Zark’s capital, and waited for you before the throne room. When you beat it a second time, it knelt. It keeps its own name and colours, and every cruel thing you do pleases it.`,
+      'Good can sway it, slowly. A Spawn knows no law and no middle ground: once it has come up to neutral it turns Chaotic Good, as wild as ever, but on the side of the living.'] };
   const sis = P.sex === 'f', [he, him, his] = pontHe(P), He = he[0].toUpperCase() + he.slice(1), T = pontTitle(P), nm = P.name;
   const col = (PONT_PAL.find(([, c]) => (c || '') === (P.col || '')) || ['Their own colour'])[0];
   return { id: 'pont:' + P.id, crewFile: true, tag: 'cpPontifex', mod: sis ? 'sister' : '', pcol: P.col || '', h: sis ? 1.86 : 1.95, pont: true, name: nm.toUpperCase(), title: T + ' · in your service', al: sis ? 'Neutral Evil' : 'Lawful Evil',
@@ -34185,6 +34207,7 @@ function pdAlign(R, own = true) {
     R = Object.assign({}, R, { align: F.align, paras: [...R.paras, F.para], facts }, F.title ? { title: F.title } : {}, F.tag ? { tag: F.tag } : {});
     if (F.label) return Object.assign({}, R, { facts: R.facts.map(f => f[0] === 'Alignment' ? ['Alignment', F.label] : f) }); // Javek goes back to what he was
   }
+  if (R.spawn) { const now = spawnAlLabel(C.a); return Object.assign({}, R, { facts: R.facts.map(f => f[0] === 'Alignment' ? ['Alignment', now] : f) }, C.a > -15 ? { align: 'Swayed by you into the light. It is as wild as ever, and it fights for the living now.' } : {}); } // a Spawn: Chaotic Evil, or Chaotic Good once it has come up to neutral
   const orig = alFact(R); if (!(orig in AL_BASE)) return R;
   const now = alLabel(orig, C.a); if (now === orig) return R;
   return Object.assign({}, R, { facts: R.facts.map(f => f[0] === 'Alignment' ? ['Alignment', now] : f) });

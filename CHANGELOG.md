@@ -3721,3 +3721,10 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - **Face it** (E / FACE): a boss fight in the arena (*Ulmira Maltez*), at its level (yours + 3, at least), with its own lines (*"You gave us a name. Now we take it back from you, in front of the throne."*). It kills you and it comes back stronger, like a Pontifex.
 - **Beat it**, then choose: **take it into your crew** (it follows you as the armoured Spawn, and you can rename and recolour it in Diplomacy → Crew), **kill it for good**, or **let it go** to wait for you again.
 - Spawn are *Catharsis Spawn* and *it* throughout. A hunting Spawn shows in Diplomacy → Crew with your Pontifexes and Sisters. One Spawn at a time, as before.
+
+### Catharsis Spawn: −100, Chaotic Evil, and Chaotic Good if swayed (Chapter IV)
+- **An anointed Spawn starts at −100**, the very bottom of the chart (it was −75). Spawn anointed in older saves, and never swayed since, move down to −100 too.
+- **Chaotic Evil, or Chaotic Good.** A Spawn has no law and no middle ground. Good can sway it like any companion, and once it has come up to neutral (past −15) it turns **Chaotic Good** (*Chaotic Good · was Chaotic Evil*), never Chaotic Neutral. Its alignment chart, its Nostrapedia file and its combat lines follow.
+- **Nostrapedia:** a new companions entry, **Catharsis Spawn** (Chapter IV, once you've anointed one), with the Spawn model, how they're made yours in Ulmira Maltez, and *Alignment: Chaotic Evil (−100) · Chaotic Good once swayed to neutral or good*. Every Spawn in your crew also gets a file of its own, with the same alignment rule.
+- **Their own voice in a fight:** Spawn have their own combat chatter (*"FRESH MEAT! Scatter, scatter, it's more fun when you scatter!"*), a good set once they turn, instead of the Pontifex's lines.
+- A Spawn isn't darkened or "corrupted" like a Pontifex as it goes deeper into evil: it already looks the part.
