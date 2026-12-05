@@ -3715,3 +3715,11 @@ You can lose worlds again, but never out of the blue, and you can always stop it
   - **Chapter V after the villain's good ending:** you killed Archamus, and he knows. He won't raise a hand against you, because he knows where that road goes. But the light was his uncle's, not yours.
 - **Who you are changes what he says:** an Oilkoumene already knows his name and what his brothers say about him. A villain (alignment −34 or lower) gets a warning in every chapter. If the Chompy Empire took Archiostal in Chapter III, he mentions Hak's banners over the gardens.
 - His lines are subtitles only for now, with no recordings. The game remembers which chapters you've spoken to him in (`apol` on the wanderer), so this goes into your save.
+
+### The Primes after the villain's good ending
+
+- **Once you've won the good ending as a villain,** with Lord Zark fallen at Carax, the leaders and Archamus slain in the throne room and Hak beaten, the Nostrapedia's **Primes** show who holds those titles now:
+  - **The Prime Good is Apolinothanatus.** When Archamus died, his light passed to his nephew, the Vector of Light. His new file covers how he came to carry it, his father and uncle both gone, and the Grek who now find him in Archiostal instead of a hooded figure. It ends with his promise not to raise a hand against you.
+  - **The Prime Evil is you.** Your own wanderer stands where Lord Zark stood, as you look right now, sized like a Prime and lit in his red, with your name on the file. It records where you came from (collapsed on the Antarctic ice in 2125 AD), the throne room of Carax and the five you slew there, Hak's last stand, and the galaxy that answers to you. It follows your species, your identity (he, she or they) and your current alignment.
+  - **The Prime Secretary is unchanged.** Before that ending, and in every other playthrough, the Primes are Archamus, Josiah Richards and Lord Zark as before.
+- **Saves written by hand after that ending:** if a Chapter III–V save loads with the villain's good ending done but the fallen powers still standing (a save made outside the game, in `saves/`), their worlds become yours as they load, exactly as when Hak fell. New in `saves/`: `nostravector-save-evil-chompy-after-good-ending.json`, GRUUL in Chapter V, in orbit over Carax with the galaxy his.

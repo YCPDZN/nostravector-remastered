@@ -27778,6 +27778,7 @@ function rememberPlaceSafe() { try { rememberPlace(); } catch (e) {} }
 async function startChapter3(place) {
   state = 'loadingCh'; SPC.booting = true; show(ui.title, false); // black until space (or the planet you saved on) is ready: never a glimpse of the ice
   sfx.init(); syncCrewParty(); applyChapterFactions();
+  if (gvRuled() && GV_FALLEN.some(id => dipRes(id) !== 'destroyed')) { try { gvConquer(); } catch (e) { console.error(e); } } // a save written by hand after the villain's good ending (saves/): the fallen powers' worlds become yours, as when Hak fell
   await Promise.all([loadSpecies(spOf(wanderer)).catch(() => null), loadWorldHD()]); applyLook(wanderer);
   show(ui.title, false); show(ui.tbc, false); show(ui.xpause, false);
   ex.keys.clear(); ex.dlg = null; renderer.domElement.style.filter = '';
@@ -33191,7 +33192,58 @@ const PEDIA_VECTORS = [
       'He serves Zark still. On Aridaxx, Chompy elders will not look for long at the stretch of sky where his empire used to be.'
     ] }
 ];
-const PRIME_TABS = { primes: () => PEDIA_PRIMES, vectors: () => PEDIA_VECTORS };
+/* ---- after the villain's good ending (gvRuled): the Primes as they stand now. Lord Zark fell at Carax and Archamus died in the throne
+   room, so the Prime Good is Apolinothanatus, who took up his uncle's light, and the Prime Evil is you, drawn as you look right now.
+   The Prime Secretary is unchanged. PEDIA_PRIMES itself is untouched (Archamus's figure is still used elsewhere). ---- */
+function pdPrimes() {
+  if (!gvRuled()) return PEDIA_PRIMES;
+  return PEDIA_PRIMES.map(p => p.tag === 'prArchamus' ? pdApolPrime() : p.tag === 'prZark' ? pdYouPrime() : p);
+}
+function pdYouWho() {
+  const w = wanderer || {}, sp = spOf(w), name = String(w.name || 'WANDERER').replace(/[<>&"]/g, ''), Name = titleName(name);
+  const [he, him, his] = { male: ['he', 'him', 'his'], female: ['she', 'her', 'her'] }[w.identity] || ['they', 'them', 'their'];
+  return { sp, name, Name, he, him, his, He: he[0].toUpperCase() + he.slice(1), label: (SPECIES[sp] && SPECIES[sp].label) || 'Wanderer' };
+}
+function pdApolPrime() {
+  const V = PEDIA_VECTORS.find(v => v.tag === 'vcApol'), Y = pdYouWho();
+  return Object.assign({}, V, { name: 'APOLINOTHANATUS', title: 'The Prime Good',
+    facts: [['Nature', 'An Oilkoumene Vector, born in the Big Bang'], ['Formerly', 'The Vector of Despair, then the Vector of Light'], ['Took up the light', 'When Archamus was slain in the throne room of Carax'],
+      ['Father', 'Lord Zark, the last Prime Evil (fallen)'], ['Uncle', 'Archamus, the last Prime Good (slain)'], ['Grandfather', 'The Prime Secretary'], ['Watches over', 'Archiostal, and the Grek who are left'],
+      ['Opposed by', `${Y.Name}, the Prime Evil`], ['Alignment', 'Neutral Good']],
+    align: 'Goodness by choice, not by law. He keeps no Order and gives no rules. He keeps the light on for everyone, even for the one who put out his uncle’s.',
+    paras: [
+      'When Archamus died in the throne room of Carax, the light he had carried since before the Grek named their stars did not go out. It passed to the one member of his family who had ever chosen it: his nephew Apolinothanatus, the Vector of Light, a son of Lord Zark who turned his back on his father long ago.',
+      'He did not ask for it. He was the Vector of Despair for longer than most species have existed, and he has spent every day since trying to make up for it. Now the Grek who survived come to Archiostal to pray, and they find him walking among them instead of a hooded figure at the edge of sight.',
+      'Archamus gave rules and never explained them. Apolinothanatus gives none. The Grek say grief lifts wherever his light passes through the canopy at night, and that he answers prayers that were never addressed to him.',
+      `His father and his uncle are both gone, and ${Y.Name} stands where Lord Zark stood. Apolinothanatus has said he will not raise a hand against ${Y.him}. He walked that road once, for longer than anyone remembers, and he knows where it goes.`
+    ] });
+}
+function pdYouPrime() {
+  const Y = pdYouWho(), a = ((wanderer && wanderer.align && wanderer.align.p) | 0);
+  return { you: true, id: 'you-prime', tag: 'youPrime', h: Math.min(3.6, ((SPECIES[Y.sp] && SPECIES[Y.sp].height) || 2) * VILE.S), glow: 0xff3b2f, name: Y.name, title: 'The Prime Evil',
+    facts: [['Nature', `${Y.label}, once a wanderer`], ['First seen', 'Collapsed on the Antarctic ice, 2125 AD'], ['Rose', 'At Carax, 2127 AD, when Lord Zark fell'],
+      ['Slew', 'Archamus, Vishara, Am-Grek, Timpur IV and Darius Ancin, in the throne room of Carax'], ['Last to stand against them', 'Hak Chompjak V, Prince of Zark, at the top of the Carax Bastion'],
+      ['Rules', 'Every world the great powers held'], ['Predecessor', 'Lord Zark'], ['Opposed by', 'Apolinothanatus, the Prime Good'],
+      ['Alignment', `${a <= -15 ? 'Evil' : a >= 15 ? 'Good' : 'Neutral'} · ${titleName(alRank(a))}`]],
+    align: `Power taken, not given. No one chose ${Y.him}. ${Y.He} walked into the throne room of Carax and took what the Primes had fought over since before the stars were lit.`,
+    paras: [
+      `${Y.Name} came to the Milky Way with nothing: ${/^[AEIOU]/.test(Y.label) ? 'an' : 'a'} ${Y.label === 'Human' ? 'human' : Y.label} who collapsed on the Antarctic ice in 2125 AD and had to be carried in out of the snow. Two years later ${Y.he} stood at the summit of Carax and watched Lord Zark, the Prime Evil, fall.`,
+      'The leaders who had brought Zark down gathered in his throne room afterwards. None of them left it. Archamus, the Prime Good, died there with them, and the balance the two brothers had kept since before any species kept records died with him.',
+      `Only Hak Chompjak V answered. He called on Zark and Archamus both and rose as the Prince of Zark, and at the top of the Carax Bastion he fell too. The Chompy Empire, the Grek, the Erisians, the Federation and the Republic of Timpur went with their leaders, and every world they held answers to ${Y.Name} now.`,
+      `The Cult of Zark has a new name to whisper. In Archiostal, Apolinothanatus keeps his uncle’s light burning and has said he will not raise a hand against ${Y.him}. The Nostrapedia files ${Y.Name} where Lord Zark used to be. There is nowhere else to put ${Y.him}.`
+    ] };
+}
+function pdYouFig(p) { // your own wanderer, as they look right now, sized as a Prime (without the evil menu's world in their hands)
+  return new Promise((ok, no) => { try {
+    const g = typeof VILE !== 'undefined' && VILE.g && VILE.g.parent === inner ? VILE.g : null; if (g) inner.remove(g);
+    let w; try { w = SkeletonUtils.clone(inner); } finally { if (g) inner.add(g); }
+    const holder = new THREE.Group(); w.position.set(0, 0, 0); holder.add(w); w.visible = true; w.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(w), c = b.getCenter(new THREE.Vector3());
+    w.position.set(-c.x, -b.min.y, -c.z); holder.scale.setScalar(p.h / Math.max(.01, b.max.y - b.min.y)); holder.userData.keep = true; // keep: it shares your model's meshes, which must never be thrown away
+    ok(holder);
+  } catch (e) { no(e); } });
+}
+const PRIME_TABS = { primes: () => pdPrimes(), vectors: () => PEDIA_VECTORS };
 // classified files: leaders open in Chapter III (except the one you met in your dream), Primes and Vectors in Chapter IV
 const PEDIA_UNLOCK_AT = { leaders: 3, primes: 4, vectors: 4 };
 const CH_ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
@@ -34210,7 +34262,7 @@ function pediaPreview() {
       const n = list.length, x = n > 1 ? (i - (n - 1) / 2) * (n > 3 ? 2.7 : 3.4) : 0;
       const halo = glowSprite(p.glow, p.h * 2.6, .45); halo.position.set(x, p.h * .55, -2.6); ccBg.add(halo);
       const halo2 = glowSprite(p.glow, p.h * 1.3, .3); halo2.position.set(x, p.h * .62, -2.4); ccBg.add(halo2);
-      loadPrime(p).then(h => {
+      (p.you ? pdYouFig(p) : loadPrime(p)).then(h => { // the Prime Evil, after the villain's good ending: you
         if (tok !== cc.loadTok || state !== 'pedia') return;
         if (PD_ALIAS[p.tag]) alOutfit(h, alCompDarkK(PD_ALIAS[p.tag]), PD_ALIAS[p.tag]);
         h.position.set(x, 0, 0); h.rotation.y = 0; ccRoot.add(h);
