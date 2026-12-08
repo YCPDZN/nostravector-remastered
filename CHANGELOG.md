@@ -3732,3 +3732,12 @@ You can lose worlds again, but never out of the blue, and you can always stop it
   - **The look:** they sit where Hawthorne's lines did in Chapter III, in a warm pale gold with no jitter, signed in a faded version of Zark's red. On phones they take the footer's place, like the other menu voices. With the menu style set to BLOOD RED, the red look takes over and the voice in the dark gets a word in after every three of your lines.
   - **What comes first:** a faction leader at war with you, or a villain resident's empire at war with you, still takes the menu, as before. A neutral or evil wanderer after that ending gets the menu they had before.
 - New in `saves/`: `nostravector-save-redeemed-chompy-after-good-ending.json`, GRUUL from the after-the-good-ending save, turned back to +60 (an Enlightened Hero). His crew is still at −90.
+
+### The Primercer, Vector of Chaos
+
+- **A sixth Oilkoumene Vector: the Primercer**, Vector of Chaos, a son of Lord Zark like his brothers. He's in the Nostrapedia's **Vectors**, after Tyromairon. Alignment: **Chaotic Neutral**.
+  - **Who he is:** Tyromairon's arch-enemy since before the first stars cooled. He is the reason the Oilkoumene Empire fell: nobody saw him do it, but the Rim stopped paying, half of Cyrannus took up arms, and the fleets reached Obra-Spira before morning (what the Oilkoumene nightmare, The Fall of Obra-Spira, shows without ever naming who was behind it). He didn't take the throne and has never wanted one. Tyronihlus won't say his name aloud.
+  - **His look:** green scaled skin, black armour with gunmetal rims, an acid-green glow, and jagged black spikes with glowing tips on his shoulders and spine, no two alike (`data/vcPrim.js`, also `assets/models/vectors/primercer.glb`). He's built on Tyronihlus's armoured body and stands at the same height as his brothers.
+  - **When his file opens:** at the same time as Tyromairon's, once an Oilkoumene has dreamt The Fall of Obra-Spira, or from Chapter IV for everyone.
+- **Tyromairon's file names him:** a new *Arch-enemy* line, and his empire was lost *to his brother and arch-enemy, the Primercer, who turned Cyrannus against him*.
+- The Vectors page now says **six** brothers. Menu lines that name the Primercer follow the same spoiler rule as Tyromairon's.
