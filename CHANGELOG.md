@@ -3741,3 +3741,11 @@ You can lose worlds again, but never out of the blue, and you can always stop it
   - **When his file opens:** at the same time as Tyromairon's, once an Oilkoumene has dreamt The Fall of Obra-Spira, or from Chapter IV for everyone.
 - **Tyromairon's file names him:** a new *Arch-enemy* line, and his empire was lost *to his brother and arch-enemy, the Primercer, who turned Cyrannus against him*.
 - The Vectors page now says **six** brothers. Menu lines that name the Primercer follow the same spoiler rule as Tyromairon's.
+
+### Am-Grek, Grekitan's descendant
+
+- **Am-Grek is now a descendant of Grekitan,** warden of Archiostal in OBSIDNIA, the prequel. In the prequel Grekitan is the first Grek to take the field himself. In the Gardens of Archiostal he leads the Grek Empire out against Lord Zark with six wardens (Thessik, Ulmagrek, Orrovin, Kessavar, Vaalmok and Iruthek), though he has never seen Archamus's face.
+- **The Nostrapedia:** Am-Grek's file has a new fact, **Ancestor: Grekitan, warden of Archiostal in the age of Obsidnia**, and a new paragraph after his birth. It says his family's line goes back to Grekitan some twelve billion years, in Taredesiba I's day. The priests of his family kept count of the generations and raised him on Grekitan's name and his faith without sight. His followers say he lives up to it. His critics point out that Grekitan defended the gardens and never took anyone's world.
+- **His throne room:** three new lines among Am-Grek's own, in the Bastion of Carax (Chapter III) and beside Archamus on Archiostal (IV–V). *"My ancestor Grekitan held Archiostal against the Prime Evil himself. His blood does not yield."* · *"Grekitan never saw Archamus's face. Neither have I. We kept faith all the same."* · *"Grekitan led six wardens against Lord Zark. I lead an empire. You are less than either."*
+- **Kneeling in Zark's Bastion:** one new line. *"Grekitan held the gardens against him. I could not hold one Bastion."*
+- These are subtitles only, with no recordings. His voiced scenes (waking on Archiostal, CH4AMGREK and CH4ALTAMGREK) are unchanged.
