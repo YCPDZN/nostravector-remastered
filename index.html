@@ -18920,7 +18920,7 @@ const C4E_OPEN = [ // the hall, and Zark on one knee in the ruin of his throne r
   { dur: 3.6, act: 'kneel', shot: [[4.6, 1.3, 6.4], [3, 1.6, 4.4], [0, 1.7, .5]] }
 ];
 const C4E_NEUTRAL_V = {'You think this is victory? You have broken a body, wanderer. Nothing more.': 'Look at you. You did not climb my tower to save anyone, wanderer. You came for my throne.', 'Enough, Zark. It is over. Kneel, and let it end here.': 'Step away from him, wanderer. Whatever you meant to do next, do not.', 'Archamus. I wondered how long you would hide in the sky and let them bleed for you.': 'Archamus. You came down from your light to save me from your own champion? How the stars have turned.', 'I never hid. I waited for them to need me. They need me now.': 'I came to finish you. What stands beside you, I will deal with after.', 'Then come down from your light, and bleed with them.': 'Then come down and bleed. And watch your back while you do.', 'Strike me down, and the dark only grows. This is not the end of me, Archamus. It is the beginning of the end of you all.': 'Strike me down if you like. Your wanderer has already learned everything I had to teach. The dark has a new heir, Archamus.', 'He is gone. Some who should be standing beside you tonight are not, and Carax is burning. The damage has been done.': 'He is gone. And you, wanderer. I watched what you did to get here. Too many are not standing here tonight because of you.', 'But we cannot stop now. Wherever he crawls, we follow him there. We need to keep going.': 'We cannot stop now. Wherever he crawls, we follow. But hear me: become what he was, and I will come for you next.'}; // the neutral ending for a wanderer who's walked the villain's road (alignment −34 or lower): the same duel, different words
-const c4eSteps = () => C4E.gv ? (C4E.stepsG || (C4E.stepsG = C4E_GV())) : C4E.villain ? (C4E.stepsV || (C4E.stepsV = C4E_STEPS.neutral.map(o => o.text && C4E_NEUTRAL_V[o.text] ? Object.assign({}, o, { text: C4E_NEUTRAL_V[o.text] }) : o))) : C4E_STEPS[C4E.kind];
+const c4eSteps = () => C4E.gv ? ((C4E.stepsG = C4E.stepsG || {})[C4E.gvLast] || (C4E.stepsG[C4E.gvLast] = C4E_GV(C4E.gvLast))) : C4E.villain ? (C4E.stepsV || (C4E.stepsV = C4E_STEPS.neutral.map(o => o.text && C4E_NEUTRAL_V[o.text] ? Object.assign({}, o, { text: C4E_NEUTRAL_V[o.text] }) : o))) : C4E_STEPS[C4E.kind];
 const C4E_STEPS = {
   bad: [
     ...C4E_OPEN,
@@ -19011,51 +19011,115 @@ const C4E_MOLTEN = new THREE.Color(0xff6a1a);
 const C4E_CIRCLE = [[0, -2.6], [2.47, .8], [-2.47, .8], [1.53, 2.1], [-1.53, 2.1], [1.75, -1.75], [-1.75, -1.75]]; // Archamus, Hak, Vishara, Darius, you, Am-Grek and Timpur IV around him
 // ---- the good ending, as a villain lives it (CH4GOODENDINGEVIL1–17): the ring closes on Zark; Darius calls the guards and your companions
 //      hold them off; you run Zark through with your sword; the lights fail and you take the leaders one by one in the dark, slasher-style,
-//      until only Hak is left standing. Then a box (your answer to him) and Hak himself, fought in the throne room. ----
+//      until only one is left standing: your own people's leader (GV_LAST, by your species). Then a box (your answer to them) and that
+//      leader, fought in the throne room. A Chompy faces Hak (and then the Prince of Zark), a human Darius Ancin (who admits he put you
+//      on the ice), an Oilkoumene Archamus, a Taredesiban Timpur IV, an Erisian Vishara Erisconos and a Grek Am-Grek.
+//      Preview any of them: ?ending=goodvillain&gvsp=human (or chompy, oilkoumene, taredesiban, erisian, grek). ----
 const GV_AT = { arch: [0, -2.6, 2.75], hak: [2.47, .8, 1.85], vis: [-2.47, .8, 1.78], dar: [1.53, 2.1, 1.68], amg: [1.75, -1.75, 1.82], tim: [-1.75, -1.75, 1.86] }, GV_YOU = [-.9, 1.6];
-function C4E_GV() {
+const GV_LAST = { chompy: 'hak', human: 'dar', oilkoumene: 'arch', taredesiban: 'tim', erisian: 'vis', grek: 'amg' }; // who's left standing when the lights come back, by your species
+const GV_YOU_AT = { hak: [-.9, 1.6], vis: [.9, 1.6], dar: [-1.5, .2], amg: [-1.3, .6], tim: [1.3, .6], arch: [-1.2, 1.2] }; // where you stand to face them (beside Zark's body, clear of it)
+const GV_ALL = ['vis', 'amg', 'tim', 'hak', 'dar', 'arch']; // the order you take them in the dark (Archamus, if he falls, always last), less whoever's left
+const GV_WHO = { arch: 'ARCHAMUS', hak: 'HAK CHOMPJAK V', vis: 'VISHARA ERISCONOS', dar: 'DARIUS ANCIN', amg: 'AM-GREK', tim: 'TIMPUR IV' };
+const GV_NAME = { arch: ['Archamus', 'Archamus, the Prime Good'], hak: ['Hak', 'Hak Chompjak V'], vis: ['Vishara', 'Vishara Erisconos, Matriarch of Eris'], dar: ['Darius', 'Darius Ancin, President of the Federation'], amg: ['Am-Grek', 'Am-Grek, High Hierarch'], tim: ['Timpur IV', 'Timpur IV, First Consul of Timpur'] }; // [short, full]
+const GV_SP_ARG = (location.search.match(/[?&]gvsp=(\w+)/) || [])[1] || null; // ?gvsp=human: which version a preview or the boss-fight test plays
+function gvSp() { // your species, for the villain's good ending (a preview or the ?hakchompjakbossfightevilgoodending test can pick one with ?gvsp=)
+  const o = GV_LAST[GV_SP_ARG] ? GV_SP_ARG : null, test = typeof TEST_RUN !== 'undefined' && TEST_RUN === 'hakduel';
+  if (o && (C4E.preview || test || (typeof CUT !== 'undefined' && CUT.on))) return o; if (test) return 'chompy';
+  return spOf(wanderer);
+}
+const gvLast = () => GV_LAST[gvSp()] || 'hak'; // the leader left standing
+// the dark: what each says when you find them (CH4GOODENDINGEVIL6–9; Hak's has no recording yet). vo: the clip in c4eGoodVillainVoices, or null
+const GV_FEAR = {
+  vis: ['The lights… where did they go? I can’t see them. Darius? Darius, answer me!', 5],
+  amg: ['Archamus, guide me! Archamus… why won’t you answer me?!', 6],
+  tim: ['No, no, no! Timpur never wronged you! We came here at your side! We came—', 7],
+  dar: ['A hundred years running from one monster… and I walked another one right into the room.', 8],
+  hak: ['I know that sound. Sevirrus hunted like this, in the dark, one throat at a time. I MADE that sound once. Who taught you to—', null]
+};
+// the one left standing, when the lights come back: six lines each (Hak's are CH4GOODENDINGEVIL12–17; the others have no recording yet)
+const GV_LAST_LINES = {
+  hak: [['Archamus. Darius. Vishara. All of them, in the time it takes to breathe.', 11],
+    ['Look at you. Standing in their blood like it’s nothing. Like it’s warm water. You’re sick. Do you hear me? You are sick.', 12],
+    ['They fought for you. Darius put his name to yours in front of the whole Federation. Vishara sang for you on the way here. Archamus pulled you out of the ice with his own light. And you cut them down like animals.', 13],
+    ['I told you it wasn’t time. I should have told you it was never time. I should have left you in the snow to freeze.', 14],
+    ['Zark at least had the decency to call himself a monster. You let us call you a hero. You let us hope. That’s what makes you disgusting.', 15],
+    ['Come on, then. I’m the last one standing on this floor, and I won’t go down on my knees like he did.', 16]],
+  dar: [['Vishara. Hak. Am-Grek. Timpur. Archamus. I read every one of their names to the Commons when I asked them for this alliance. Every one.'],
+    ['Look at me. No. LOOK at me. You don’t get to stare at the floor. Not after what you put on it.'],
+    ['You never did find out how you ended up on the ice, did you? I’ll tell you. It was me. My order, my signature, my plane. I had you left at the bottom of the world.'],
+    ['I needed someone who would never break before Earth did. Someone Hawthorne couldn’t buy and Terra Imperia couldn’t trace. So I put you in the snow and told myself the cold would make you strong.'],
+    ['Then I stood in the House of Commons and tried you for treason, and you looked at me like a stranger, and I let you. I told myself I was protecting you.'],
+    ['I made you, wanderer. I left you in the ice, and the ice gave me back THIS. So I’ll be the one to finish it.']],
+  arch: [['Five crowns. Five peoples. Five lights I swore to keep burning. And you put them out in the time it takes a star to blink.'],
+    ['I knew what you were the night I found you. An Oilkoumene, alone, five galaxies from Cyrannus, half frozen in the ice of a world that had never seen your kind.'],
+    ['Zark’s sons wear your people’s bodies. I have watched the Oilkoumene become his weapons since before this galaxy had a name, and I told myself you would be the one who did not.'],
+    ['So I carried you to Archiostal and let you sleep among my Grek, and I prayed. I, who am prayed to. I prayed that the dark in your blood would sleep with you.'],
+    ['It did not sleep. It waited. Just as he taught it to.'],
+    ['I will not ask you to kneel. I have asked enough of you. Come, child of Cyrannus. Let the light finish what it should have finished on the ice.']],
+  tim: [['Archamus. Hak. Darius. Vishara. Am-Grek. All of them, and the one still standing is me. The smallest crown in the room.'],
+    ['When the senate asked why Timpur should cross the whole galaxy for this war, do you know what I told them? One of ours is already there. We will be fighting beside our own.'],
+    ['A child of Timpur. Born on Timpur Prime, at the very edge of everything. One of the few of us ever to reach Sol, and the whole Republic was proud of you.'],
+    ['Taredesiba I called on the light at the edge of the dark, and it answered him. Twelve billion years we have told our children that story. You just cut the light’s throat in front of me.'],
+    ['I wear a king’s crown and answer to a senate. I told you once that power can be held lightly. You have never held anything lightly in your life.'],
+    ['The Republic will vote on many things after tonight. Your name will not be one of them. Come, then. Let us see which of us the edge of the galaxy remembers.']],
+  vis: [['Darius? Darius, answer me… No. He won’t, will he. None of them will.'],
+    ['I sang their names on the way here. Every world Zark burned. I thought that was the longest song I would ever have to sing.'],
+    ['A child of Eris. I felt you in the cold the night you fell on Earth’s ice. I spoke to you there. An Erisian gives their loyalty once, I told you, and keeps it for life.'],
+    ['My sister took my throne, and I forgave her. She sold Eris to Hawthorne, and I forgave her. I have forgiven everything, for a billion years.'],
+    ['Not this. The cold remembers everyone who crossed it, and it will remember you as the one who broke the word of Eris.'],
+    ['Come, then. I have one more name to add to the song, and I would rather sing it over you than over them.']],
+  amg: [['Archamus guided us to this floor, to this hour. I said I had never been so certain of anything. I was certain. Archamus help me, I was certain.'],
+    ['There he lies. The Prime Good, face down in the blood of five crowns. And you stand in it, child of Archiostal.'],
+    ['You grew up in our gardens. You walked the Sanctum Ring. You sought his guidance before every journey, as we all do. I watched you do it.'],
+    ['Grekitan held the gardens against Lord Zark himself, so that the dark would never walk Archiostal. I am his blood. I am its warden. And the dark walked in wearing one of our faces.'],
+    ['I called his name in the dark, and he answered me with his last breath. The light does not go out, he said. Look around you. It has.'],
+    ['No more guidance. No more prophecy. A Grek and a blade, as it was before Archamus ever found us. Come.']]
+};
+const GV_REPLY = { // your answer, in a box, when the last of them is done
+  hak: '“You of ALL PEOPLE should keep your mouth shut, SEVIRRUS.”',
+  dar: '“You put me on the ice, ANCIN. Don’t act surprised by what walked off it.”',
+  arch: '“Your light, ARCHAMUS? Look around you. It’s already gone out.”',
+  tim: '“You answer to a senate, TIMPUR. Who do you think they’ll answer to tomorrow?”',
+  vis: '“Save your song, MATRIARCH. There’s no one left to hear it.”',
+  amg: '“Go on, AM-GREK. Pray. See who answers this time.”'
+};
+function C4E_GV(L = 'hak') {
   const u = k => { const [x, z] = GV_AT[k], d = Math.hypot(x, z) || 1; return [-x / d, -z / d]; };
   const face = (k, r = 1.9, sd = .45) => { const [x, z, h] = GV_AT[k], [ux, uz] = u(k), px = -uz, pz = ux; return [[x + ux * (r + .5) + px * sd, h + .12, z + uz * (r + .5) + pz * sd], [x + ux * r + px * sd * .7, h, z + uz * r + pz * sd * .7], [x, h - .05, z]]; };
   const side = (k, r = 3.4) => { const [x, z, h] = GV_AT[k], [ux, uz] = u(k), px = -uz, pz = ux; return [[x + px * (r + .6) + ux * .6, h + .7, z + pz * (r + .6) + uz * .6], [x + px * r + ux * .9, h + .4, z + pz * r + uz * .9], [x, h * .55, z]]; };
-  const H = GV_AT.hak, Y = GV_YOU, hd = [H[0] - Y[0], H[1] - Y[1]], hl = Math.hypot(hd[0], hd[1]), dx = hd[0] / hl, dz = hd[1] / hl, px = -dz, pz = dx;
-  const hakC = [[H[0] - dx * 2.1 + px * .45, 1.8, H[1] - dz * 2.1 + pz * .45], [H[0] - dx * 1.8 + px * .4, 1.76, H[1] - dz * 1.8 + pz * .4], [H[0], 1.78, H[1]]];
-  const overY = [[Y[0] - dx * 1.6 - px * .7, 2, Y[1] - dz * 1.6 - pz * .7], [Y[0] - dx * 1.3 - px * .6, 1.95, Y[1] - dz * 1.3 - pz * .6], [H[0], 1.7, H[1]]];
-  const youC = [[H[0] - dx * .8 + px * .6, 1.7, H[1] - dz * .8 + pz * .6], [H[0] - dx * 1 + px * .5, 1.65, H[1] - dz * 1 + pz * .5], [Y[0], 1.5, Y[1]]];
+  const H = GV_AT[L], Y = GV_YOU_AT[L] || GV_YOU, hd = [H[0] - Y[0], H[1] - Y[1]], hl = Math.hypot(hd[0], hd[1]), dx = hd[0] / hl, dz = hd[1] / hl, px = -dz, pz = dx;
+  const hh = H[2], sc = hh / 1.85, r1 = Math.min(2.1 * sc, hl * .62), r2 = Math.min(1.8 * sc, hl * .54); // Archamus stands a head taller than the rest: the shots on him step back and up
+  const hakC = [[H[0] - dx * r1 + px * .45, hh * .973, H[1] - dz * r1 + pz * .45], [H[0] - dx * r2 + px * .4, hh * .951, H[1] - dz * r2 + pz * .4], [H[0], hh * .962, H[1]]];
+  const overY = [[Y[0] - dx * 1.6 - px * .7, 2, Y[1] - dz * 1.6 - pz * .7], [Y[0] - dx * 1.3 - px * .6, 1.95, Y[1] - dz * 1.3 - pz * .6], [H[0], hh * .92, H[1]]];
+  const youC = [[H[0] - dx * .8 * sc + px * .6, hh * .92, H[1] - dz * .8 * sc + pz * .6], [H[0] - dx * 1 * sc + px * .5, hh * .89, H[1] - dz * 1 * sc + pz * .5], [Y[0], 1.5, Y[1]]];
   const wide = [[0, 6.5, 10], [0, 5.2, 8], [.6, .7, .8]];
-  const fear = (k, who, text) => [{ who, text, act: 'gvFear', v: k, min: 2.6, shot: face(k) }, { dur: 2, act: 'gvKill', v: k, shot: side(k) }];
+  const fear = (k, who, [text, vo]) => [{ who, text, vo, act: 'gvFear', v: k, min: 2.6, shot: face(k) }, { dur: 2, act: 'gvKill', v: k, shot: side(k) }];
+  const prey = GV_ALL.filter(k => k !== L && k !== 'arch'), shots = [hakC, overY, hakC, youC, overY, hakC];
   return [
     ...C4E_OPEN,
     { dur: 2.4, act: 'fall', shot: [[2.4, 1.3, 3.8], [1.9, 1.2, 3.2], [0, .7, .5]] },
     { dur: 4.4, act: 'ring', shot: [[0, 7, 13], [0, 5, 9], [0, 1, 0]] },
-    { who: 'ARCHAMUS', text: 'Wanderer. Stand down. He is beaten. He answers to the worlds he burned, not to your blade.', act: 'ring', shot: [[-3.4, 2.6, -.6], [-3, 2.7, -1.1], [0, 2.6, -2.6]] },
-    { who: 'LORD ZARK', text: 'Look at its eyes, Archamus. You did not bring a champion into my hall. You brought my replacement.', villain: true, act: 'ring', min: 3, shot: [[1.6, .9, 2.6], [1.2, 1, 2.1], [0, 1.4, .2]] },
-    { who: 'DARIUS ANCIN', text: 'Guards! Seal the doors! Wanderer, drop the sword. That is an order!', act: 'gvGuards', shot: face('dar') },
+    { who: 'ARCHAMUS', text: 'Wanderer. Stand down. He is beaten. He answers to the worlds he burned, not to your blade.', vo: 0, act: 'ring', shot: [[-3.4, 2.6, -.6], [-3, 2.7, -1.1], [0, 2.6, -2.6]] },
+    { who: 'LORD ZARK', text: 'Look at its eyes, Archamus. You did not bring a champion into my hall. You brought my replacement.', vo: 1, villain: true, act: 'ring', min: 3, shot: [[1.6, .9, 2.6], [1.2, 1, 2.1], [0, 1.4, .2]] },
+    { who: 'DARIUS ANCIN', text: 'Guards! Seal the doors! Wanderer, drop the sword. That is an order!', vo: 2, act: 'gvGuards', shot: face('dar') },
     { dur: 3.6, act: 'gvGuards', shot: [[0, 5.2, -4.5], [0, 4.4, -2.8], [0, 1, 11]] },
-    { who: 'LORD ZARK', text: 'Go on, then. Do what I would have done. The dark will remember you kindly.', villain: true, act: 'gvRaise', min: 3.4, shot: [[-1.4, 2.4, 3.6], [-1, 2.3, 3], [0, 1.4, 0]] },
-    { who: 'LORD ZARK', text: 'Heir… at last…', villain: true, act: 'gvRun', min: 3.4, shot: [[1.9, 1.3, 1.6], [1.5, 1.2, 1.3], [0, 1.4, .5]] },
+    { who: 'LORD ZARK', text: 'Go on, then. Do what I would have done. The dark will remember you kindly.', vo: 3, villain: true, act: 'gvRaise', min: 3.4, shot: [[-1.4, 2.4, 3.6], [-1, 2.3, 3], [0, 1.4, 0]] },
+    { who: 'LORD ZARK', text: 'Heir… at last…', vo: 4, villain: true, act: 'gvRun', min: 3.4, shot: [[1.9, 1.3, 1.6], [1.5, 1.2, 1.3], [0, 1.4, .5]] },
     { dur: 2.8, act: 'gvDark', shot: [[0, 9, 8], [0, 8, 6], [0, 0, 0]] },
-    ...fear('vis', 'VISHARA ERISCONOS', 'The lights… where did they go? I can’t see them. Darius? Darius, answer me!'),
-    ...fear('amg', 'AM-GREK', 'Archamus, guide me! Archamus… why won’t you answer me?!'),
-    ...fear('tim', 'TIMPUR IV', 'No, no, no! Timpur never wronged you! We came here at your side! We came—'),
-    ...fear('dar', 'DARIUS ANCIN', 'A hundred years running from one monster… and I walked another one right into the room.'),
-    { who: 'ARCHAMUS', text: 'I pulled you out of the ice. I set you on this road. Is this… what I made?', act: 'gvFear', v: 'arch', min: 3, shot: [[-2.2, 2.4, .8], [-1.8, 2.5, .3], [0, 2.6, -2.6]] },
-    { dur: 2, act: 'gvKill', v: 'arch', shot: side('arch', 4.4) },
-    { who: 'ARCHAMUS', text: 'The light… does not… go out…', act: 'gvDying', v: 'arch', min: 3.4, shot: [[.9, 1.4, -.6], [.7, 1.5, -1], [0, 1.6, -2.4]] },
+    ...prey.flatMap(k => fear(k, GV_WHO[k], GV_FEAR[k])),
+    ...(L === 'arch' ? [] : [ // Archamus last of all: face to face, and he sees you
+      { who: 'ARCHAMUS', text: 'I pulled you out of the ice. I set you on this road. Is this… what I made?', vo: 9, act: 'gvFear', v: 'arch', min: 3, shot: [[-2.2, 2.4, .8], [-1.8, 2.5, .3], [0, 2.6, -2.6]] },
+      { dur: 2, act: 'gvKill', v: 'arch', shot: side('arch', 4.4) },
+      { who: 'ARCHAMUS', text: 'The light… does not… go out…', vo: 10, act: 'gvDying', v: 'arch', min: 3.4, shot: [[.9, 1.4, -.6], [.7, 1.5, -1], [0, 1.6, -2.4]] }]),
     { dur: 3.2, act: 'gvLights', shot: wide },
-    { who: 'HAK CHOMPJAK V', text: 'Archamus. Darius. Vishara. All of them, in the time it takes to breathe.', act: 'gvHak', shot: hakC },
-    { who: 'HAK CHOMPJAK V', text: 'Look at you. Standing in their blood like it’s nothing. Like it’s warm water. You’re sick. Do you hear me? You are sick.', act: 'gvHak', shot: overY },
-    { who: 'HAK CHOMPJAK V', text: 'They fought for you. Darius put his name to yours in front of the whole Federation. Vishara sang for you on the way here. Archamus pulled you out of the ice with his own light. And you cut them down like animals.', act: 'gvHak', shot: hakC },
-    { who: 'HAK CHOMPJAK V', text: 'I told you it wasn’t time. I should have told you it was never time. I should have left you in the snow to freeze.', act: 'gvHak', shot: youC },
-    { who: 'HAK CHOMPJAK V', text: 'Zark at least had the decency to call himself a monster. You let us call you a hero. You let us hope. That’s what makes you disgusting.', act: 'gvHak', shot: overY },
-    { who: 'HAK CHOMPJAK V', text: 'Come on, then. I’m the last one standing on this floor, and I won’t go down on my knees like he did.', act: 'gvHak', shot: hakC }
+    ...GV_LAST_LINES[L].map(([text, vo], i) => ({ who: GV_WHO[L], text, vo: vo == null ? null : vo, act: 'gvHak', shot: shots[i % shots.length] }))
   ];
 }
-const GV_KEYS = ['vis', 'amg', 'tim', 'dar', 'arch'];
 function gvGore(x, y, z, n, sp = 3.2) { const G = C4E.gore; if (!G) return; if (tiPhone()) n = Math.ceil(n * .5); const P = G.geometry.attributes.position.array, N = C4E.gl.length; for (let k = 0; k < n; k++) { const i = C4E.gi = (C4E.gi + 1) % N; P.set([x, y, z], i * 3); const a = Math.random() * 6.3, e = Math.random() * 1.3 - .2, s = sp * (.3 + Math.random()); C4E.gvv.set([Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s + 1.2, Math.sin(a) * Math.cos(e) * s], i * 3); C4E.gl[i] = .8 + Math.random() * .8; } }
 function gvPool(x, z, s = 1) { if (!C4E.scene) return; const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x3a0005, transparent: true, opacity: .88, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, .016 + Math.random() * .004, z); m.scale.setScalar(.01); m.userData.to = s * (.7 + Math.random() * .3); C4E.scene.add(m); C4E.pools.push(m); }
 function gvRig(k) { return k === 'arch' ? C4E.arch : C4E.who && C4E.who[k]; }
 async function gvBuild(S, phone) { // the guards who come through the doors, the companions who stop them, your sword, the dark's red strobe, and the blood
-  C4E.gvCast = []; C4E.gvGuards = []; C4E.gvComps = []; C4E.gvDead = {}; C4E.gvFall = {}; C4E.gvZ = 0; C4E.gvGT = 0; C4E.pools = []; C4E.gvP = new THREE.Vector3(GV_YOU[0], 0, GV_YOU[1]);
+  C4E.gvCast = []; C4E.gvGuards = []; C4E.gvComps = []; C4E.gvDead = {}; C4E.gvFall = {}; C4E.gvZ = 0; C4E.gvGT = 0; C4E.pools = []; C4E.gvYou = GV_YOU_AT[C4E.gvLast] || GV_YOU; C4E.gvP = new THREE.Vector3(C4E.gvYou[0], 0, C4E.gvYou[1]);
   C4E.gvStrobe = new THREE.PointLight(0xff1414, 0, 34, 1.2); C4E.gvStrobe.position.set(0, 7, 1); S.add(C4E.gvStrobe);
   const NG = phone ? 260 : 700, gp = new Float32Array(NG * 3); for (let i = 0; i < NG; i++) gp[i * 3 + 1] = -99; C4E.gvv = new Float32Array(NG * 3); C4E.gl = new Float32Array(NG); C4E.gi = 0;
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(gp, 3)); C4E.gore = new THREE.Points(gg, new THREE.PointsMaterial({ color: 0x8a0008, size: .11, transparent: true, opacity: .95, depthWrite: false })); S.add(C4E.gore);
@@ -19086,8 +19150,8 @@ function gvTick(dt, rdt, t, act) { // runs after the ring's own animation and th
     if (act === 'gvRun' && F.stab) C4E.gvZ = Math.min(1, C4E.gvZ + rdt / 2.6);
     if (C4E.gvZ > 0) { const f = ez(C4E.gvZ); r.rotation.x = .88 + (1.5 - .88) * f; r.position.y = -.97 + f * 1.05; if (Z.head) Z.head.rotation.x = .5 - f * .4; if (Math.random() < rdt * 3 * (1 - f)) gvGore((Math.random() - .5) * .6, 1.2, .8, 4, 1.4); } }
   // the leaders
-  const alive = GV_KEYS.concat('hak').filter(q => !C4E.gvDead[q] && gvRig(q));
-  for (const q of GV_KEYS.concat('hak')) { const R = gvRig(q); if (!R) continue; const r = R.root, [x, z] = GV_AT[q]; r.rotation.order = 'YXZ'; r.position.set(x, r.position.y, z);
+  const LK = C4E.gvLast || 'hak';
+  for (const q of GV_ALL) { const R = gvRig(q); if (!R) continue; const r = R.root, [x, z] = GV_AT[q]; r.rotation.order = 'YXZ'; r.position.set(x, r.position.y, z);
     const toC = Math.atan2(-x, -z), toY = Math.atan2(C4E.gvP.x - x, C4E.gvP.z - z);
     if (C4E.gvDead[q]) { const f = ez(clamp(C4E.gvFall[q] = (C4E.gvFall[q] || 0) + rdt / .6, 0, 1));
       if (q === 'arch' && !C4E.gvArchDown) { r.rotation.x = .35 * f; r.position.y = -.9 * f; if (C4E.archGlow) C4E.archGlow.material.opacity = act === 'gvDying' ? Math.max(0, .45 * (1 - k / 3.4)) : .45; }
@@ -19096,7 +19160,7 @@ function gvTick(dt, rdt, t, act) { // runs after the ring's own animation and th
       if (R.head) R.head.rotation.x = .2; R.mode = 'idle'; continue; }
     if (dark || after) { // in the dark: turning, looking for you
       const pan = act === 'gvFear' && v === q ? 1 : .35;
-      r.rotation.y = after && q === 'hak' ? angLerp(r.rotation.y, toY, Math.min(1, rdt * 3)) : q === 'arch' && act === 'gvFear' && v === 'arch' ? toY : toC + Math.sin(t * (1.3 + GV_KEYS.indexOf(q) * .17) + x) * .9 * pan;
+      r.rotation.y = after && q === LK ? angLerp(r.rotation.y, toY, Math.min(1, rdt * 3)) : q === 'arch' && act === 'gvFear' && v === 'arch' ? toY : toC + Math.sin(t * (1.3 + GV_ALL.indexOf(q) * .17) + x) * .9 * pan;
       if (R.head) { R.head.rotation.x = -.06; R.head.rotation.y = q === 'arch' && v === 'arch' ? 0 : Math.sin(t * 2.1 + z) * .45 * pan; } r.rotation.x = 0; r.position.y = 0; }
     else if (act === 'gvGuards' || act === 'gvRaise' || act === 'gvRun') { if (R.head) R.head.rotation.x = .1; } }
   if (act === 'gvKill' && v && !F.cut) { F.cut = 1; C4E.blackT = .32; }
@@ -19115,8 +19179,8 @@ function gvTick(dt, rdt, t, act) { // runs after the ring's own animation and th
     const back = front ? 1.5 : 1.05; Yp.set(x + ux * back * (front ? 1 : -1), 0, z + uz * back * (front ? 1 : -1)); if (front && k < .66) { Yp.x += ux * (1 - k / .66) * 1.2; Yp.z += uz * (1 - k / .66) * 1.2; }
     P.rotation.y = Math.atan2(x - Yp.x, z - Yp.z); vis = k > .3; rig.ra.rotation.x = k < .66 ? -2.9 * ez(clamp((k - .3) / .3, 0, 1)) : -2.9 + Math.min(1, (k - .66) / .12) * 3.3; rig.la.rotation.x = -.5; rig.rl.rotation.x = .5; rig.ll.rotation.x = -.4; }
   else if (act === 'gvDying') { const [x, z] = GV_AT.arch, d = Math.hypot(x, z) || 1; Yp.set(x - x / d * 1.4, 0, z - z / d * 1.4); P.rotation.y = Math.atan2(x - Yp.x, z - Yp.z); rig.ra.rotation.x = .3; }
-  else if (after) { const dx = GV_YOU[0] - Yp.x, dz = GV_YOU[1] - Yp.z, d = Math.hypot(dx, dz); if (d > .05 && act === 'gvLights') { const st = Math.min(d, 1.3 * rdt), ph = t * 6; Yp.x += dx / d * st; Yp.z += dz / d * st; P.rotation.y = Math.atan2(dx, dz); rig.rl.rotation.x = -Math.sin(ph) * .5; rig.ll.rotation.x = Math.sin(ph) * .5; }
-    else { Yp.x = d > .05 ? Yp.x : GV_YOU[0]; Yp.z = d > .05 ? Yp.z : GV_YOU[1]; const [hx, hz] = GV_AT.hak; P.rotation.y = angLerp(P.rotation.y, Math.atan2(hx - Yp.x, hz - Yp.z), Math.min(1, rdt * 3)); } rig.ra.rotation.x = .2; }
+  else if (after) { const YA = C4E.gvYou || GV_YOU, dx = YA[0] - Yp.x, dz = YA[1] - Yp.z, d = Math.hypot(dx, dz); if (d > .05 && act === 'gvLights') { const st = Math.min(d, 1.3 * rdt), ph = t * 6; Yp.x += dx / d * st; Yp.z += dz / d * st; P.rotation.y = Math.atan2(dx, dz); rig.rl.rotation.x = -Math.sin(ph) * .5; rig.ll.rotation.x = Math.sin(ph) * .5; }
+    else { Yp.x = d > .05 ? Yp.x : YA[0]; Yp.z = d > .05 ? Yp.z : YA[1]; const [hx, hz] = GV_AT[LK]; P.rotation.y = angLerp(P.rotation.y, Math.atan2(hx - Yp.x, hz - Yp.z), Math.min(1, rdt * 3)); } rig.ra.rotation.x = .2; }
   if (['gvRaise', 'gvRun', 'gvDark', 'gvFear', 'gvKill', 'gvDying', 'gvLights', 'gvHak'].includes(act)) { P.position.set(Yp.x, 0, Yp.z); P.visible = vis; }
   // the light: the ring's light dimmed for this version; then the dark (a failing red strobe, Archamus's own glow the only steady light); then the fires again, low and red
   if (dark) { C4E.fill.intensity = 0; C4E.fillH.intensity = 0; C4E.hemi.intensity = .16; C4E.key.intensity = .12; for (const Fi of C4E.fires) { Fi.L.intensity = 0; Fi.g.material.opacity = 0; }
@@ -19135,20 +19199,21 @@ function gvCue(act) {
   if (act === 'gvLights') { sfx.thud(); }
   if (act === 'gvHak' && !C4E.gvHakCue) { C4E.gvHakCue = true; }
 }
-function gvBox() { // the end of the scene: your answer to Hak, in a box, over the throne room as it stands
-  const fd = $('#fade'); if (+fd.style.opacity > 0) { // skipped: straight to Hak, alone among them
-    for (const q of GV_KEYS) { C4E.gvDead[q] = true; C4E.gvFall[q] = 1; } C4E.gvArchDown = true; C4E.gvArchT = 1; C4E.gvZ = 1; C4E.gvGT = 99; C4E.act = 'gvHak'; C4E.actT = 9; C4E.gvP.set(GV_YOU[0], 0, GV_YOU[1]);
+function gvBox() { // the end of the scene: your answer to the last of them, in a box, over the throne room as it stands
+  const fd = $('#fade'), L = C4E.gvLast || 'hak', YA = C4E.gvYou || GV_YOU; if (+fd.style.opacity > 0) { // skipped: straight to them, alone among the dead
+    for (const q of GV_ALL) if (q !== L) { C4E.gvDead[q] = true; C4E.gvFall[q] = 1; } C4E.gvArchDown = true; C4E.gvArchT = 1; C4E.gvZ = 1; C4E.gvGT = 99; C4E.act = 'gvHak'; C4E.actT = 9; C4E.gvP.set(YA[0], 0, YA[1]);
     const st = c4eSteps(); C4E.step = st.length - 1; C4E.shot = st[st.length - 1].shot; C4E.shotT = C4E.t - 9; fd.style.transition = 'opacity .8s'; fd.style.opacity = 0; }
   C4E.gvHold = true; hwmSubHide();
-  setTimeout(() => { if (!C4E.on) return; openChoice('HAK CHOMPJAK V', [{ text: '“You of ALL PEOPLE should keep your mouth shut, SEVIRRUS.”', onPick: gvFight }], 'YOUR REPLY'); }, 600);
+  setTimeout(() => { if (!C4E.on) return; openChoice(GV_WHO[L], [{ text: GV_REPLY[L], onPick: gvFight }], 'YOUR REPLY'); }, 600);
 }
 function gvFight() {
   C4E.gvHold = false; const prev = C4E.preview, fd = $('#fade'); sfx.thud(); C4E.flashA = .6; C4E.flashC = '#5a0000'; C4E.shake = .8;
   setTimeout(() => { fd.style.transition = 'opacity 1s'; fd.style.opacity = 1; }, 700);
-  if (prev) { notice('Preview', tiPhone() ? 'HAK’S FIGHT PLAYS IN THE GAME' : 'THE FIGHT WITH HAK PLAYS IN THE GAME, IN THE THRONE ROOM', 3400); setTimeout(() => { c4eEnd(); if (cutDone()) return; location.href = location.pathname; }, 3600); return; }
+  const nm = GV_NAME[C4E.gvLast || 'hak'][0].toUpperCase();
+  if (prev) { notice('Preview', tiPhone() ? `${nm}’S FIGHT PLAYS IN THE GAME` : `THE FIGHT WITH ${nm} PLAYS IN THE GAME, IN THE THRONE ROOM`, 3400); setTimeout(() => { c4eEnd(); if (cutDone()) return; location.href = location.pathname; }, 3600); return; }
   setTimeout(() => { c4eEnd(); try { finLeadsLeave(); } catch (e) {} bstSave({ gvSlain: true, hakDuel: true }); gvHakGo(); }, 1900);
 }
-function gvAsk() { openChoice('HAK CHOMPJAK V', [{ text: '“You of ALL PEOPLE should keep your mouth shut, SEVIRRUS.”', onPick: () => { sfx.thud(); ex.shake = .5; setTimeout(gvHakGo, 600); } }], 'YOUR REPLY'); }
+function gvAsk() { const L = gvLast(); openChoice(GV_WHO[L], [{ text: GV_REPLY[L], onPick: () => { sfx.thud(); ex.shake = .5; setTimeout(gvHakGo, 600); } }], 'YOUR REPLY'); } // back at the doors after a death: the same answer, and the same fight
 const GV_FALLEN = ['chompy', 'grek', 'erisian', 'hfos', 'timpur']; // with the Catharsis: gone for good in the villain's good ending
 function gvConquer() { // their leaders died in the throne room of Carax: every world they held is your colony, and they never come back
   const D = dip(); applyChapterFactions();
@@ -19157,14 +19222,15 @@ function gvConquer() { // their leaders died in the throne room of Carax: every 
     D.res[id] = { st: 'destroyed', perm: true }; delete D.wars[id]; try { dipReturnLent(id, 'Home, with nothing left to go back to'); } catch (e) {} }
   D.res.catharsis = { st: 'destroyed', perm: true }; const c = curChar(); if (c) c.dip = D; applyChapterFactions();
 }
-function gvHakGo() { // Hak, the last of them, in the throne room (lv 62)
-  if (typeof BST !== 'undefined' && BST.in && BST.floor === BST_FLOORS - 1 && (HAS.direct || (wanderer.ch4 || {}).hakP2)) { // ?hakprinceofzark, or you've reached the Prince of Zark before: straight to him
+function gvHakGo() { // the last of them, in the throne room (lv 62): Hak for a Chompy, your own people's leader for everyone else (gvLast)
+  const L = gvLast();
+  if (typeof BST !== 'undefined' && BST.in && BST.floor === BST_FLOORS - 1 && (HAS.direct || (L === 'hak' && (wanderer.ch4 || {}).hakP2))) { // ?hakprinceofzark, or you've reached the Prince of Zark before: straight to him
     if (BST.bosses && BST.bosses.length) bstBossClear(); BST.gvHak = true;
     if (HAS.direct) { HAS.direct = false; hakAscStart(null).catch(e => { console.error(e); hasEnd(); }); } else hakzSpawn(null, false); return; }
-  if (typeof BST !== 'undefined' && BST.in && BST.floor === BST_FLOORS - 1) { if (BST.bosses && BST.bosses.length) bstBossClear(); BST.bosses = []; BST.bossF = BST_FLOORS - 1; BST.bossQ = []; BST.gvHak = true; bstBossSpawn('hak'); }
+  if (typeof BST !== 'undefined' && BST.in && BST.floor === BST_FLOORS - 1) { if (BST.bosses && BST.bosses.length) bstBossClear(); BST.bosses = []; BST.bossF = BST_FLOORS - 1; BST.bossQ = []; BST.gvHak = true; bstBossSpawn(L === 'hak' ? 'hak' : 'gv' + L); }
   else gvFinish();
 }
-function gvFinish() { // Hak falls: the good ending, as a villain wins it
+function gvFinish() { // the last of them falls: the good ending, as a villain wins it
   const fd = $('#fade'); fd.style.transition = 'opacity 1.4s'; fd.style.opacity = 1; notice('Chapter IV · the good ending', tiPhone() ? 'NO ONE LEFT TO STOP YOU' : 'THE CATHARSIS FALLS · NO ONE IS LEFT TO STOP YOU', 3800);
   setTimeout(() => { wanderer.ch4 = Object.assign({}, wanderer.ch4, { ending: 'good', goodVillain: true, hakDuel: false, hakP2: false }); wanderer.chapter = Math.max(5, wanderer.chapter | 0); const c = curChar(); if (c) { c.ch4 = wanderer.ch4; c.chapter = wanderer.chapter; } try { gvConquer(); } catch (e) { console.error(e); } saveRoster(); try { renderTasks(); } catch (e) {}
     setTimeout(() => notice('Chapter V', 'EXPLORE THE GALAXY', 4600), 5200); fd.style.transition = 'opacity 1.4s'; fd.style.opacity = 0; if (TEST_RUN === 'hakduel') setTimeout(() => notice('Test over · nothing was saved', tiPhone() ? 'RELOAD TO FIGHT HIM AGAIN' : 'RELOAD THE PAGE TO FIGHT HIM AGAIN', 6000), 1600); }, 4000);
@@ -19637,7 +19703,7 @@ async function c4eBuild(kind) {
 }
 async function ch4EndingPlay(kind, opts = {}) {
   kind = kind || ch4Ending(); if (!C4E_STEPS[kind] || C4E.on) return false;
-  Object.assign(C4E, { on: true, kind, preview: !!opts.preview, onDone: opts.onDone || null, phase: 'load', from: state, villain: (kind === 'neutral' || kind === 'good') && (opts.villain != null ? !!opts.villain : (() => { try { return wAlign() === 'villain'; } catch (e) { return false; } })()) }); C4E.gv = kind === 'good' && C4E.villain; // the good ending as a villain lives it: the slaughter in the throne room, then Hak // the neutral ending has two voices: the hero's and neutral (the first), and the villain's
+  Object.assign(C4E, { on: true, kind, preview: !!opts.preview, onDone: opts.onDone || null, phase: 'load', from: state, villain: (kind === 'neutral' || kind === 'good') && (opts.villain != null ? !!opts.villain : (() => { try { return wAlign() === 'villain'; } catch (e) { return false; } })()) }); C4E.gv = kind === 'good' && C4E.villain; C4E.gvLast = C4E.gv ? gvLast() : null; // the good ending as a villain lives it: the slaughter in the throne room, then the last of them (by your species) // the neutral ending has two voices: the hero's and neutral (the first), and the villain's
   state = 'c4End'; ex.keys.clear(); vel.set(0, 0, 0); if (ex.dlg) closeDialog(); show(ui.title, false);
   const fd = $('#fade'); fd.style.transition = 'opacity .5s'; fd.style.opacity = 1; sfx.thud(); sfx.drone(.4); if (sfx.leadOn) { sfx.leadOn = false; sfx.stopSong(.8); }
   hwmBarsMake();
@@ -19665,7 +19731,7 @@ function c4eTick(dt) {
     C4E.step++;
     if (C4E.step < STEPS.length) {
       const Sx = STEPS[C4E.step], prev = C4E.act; C4E.shot = Sx.shot; C4E.shotT = t; C4E.laugh = !!Sx.laugh; C4E.actT = 0; C4E.act = Sx.act || null;
-      let dur = Sx.text ? hwmSay(Sx.who, Sx.text, (C4E.clips || [])[C4E.line++] || null, !!Sx.villain) : Sx.dur; if (Sx.min) dur = Math.max(dur, Sx.min); C4E.stepEnd = t + dur + .4; C4E.shotDur = dur + .4;
+      let dur = Sx.text ? hwmSay(Sx.who, Sx.text, ('vo' in Sx ? (Sx.vo == null ? null : (C4E.clips || [])[Sx.vo]) : (C4E.clips || [])[C4E.line++]) || null, !!Sx.villain) : Sx.dur; // a step with vo names its own clip (null: not recorded yet) if (Sx.min) dur = Math.max(dur, Sx.min); C4E.stepEnd = t + dur + .4; C4E.shotDur = dur + .4;
       if (!Sx.text) hwmSubHide();
       if (C4E.act !== prev) c4eCue(C4E.act);
     } else { C4E.ending = true; hwmSubHide(); c4eOutcome(); return; }
@@ -19897,7 +19963,8 @@ let TEST_RUN = null;
     const hint = () => { if (state === 'title') notice('Test · not saved', `CHAPTER IV · EVERY CHOICE THE WRONG WAY · ORION ON EARTH`, 6000); else setTimeout(hint, 1000); }; setTimeout(hint, 1500);
   }); }
 
-// ?hakchompjakbossfightevilgoodending: Hak's fight from the villain's good ending, on its own. A throwaway Chapter IV wanderer (a villain, at
+// ?hakchompjakbossfightevilgoodending: Hak's fight from the villain's good ending, on its own (add &gvsp=human, oilkoumene, taredesiban, erisian or grek
+// for that species' last leader instead: Darius, Archamus, Timpur IV, Vishara or Am-Grek). A throwaway Chapter IV wanderer (a villain, at
 // least level 60) lands on Carax with the throne-room scene already played: Zark is dead, so are the other leaders, and Hak is waiting. It
 // takes you straight up to the top of the Carax Bastion, to the box ("SEVIRRUS"), then the fight. Never saved, like ?badchoices.
 { const m = /[?&](hakchompjakbossfightevilgoodending|hakprinceofzark)(?:[=&]|$)/.test(location.search), p2 = /[?&]hakprinceofzark(?:[=&]|$)/.test(location.search); // ?hakprinceofzark: the same, but straight to his second phase (the cutscene, then the Prince of Zark)
@@ -19918,7 +19985,7 @@ let TEST_RUN = null;
     roster = roster.filter(c => c.id !== T.id).concat([T]); activeId = T.id; wanderer = Object.assign({}, T);
     resumePlace = Object.assign({}, T.place, { who: T.id }); TEST_RUN = 'hakduel'; lastSlot = -1; dirty = false;
     applyLook(wanderer); if (state === 'title') refreshMenu();
-    const hint = () => { if (state === 'title') notice('Test · not saved', p2 ? (tiPhone() ? 'THE PRINCE OF ZARK · CONTINUE' : 'HAK CHOMPJAK, PRINCE OF ZARK · CONTINUE TO FIGHT HIM') : tiPhone() ? 'HAK’S FIGHT · CONTINUE TO PLAY' : 'HAK CHOMPJAK V · THE VILLAIN’S GOOD ENDING · CONTINUE TO FIGHT HIM', 6000); else setTimeout(hint, 1000); }; setTimeout(hint, 1500);
+    const gN = GV_NAME[gvLast()], hint = () => { if (state === 'title') notice('Test · not saved', p2 ? (tiPhone() ? 'THE PRINCE OF ZARK · CONTINUE' : 'HAK CHOMPJAK, PRINCE OF ZARK · CONTINUE TO FIGHT HIM') : tiPhone() ? `${gN[0].toUpperCase()}’S FIGHT · CONTINUE TO PLAY` : `${gN[1].toUpperCase()} · THE VILLAIN’S GOOD ENDING · CONTINUE TO THE FIGHT`, 6000); else setTimeout(hint, 1000); }; setTimeout(hint, 1500);
   }); }
 
 // ?andromeda: a throwaway Chapter V wanderer (never saved) in space at Sagittarius A*, the Catharsis gone, so you can fly straight into the
@@ -28420,14 +28487,47 @@ const BST_BOSS = {
   ori: () => ({ key: 'bst:ori', boss: 'Orion', full: 'Orion Mascar, of the Catharsis', lv: 57, hp: 15500, theme: 'final', load: () => glbRig('orionCath', 2.6, 'none', true),
     core: ['blink', 'spiral', 'volley', 'charge'], p2: ['pools', 'sweep'], sig: 'nova', seq: ['blink', 'volley', 'spiral', 'charge', 'blink'],
     lines: { intro: 'You shot me out of the sky. They put me back together. Wrong.', p2: 'I was better than this once. So were you.', p3: 'NOTHING LEFT TO LOSE!', win: 'Finally… it’s quiet…' } }),
-  hak: () => Object.assign({}, leadSpec('hak'), { key: 'bst:hak', boss: 'Hak', full: 'Hak Chompjak V, once Lord Sevirrus', lv: 62, hp: 24000, theme: 'terra', // the villain's good ending: the last of them (to Terra Imperium: it isn't his song, it's yours now)
+  hak: () => Object.assign({}, leadSpec('hak'), { key: 'bst:hak', boss: 'Hak', full: 'Hak Chompjak V, once Lord Sevirrus', lv: 62, hp: 24000, theme: 'terra', gv: true, // the villain's good ending: the last of them (to Terra Imperium: it isn't his song, it's yours now)
     lines: { intro: 'Sevirrus. Yes. I was him. I killed my own father, and I spent fifty years learning what that costs. You learned nothing in one night.', p2: 'Is that all? Zark hit harder, and Zark is dead.', p3: 'For Aridaxx! For every one of them!', win: 'Then it’s yours. All of it. Gods help whoever’s left to live in it.' },
     taunts: ['I spent twenty-six years in a cell for what I did. You won’t live long enough to see one.', 'Every one of them would have died for you. You didn’t even let them.', 'Archamus saw something in you. I’ll cut out whatever it was and bury it with him.',
       'You fight like Zark taught you. He taught me too. It took me fifty years to unlearn it.', 'My father begged me, at the end. I still hear him. If you live, you’ll hear all of them. Every night.', 'Vishara sang their names all the way here. Now someone will have to sing hers.',
       'Stay down! Stay down, you sick animal!', 'Aridaxx will know what you did tonight. Every world will know.'] }),
+  // the villain's good ending for everyone but a Chompy: your own people's leader is the last of them (gvLast), lv 62, to Terra Imperium.
+  // No second phase: beat them and it's over. Their lines aren't recorded yet (text only).
+  gvdar: () => gvBossSpec('dar', 'darius', { kind: 'ranged',
+    lines: { intro: 'Surprised? No. I knew exactly what I was making. I just thought I’d be the one holding the leash.', p2: 'Federation! To me! …There’s no one left to come, is there.', p3: 'FOR EARTH! FOR EVERY ONE OF THEM!', win: 'I put you on the ice… God forgive me… I put you on the ice…' },
+    taunts: ['The Exploration Division had one name on its list. Yours. I signed it myself.', 'I sent you to the bottom of the world because I thought nothing down there could break you. I never once asked what you would break.',
+      'Hawthorne wanted you. Terra Imperia wanted you. So I hid you in the one place nobody ever looks.', 'I put my name to yours in front of the whole Federation. I’m taking it back.',
+      'You were meant to be humanity’s answer. You’re just another war we’ll spend thirty years rebuilding from.', 'Vishara trusted you because I did. I killed her the day I signed your orders.',
+      'Stay down! That is an ORDER!', 'Earth will hear about tonight. I’ll crawl there and tell them myself if I have to.'] }),
+  gvarch: () => gvBossSpec('arch', 'archamus', { nova: true, barY: 3.6,
+    lines: { intro: 'I have heard prayers from every world in this galaxy. Not one of them ever asked me to stop someone like you. They never imagined they would need to.', p2: 'You fight like his sons. You even wear their faces.', p3: 'I AM THE PRIME GOOD. I DO NOT GO OUT.', win: 'The light… does not… go out… It only… changes hands…' },
+    taunts: ['Tyrotaronus kept the scales level for an age. You tipped them in a single night.', 'I watched Obra-Spira fall. I did not weep for it then. I weep for it now, because it made you.',
+      'Every Grek on Archiostal sang over you while you slept. Every one of them.', 'Zark called you his heir. Do not let him be right about one more thing.',
+      'Your people ruled a galaxy once, and lost it to their own pride. You are losing yours faster.', 'Vishara sang for you. Am-Grek prayed for you. Hak trusted you. I see all of them on your blade.',
+      'Kneel! Kneel, child, and let it end!', 'My nephew will carry my light when I fall. And he will never forget your name.'] }),
+  gvtim: () => gvBossSpec('tim', 'taredesiba', {
+    lines: { intro: 'To no one. There will be no senate tomorrow if you leave this room. So you will not leave it.', p2: 'Taredesiba I was thrown on his back too. Then the light came.', p3: 'FOR THE REPUBLIC! FOR TAREDESIBA!', win: 'Archamus… I called… and no one… answered…' },
+    taunts: ['I told you never to let anyone pull your strings. I never thought you would cut everyone else’s.', 'Our smiths engrave every plate of our armour by hand. I will see yours melted down.',
+      'Timpur sits at the edge of every map. No one ever looked our way. You should have kept not looking.', 'Obsidnia offered Taredesiba I the same thing Zark offered you. He said no.',
+      'The senate will remember you as a warning, and nothing more.', 'Archamus answered Taredesiba at the edge of the dark. I am at the edge now. ANSWER ME!',
+      'Stay down! A child of Timpur kneels when they are beaten!', 'Twelve billion years of kings, and not one of them ever had to fight one of their own.'] }),
+  gvvis: () => gvBossSpec('vis', 'vishara', { kind: 'ranged',
+    lines: { intro: 'Then I will sing it to the cold. The cold has always listened. It is listening to you now.', p2: 'A billion years I have kept Eris. I will not lose it to you.', p3: 'ERIS ENDURES! ERIS REMEMBERS!', win: 'Darius… I can see the lights again… Darius…' },
+    taunts: ['I spoke to you in the cold. I warned you not to mistake kindness for loyalty. I should have warned them about you.', 'Alexia stole my throne and I forgave her. Beside you she looks like a saint.',
+      'The daughters of Eris will sing of tonight. Not your name. Only what you did.', 'Our guardians bring Earth silence. You brought it into this room.',
+      'An Erisian gives their loyalty once. You gave yours to him.', 'Darius held my hand on the stairs. He was afraid. He came anyway.',
+      'Stay down! Stay in the cold where you belong!', 'Eris will never kneel to you. Not while one of us remembers the song.'] }),
+  gvamg: () => gvBossSpec('amg', 'amgrek', {
+    lines: { intro: 'No one. So I will answer for him.', p2: 'Grek! The faithful stand with me! …The faithful are dead. Then I stand alone.', p3: 'BY ARCHAMUS’S WILL! BY GREKITAN’S BLOOD!', win: 'Forgive me… Prime Good… I could not… keep the garden…' },
+    taunts: ['The gardens will grow over this hall one day. Nothing will ever grow over you.', 'Seek guidance before you seek answers, he taught us. You never sought anything but blood.',
+      'Archiostal raised you. Archiostal will bury you.', 'Grekitan held the gardens so the dark could never reach us. You carried it in through the front door.',
+      'Every Grek tends the garden. You are the rot in it.', 'He walked beside you, never upon you. You walked upon all of us.',
+      'Stay down, rot! Stay DOWN!', 'The Spire of Archamus goes dark tonight. I will make sure you watch it go.'] }),
   zark: () => Object.assign({}, leadSpec('zark'), { key: 'bst:zark', lv: 60, hp: 26000, theme: 'final',
     lines: { intro: 'So. The little wanderer climbed all the way up. Kneel, and I will make it quick.', p2: 'You think you are winning? I am enjoying this.', p3: 'I BLINDED ONE GOD. I WILL BLIND ANOTHER.', win: 'This… changes… nothing…' } })
 };
+function gvBossSpec(k, lead, X) { const N = GV_NAME[k]; return Object.assign({}, leadSpec(lead), { key: 'bst:gv' + k, boss: N[0], full: N[1], lv: 62, hp: 24000, theme: 'terra', gv: true }, X); }
 function bstBossGo(f) { // they come for you, right there on the floor: Hawthorne (then Orion) on the fourth, Zark out of the throne room's doors on the fifth
   if (BST.bosses && BST.bosses.length) return; BST.bosses = []; BST.bossF = f;
   const q = f === 4 ? ['zark'] : ['haw', ...(zarkOrionDead() ? ['ori'] : [])]; BST.bossQ = q.slice(1);
@@ -28436,7 +28536,7 @@ function bstBossGo(f) { // they come for you, right there on the floor: Hawthorn
 const BST_VO_AT = { haw: 0, ori: 4, zark: 8 }, BST_VO_K = { intro: 0, p2: 1, p3: 2, win: 3 }; // data/bstBossVoices.js: CATHARSISHAWTHORNEANDORION1–12 (Hawthorne 1–4, Orion 5–8, Zark 9–12: intro, half health, near the end, falling)
 const bstVo = () => BST.vo || (BST.vo = loadDataScript('bstBossVoices').then(ok => ok ? sfx.loadClips('bstBossVoices') : []).catch(() => []).then(v => v || []));
 const bstVoHak = () => BST.voH || (BST.voH = loadDataScript('c4eGoodVillainHakVoices').then(ok => ok ? sfx.loadClips('c4eGoodVillainHakVoices') : []).catch(() => []).then(v => v || [])); // CH4GOODENDINGEVIL18–29: 18 half health, 19 near the end, 20 falling, 21 his answer to "Sevirrus", 22–29 his taunts in order
-async function bstBossSay(B, kind, ms, ti) { if (B.k === 'hakz') { hakzSay(kind, ti); return; } const line = kind === 'taunt' ? (B.X.taunts || [])[ti] : B.X.lines[kind]; if (!line) return; const vo = B.k === 'hak' ? await bstVoHak() : await bstVo(), clip = (B.k === 'hak' ? vo[kind === 'taunt' ? 4 + ti : { p2: 0, p3: 1, win: 2, intro: 3 }[kind]] : vo[BST_VO_AT[B.k] + BST_VO_K[kind]]) || null; siegeSay(B.X.boss.toUpperCase(), line, clip ? Math.max(ms, clip.duration * 1000 + 300) : ms, null, clip); }
+async function bstBossSay(B, kind, ms, ti) { if (B.k === 'hakz') { hakzSay(kind, ti); return; } const line = kind === 'taunt' ? (B.X.taunts || [])[ti] : B.X.lines[kind]; if (!line) return; const vo = B.k === 'hak' ? await bstVoHak() : B.X.gv ? [] : await bstVo(), clip = (B.k === 'hak' ? vo[kind === 'taunt' ? 4 + ti : { p2: 0, p3: 1, win: 2, intro: 3 }[kind]] : vo[BST_VO_AT[B.k] + BST_VO_K[kind]]) || null; siegeSay(B.X.boss.toUpperCase(), line, clip ? Math.max(ms, clip.duration * 1000 + 300) : ms, null, clip); }
 async function bstBossSpawn(k) {
   bstVo();
   const X = BST_BOSS[k](), f = BST.bossF, at = f === 4 ? bstThrone() : { x: BST.x, z: BST.z - 8 }, x = at.x, z = at.z + (f === 4 ? 3 : 0);
@@ -28446,9 +28546,9 @@ async function bstBossSpawn(k) {
   R.root.position.set(x, wHeight(x, z), z); R.root.rotation.y = Math.atan2(player.position.x - x, player.position.z - z); R.root.traverse(m => { if (m.isMesh) { m.castShadow = !tiPhone(); m.frustumCulled = false; } }); wScene.add(R.root);
   const D = { name: `${X.full} · lv ${X.lv}`, hp: X.hp, r: .9 * big, xp: Math.round(900 + X.lv * 30), dmg: 0, beast: 'pred', loot: () => [['warpcell', 1], ['medkit', 3]] };
   const c = { type: 'bstboss', D, lv: X.lv, mesh: R.root, x, z, y: R.root.position.y, rot: 0, hp: X.hp, state: 'hunt', t: 0, cd: 2, home: [x, z], tgt: null, wait: 0, hurtT: 0, dead: 0, alt: 0, phase: 0, ext: true, sboss: true, boss: true, bar: hpBar() };
-  c.bar.position.y = (k === 'zark' ? 3.9 : 2.5) / big; c.bar.visible = false; R.root.add(c.bar); fauna.list.push(c);
-  const kind = k === 'ori' ? 'ranged' : 'melee';
-  BST.bosses.push({ R, c, k, X, kind, st: 'chase', cd: 2.2, leapCd: 7, novaCd: k === 'zark' ? 9 : 99, voCd: k === 'haw' ? 6 : k === 'ori' ? 3 : 5, t: 0, tels: [], p2: false });
+  c.bar.position.y = (X.barY || (k === 'zark' ? 3.9 : 2.5)) / big; c.bar.visible = false; R.root.add(c.bar); fauna.list.push(c);
+  const kind = X.kind || (k === 'ori' ? 'ranged' : 'melee');
+  BST.bosses.push({ R, c, k, X, kind, st: 'chase', cd: 2.2, leapCd: 7, novaCd: k === 'zark' || X.nova ? 9 : 99, voCd: k === 'haw' ? 6 : k === 'ori' ? 3 : 5, t: 0, tels: [], p2: false });
   leaderPlay(X.theme).catch(() => {}); bstBossSay(BST.bosses[BST.bosses.length - 1], 'intro', 4200);
 }
 function bstBossClear() { for (const B of BST.bosses || []) { if (B.k === 'hakz') hzClean(B); const i = fauna.list.indexOf(B.c); if (i >= 0) fauna.list.splice(i, 1); for (const m of B.tels) if (m.parent) m.parent.remove(m); if (B.R.root.parent) B.R.root.parent.remove(B.R.root); } BST.bosses = null; BST.bossQ = null; if (BST.barOn) { $('#bossBar').classList.remove('on'); BST.barOn = false; } if (sfx.leadOn) { sfx.leadOn = false; sfx.stopSong(1.5); } }
@@ -28482,7 +28582,7 @@ function bstBossTick(dt) {
     const tels = () => { for (const m of B.tels) if (m.parent) m.parent.remove(m); B.tels = []; };
     if (B.st === 'chase') {
       face();
-      if (B.k === 'zark' && B.novaCd <= 0 && d < 12) { B.st = 'nova'; B.t = 0; B.tels = [telegraph(q.x, q.z, 7)]; R.mode = 'idle'; sfx.whoosh(); } // the dark bursts out of him
+      if ((B.k === 'zark' || X.nova) && B.novaCd <= 0 && d < 12) { B.st = 'nova'; B.t = 0; B.tels = [telegraph(q.x, q.z, 7)]; R.mode = 'idle'; sfx.whoosh(); } // the dark bursts out of him
       else if (B.kind === 'ranged') { // Orion: keeps his distance, blinks away when you close in, and fires red bursts
         if (d < 6 && B.leapCd <= 0) { B.leapCd = 6; const a = Math.atan2(-dx, -dz) + (Math.random() - .5), nx = q.x + Math.sin(a) * 9, nz = q.z + Math.cos(a) * 9; if (!worldBlocked(nx, nz)) { burst(q.x, q.y + 1, q.z, 30, 4, 1, .5, .2, .9, 1.1, 1.4); q.x = nx; q.z = nz; q.y = wHeight(nx, nz); burst(q.x, q.y + 1, q.z, 30, 4, 1, .5, .2, .9, 1.1, 1.4); sfx.whoosh(); } }
         else if (d > 15) { R.mode = 'walk'; move(p.x, p.z, sp); } else if (d < 7) { R.mode = 'walk'; move(q.x - dx, q.z - dz, sp * .8); } else R.mode = 'idle';
@@ -28506,7 +28606,7 @@ function bstBossTick(dt) {
   // the boss bar
   const el = $('#bossBar'), lv = BST.bosses.filter(B => !B.gone);
   if (el && lv.length && lv[0].k === 'hakz') { const B = lv[0], c = B.c, hp = Math.max(0, Math.ceil(c.hp)); el.innerHTML = `<div class="bb-h"><b>${tiPhone() ? 'HAK, PRINCE OF ZARK' : 'HAK CHOMPJAK, PRINCE OF ZARK'}</b><small>LV ${c.lv} · ${hp.toLocaleString('en-GB')} / ${c.D.hp.toLocaleString('en-GB')}</small></div><div class="bb"><i style="width:${(hp / c.D.hp * 100).toFixed(2)}%${c.dmgMul > 1 ? ';background:linear-gradient(90deg,#b8862a,#ffe08a)' : ''}"></i></div><em>${B.st === 'ult' ? (tiPhone() ? 'Twin Primes · get clear' : 'Twin Primes · he can’t be hurt · move between the rings') : c.dmgMul > 1 ? `The crown cracks · ×${c.dmgMul} damage · ${Math.max(0, 8 - B.t).toFixed(1)} s` : B.enr ? 'Enraged · everyone kneels' : B.stage === 3 ? 'Light and dark' : B.stage === 2 ? 'Zark’s dark' : (tiPhone() ? 'The Prince returns' : 'The Prince of Zark returns')}</em>`; el.classList.add('on'); BST.barOn = true; }
-  else if (el && lv.length) { const B = lv[0]; el.innerHTML = `<div class="bb-h"><b>${(tiPhone() ? B.X.full.split(',')[0] : B.X.full).toUpperCase()}</b><small>LV ${B.c.lv}${tiPhone() ? '' : ' · THE CARAX BASTION'}</small></div><div class="bb"><i style="width:${(Math.max(0, B.c.hp) / B.c.D.hp * 100).toFixed(1)}%"></i></div><em>${B.k === 'hak' ? (tiPhone() ? 'The last of them' : 'The last of them. Finish it.') : B.k === 'zark' ? (tiPhone() ? 'End it' : 'End it. Here, now.') : BST.bossQ && BST.bossQ.length ? 'And another waits behind him' : tiPhone() ? 'Take the floor' : 'Take the fourth floor'}</em>`; el.classList.add('on'); BST.barOn = true; }
+  else if (el && lv.length) { const B = lv[0]; el.innerHTML = `<div class="bb-h"><b>${(tiPhone() ? B.X.full.split(',')[0] : B.X.full).toUpperCase()}</b><small>LV ${B.c.lv}${tiPhone() ? '' : ' · THE CARAX BASTION'}</small></div><div class="bb"><i style="width:${(Math.max(0, B.c.hp) / B.c.D.hp * 100).toFixed(1)}%"></i></div><em>${B.X.gv ? (tiPhone() ? 'The last of them' : 'The last of them. Finish it.') : B.k === 'zark' ? (tiPhone() ? 'End it' : 'End it. Here, now.') : BST.bossQ && BST.bossQ.length ? 'And another waits behind him' : tiPhone() ? 'Take the floor' : 'Take the fourth floor'}</em>`; el.classList.add('on'); BST.barOn = true; }
   else if (el && BST.barOn) { el.classList.remove('on'); BST.barOn = false; }
 }
 function bstBossesDone(f) {
@@ -28901,11 +29001,11 @@ function bstTick(dt) {
   if ((wanderer.ch4 || {}).bstStart === 'throne' && state === 'explore' && !ex.dlg && !BST.in && !(BST.hakTestT > time)) { // a save that starts at the throne room's doors (saves/…-at-hak.json): straight up, every floor cleared
     BST.hakTestT = time + 6; bstSave({ bstStart: null, bstReached: true, bstFloor: Math.max(bstCleared(), BST_FLOORS) }); const fd = $('#fade'); fd.style.transition = 'opacity .35s'; fd.style.opacity = 1;
     setTimeout(() => { BST.in = true; BST.floor = BST_FLOORS - 1; BST.spawnedFloor = BST.floor; bstClearFoes(); BST.spawnedFloor = BST.floor; const t = bstThrone(); player.position.set(t.x, BST.y0 + BST.floor * BST_H + .2, t.z + 6); player.rotation.y = Math.PI; vel.set(0, 0, 0); ex.snap = true; try { placeCrew().catch(() => null); } catch (e) {}
-      fd.style.transition = 'opacity .8s'; fd.style.opacity = 0; notice(tiPhone() ? 'The throne room' : 'The Carax Bastion · outside the throne room', tiPhone() ? 'EVERY FLOOR CLEARED' : 'EVERY FLOOR CLEARED · HAK WAITS BEYOND THE DOORS', 3600); setTimeout(() => lootMsg(tiPhone() ? 'Use the doors ahead' : 'Use the throne room doors ahead · storm the throne room', '#ffd27a'), 2400); }, 400); }
+      fd.style.transition = 'opacity .8s'; fd.style.opacity = 0; notice(tiPhone() ? 'The throne room' : 'The Carax Bastion · outside the throne room', tiPhone() ? 'EVERY FLOOR CLEARED' : (wanderer.ch4 || {}).hakDuel ? `EVERY FLOOR CLEARED · ${GV_NAME[gvLast()][0].toUpperCase()} WAITS BEYOND THE DOORS` : 'EVERY FLOOR CLEARED', 3600); setTimeout(() => lootMsg(tiPhone() ? 'Use the doors ahead' : 'Use the throne room doors ahead · storm the throne room', '#ffd27a'), 2400); }, 400); }
   if (TEST_RUN === 'hakduel' && state === 'explore' && !ex.dlg && !BST.in && !(BST.bosses && BST.bosses.length) && (wanderer.ch4 || {}).hakDuel && !(wanderer.ch4 || {}).ending && !(BST.hakTestT > time)) { // ?hakchompjakbossfightevilgoodending: straight up to the throne room, to Hak
     BST.hakTestT = time + 6; const fd = $('#fade'); fd.style.transition = 'opacity .35s'; fd.style.opacity = 1;
     setTimeout(() => { BST.in = true; BST.floor = BST_FLOORS - 1; BST.spawnedFloor = BST.floor; bstClearFoes(); BST.spawnedFloor = BST.floor; const t = bstThrone(); player.position.set(t.x, BST.y0 + BST.floor * BST_H + .2, t.z + 11); player.rotation.y = Math.PI; vel.set(0, 0, 0); ex.snap = true; try { placeCrew().catch(() => null); } catch (e) {}
-      fd.style.transition = 'opacity .8s'; fd.style.opacity = 0; notice(tiPhone() ? 'The throne room' : 'The Carax Bastion · the throne room', tiPhone() ? 'HAK · THE LAST OF THEM' : 'HAK CHOMPJAK V · THE LAST OF THEM', 3000); setTimeout(() => { if (state === 'explore' && !ex.dlg && BST.in) gvAsk(); }, 2600); }, 400); }
+      fd.style.transition = 'opacity .8s'; fd.style.opacity = 0; notice(tiPhone() ? 'The throne room' : 'The Carax Bastion · the throne room', `${GV_NAME[gvLast()][tiPhone() ? 0 : 1].toUpperCase()} · THE LAST OF THEM`, 3000); setTimeout(() => { if (state === 'explore' && !ex.dlg && BST.in) gvAsk(); }, 2600); }, 400); }
   // in and out of the door
   if (!BST.in && bstIn(p.x, p.z) && Math.abs(p.x - BST.x) >= 2.6 && !(BST.hakTestT > time)) { BST.in = true; BST.floor = clamp(Math.round((p.y - BST.y0 - .2) / BST_H), 0, BST_FLOORS - 1); BST.spawnedFloor = war ? -1 : BST.floor; ex.snap = true; renderTasks(); } // inside, but not through the door (a save loaded up here): which floor you're on
   if (!BST.in && bstIn(p.x, p.z) && Math.abs(p.x - BST.x) < 2.6) { BST.in = true; BST.floor = 0; if (!(wanderer.ch4 || {}).bstReached && war) bstSave({ bstReached: true }); notice('The Carax Bastion', war ? `FLOOR 1 OF ${BST_FLOORS} · THE CATHARSIS HOLD IT` : 'EMPTY HALLS · CLIMB IT IF YOU LIKE', 3000); sfx.thud(); }
