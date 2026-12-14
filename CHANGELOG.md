@@ -3819,3 +3819,10 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - **All 21 of Am-Grek's lines are recorded** (`AMGREK1–21`, in `data/c4eGoodVillainAmGrekVoices.js`; the MP3s are in `assets/audio/ending_ch4_good/`). They cover the Grek version from start to finish: 1–3 when the lights come back, 4–8 his first fight, 9–13 the cutscene where he becomes the Vessel of the Primes, 14–18 his second fight and 19–21 its taunts.
 - **Every species' version is now fully voiced:** Hak (Chompy), Darius Ancin (Human), Archamus (Oilkoumene), Timpur IV (Taredesiban), Vishara Erisconos (Erisian) and Am-Grek (Grek).
 
+### The Nostrapedia: the Taredesibans' history
+
+- **Two new Lore Events:**
+  - **The Fall of the Taredesiban Empire** (c. 8,000,000,000 BC). One of the galaxy's few democracies goes to war to check the spreading Grob Robotic Collective. The same war splits it into a civil war over power, foreign policy and how far the faith of Archamus should rule. Within a few years it has fallen apart, but its democratic ideals, faith and scholarship live on in its successor.
+  - **The Confederation of Timpur** (7,000,000,000 BC to shortly after 1000 AD). The empire's heir keeps its faith and loses its mercy: a state of zealots that demands blood purges. It is destroyed shortly after 1000 AD, and in 1900 AD the Taredesibans reorganise what remains into the Republic of Timpur. This is the Confederation that Timpur IV turns into in his second fight.
+- **Timpur IV's file follows the new dates:** the empire, then the Confederation, then in 1900 AD Timpur the Elder, the last king, hands power to the senate and founds the Republic.
+
