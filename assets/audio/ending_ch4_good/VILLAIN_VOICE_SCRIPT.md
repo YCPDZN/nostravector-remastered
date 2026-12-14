@@ -49,8 +49,8 @@ Test the fight on its own: `?hakchompjakbossfightevilgoodending`. Straight to th
 
 ## The other five species
 
-**Recorded:** Darius Ancin (all 42 lines, `ANCIN1–42.mp3` in this folder, numbered top to bottom through his section below, in `data/c4eGoodVillainDariusVoices.js`) Archamus (all 21 lines, `ARCHAMUS1–21.mp3`, in `data/c4eGoodVillainArchamusVoices.js`), and Hak's line in the dark (`CH4HAKDIES.mp3`, the 18th clip of `data/c4eGoodVillainVoices.js`).
-**Not recorded yet (subtitles only):** Timpur IV, Vishara Erisconos and Am-Grek, 21 lines each. If you record one, number their lines the same way, from 1 at the top of their section to the bottom.
+**Recorded:** Darius Ancin (all 42 lines, `ANCIN1–42.mp3` in this folder, numbered top to bottom through his section below, in `data/c4eGoodVillainDariusVoices.js`) Archamus (all 21 lines, `ARCHAMUS1–21.mp3`, in `data/c4eGoodVillainArchamusVoices.js`), Timpur IV (all 21 lines, `TIMPUR1–21.mp3`, in `data/c4eGoodVillainTimpurVoices.js`), Vishara Erisconos (all 21 lines, `VISHARA1–21.mp3`, in `data/c4eGoodVillainVisharaVoices.js`), Am-Grek (all 21 lines, `AMGREK1–21.mp3`, in `data/c4eGoodVillainAmGrekVoices.js`), and Hak's line in the dark (`CH4HAKDIES.mp3`, the 18th clip of `data/c4eGoodVillainVoices.js`).
+**Every line of the villain's good ending is now recorded.** If you record one, number their lines the same way, from 1 at the top of their section to the bottom.
 
 Those four were cut down to 21 lines each: 3 when the lights come back, 5 in the first fight (answer, half health, near the end, 2 taunts), 5 in the second-phase cutscene, 5 in the second fight (second stage, third stage, big attack, enraged, defeated: no lines when their guard drops or when you go down) and 3 second-fight taunts.
 
@@ -170,7 +170,9 @@ The second fight:
 7. Archamus, unmasked, god of balance (taunt): Zark is laughing in my chest. For the first time since the dawn, I am laughing with him.
 8. Archamus, unmasked, god of balance (taunt): Kneel, or do not. The balance does not care.
 
-### Taredesiban: Timpur IV
+### Taredesiban: Timpur IV (recorded: TIMPUR1–21)
+
+TIMPUR1–3 when the lights come back, 4–8 the first fight, 9–13 the second-phase cutscene, 14–18 the second fight's lines, 19–21 its taunts.
 
 **When the lights come back (in place of lines 12–17):**
 
@@ -200,18 +202,20 @@ Cutscene, in order (— marks a beat with no words, ✦ the change):
 4. Timpur IV, Light of the Edge: Do you see it, wanderer? This is the light our children sing about. It never once failed us. It will not fail me now.
 5. Timpur IV, Light of the Edge: In the name of the Republic, and of every king who wore this crown before me: you are finished.
 
-The second fight:
+The second fight (he fights like the old Confederation of Timpur, the Republic's predecessor: a zealot of the blood purges who revels in the pain he takes as much as the pain he gives):
 
-1. Timpur IV, Light of the Edge (second stage): Do you feel that? Twelve billion years of prayers, all answered at once.
-2. Timpur IV, Light of the Edge (third stage): The edge of the dark is where the light burns brightest. And you are standing on it.
-3. Timpur IV, Light of the Edge (their big attack): Taredesiba's light. Run, if you can find somewhere it does not reach.
-4. Timpur IV, Light of the Edge (enraged, under 10%): For Taredesiba! For Timpur! For every child who ever sang his name!
-5. Timpur IV, Light of the Edge (defeated, for good): He answered… he answered me… tell the senate… he answered…
-6. Timpur IV, Light of the Edge (taunt): Obsidnia called Archamus a candle. Obsidnia is dust.
-7. Timpur IV, Light of the Edge (taunt): You cut the light's throat, and it still came when I called. What does that tell you?
-8. Timpur IV, Light of the Edge (taunt): Twelve billion years from now, children will still sing of this. Not your name. Mine.
+1. Timpur IV, Light of the Edge (second stage): It burns. Oh, it burns! Good. The Confederation taught us the light is paid for in blood, and I have bled so beautifully tonight.
+2. Timpur IV, Light of the Edge (third stage): Cut me again. Every wound is a verse of the purge, and I have so many verses left to sing.
+3. Timpur IV, Light of the Edge (their big attack): Taredesiba's light! Kneel in it and burn, heretic! The purge has come back to Timpur!
+4. Timpur IV, Light of the Edge (enraged, under 10%): MORE! Bleed me and I will bleed you! For the Confederation! For the purge! For every heretic still breathing!
+5. Timpur IV, Light of the Edge (defeated, for good): Yes… yes… this is the purge… I was the last heretic all along… bless the blade… he answered…
+6. Timpur IV, Light of the Edge (taunt): The senate calls the Confederation our shame. The senate is soft. Tonight, Timpur is the Confederation again.
+7. Timpur IV, Light of the Edge (taunt): Hurt me. Go on. Every drop of mine is a prayer, and every drop of yours is a cleansing.
+8. Timpur IV, Light of the Edge (taunt): The Confederation burned whole worlds clean in Archamus's name. I only need one throne room.
 
-### Erisian: Vishara Erisconos
+### Erisian: Vishara Erisconos (recorded: VISHARA1–21)
+
+VISHARA1–3 when the lights come back, 4–8 the first fight, 9–13 the second-phase cutscene, 14–18 the second fight's lines, 19–21 its taunts.
 
 **When the lights come back (in place of lines 12–17):**
 
@@ -252,7 +256,9 @@ The second fight:
 7. Vishara Erisconos, the Last Song (taunt): Archamus sang with me on the stairs. He is singing now. Can you hear him?
 8. Vishara Erisconos, the Last Song (taunt): The cold remembers everyone who crossed it. It will remember you lying still.
 
-### Grek: Am-Grek
+### Grek: Am-Grek (recorded: AMGREK1–21)
+
+AMGREK1–3 when the lights come back, 4–8 the first fight, 9–13 the second-phase cutscene, 14–18 the second fight's lines, 19–21 its taunts.
 
 **When the lights come back (in place of lines 12–17):**
 
