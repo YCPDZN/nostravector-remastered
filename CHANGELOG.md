@@ -3777,3 +3777,24 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - **Their first fight no longer has a defeat line:** they never fall there. Their last words come at the end of the second phase.
 - **Voices:** subtitles only for now, like their first fights. Every line is in `assets/audio/ending_ch4_good/VILLAIN_VOICE_SCRIPT.md`.
 - **Preview:** `?hakprinceofzark&gvsp=human` (or `oilkoumene`, `taredesiban`, `erisian`, `grek`) goes straight to that species' second phase.
+
+### Darius Ancin is voiced (the villain's good ending)
+
+- **All 42 of Darius's lines are recorded** (`ANCIN1–42`, in `data/c4eGoodVillainDariusVoices.js`; the MP3s are in `assets/audio/ending_ch4_good/`). They cover the human version of the villain's good ending from start to finish: his six lines when the lights come back (1–6), his first fight (7–17: his answer to your reply, half health, near the end and eight taunts), the cutscene where he becomes the Architect (18–27), and his second fight (28–34: second stage, third stage, Checkmate, exposed, enraged, when you go down, defeated) with its eight taunts (35–42).
+- **Hak's line in the dark is recorded** (*"I know that sound…"*, `CH4HAKDIES`, the 18th clip of `data/c4eGoodVillainVoices.js`). It plays for every species except a Chompy, when you find him in the dark.
+- **How it's wired:** a pack per leader, listed in `HAS_PACKS` (`dar`). The ending's cutscene loads the last leader's pack beside its own, and its steps can name a clip as `['dar', slot]`. The first fight takes slots 6–8 and 9–16 from that pack. These slots are the same for every species, so the others need only their pack added once they're recorded. The second phase names each clip as it does for Hak.
+- **Fixed: the Chapter IV endings now wait for each line.** The line that sets how long a cutscene step lasts had ended up inside a comment, so the good, neutral and bad endings skipped from step to step without waiting for lines to finish. It's back on its own line.
+- **Still subtitles only:** Archamus, Timpur IV, Vishara Erisconos and Am-Grek in the villain's good ending.
+
+### Archamus, Timpur IV, Vishara and Am-Grek: shorter
+
+- **Their versions of the villain's good ending are cut from 40 lines to 21 each:** 3 when the lights come back, 5 in the first fight (their answer to your reply, half health, near the end, and 2 taunts), 5 in the second-phase cutscene, 5 in the second fight (second stage, third stage, the big attack, enraged, and their last words) and 3 taunts. Their cutscenes keep every beat: the kneel, the call, the Prime rising over them, the light pouring in, the change and the reveal. Only the lines in between are gone.
+- **Gone from their second fights:** the lines when their guard drops after the big attack and when you go down. The boss bar still shows both moments.
+- **Am-Grek too, the same way** (21 lines). His cutscene keeps both of his calls, to Zark and then to Archamus, and the three beats as the Primes rise over him. After the change he has one line, *"Both Primes in one Grek…"*, on the reveal. Darius (voiced) and Hak are unchanged.
+- **When they're recorded:** the first fight now finds its clips straight after each leader's lights-back lines, however many there are. Darius's slots don't change. The script (`assets/audio/ending_ch4_good/VILLAIN_VOICE_SCRIPT.md`) lists the 21 lines for each, in recording order.
+
+### Archamus is voiced (the villain's good ending)
+
+- **All 21 of Archamus's lines are recorded** (`ARCHAMUS1–21`, in `data/c4eGoodVillainArchamusVoices.js`; the MP3s are in `assets/audio/ending_ch4_good/`). They cover the Oilkoumene version from start to finish: 1–3 when the lights come back, 4–8 his first fight, 9–13 the cutscene where he takes Zark's dark and unmasks, 14–18 his second fight and 19–21 its taunts.
+- **Still subtitles only:** Timpur IV, Vishara Erisconos and Am-Grek.
+
