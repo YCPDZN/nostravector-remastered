@@ -3798,3 +3798,24 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - **All 21 of Archamus's lines are recorded** (`ARCHAMUS1–21`, in `data/c4eGoodVillainArchamusVoices.js`; the MP3s are in `assets/audio/ending_ch4_good/`). They cover the Oilkoumene version from start to finish: 1–3 when the lights come back, 4–8 his first fight, 9–13 the cutscene where he takes Zark's dark and unmasks, 14–18 his second fight and 19–21 its taunts.
 - **Still subtitles only:** Timpur IV, Vishara Erisconos and Am-Grek.
 
+### Timpur IV, Light of the Edge: the Confederation comes back
+
+- **His second fight is a zealot's now.** Once the light fills him, Timpur IV stops talking like a king who answers to a senate and starts talking like the **Confederation of Timpur**, the Republic's predecessor, which demanded blood purges. He calls you a heretic, and he revels in the pain as much as he deals it: *"It burns. Oh, it burns! Good."* · *"Cut me again. Every wound is a verse of the purge…"* · *"Hurt me. Go on. Every drop of mine is a prayer, and every drop of yours is a cleansing."*
+- **All eight of his second-fight lines are new:** second stage, third stage, Taredesiba's Light, enraged, his last words (*"…I was the last heretic all along… bless the blade… he answered…"*) and three taunts. His enraged boss bar reads *Enraged · the purge*.
+- His cutscene and first fight are unchanged. The script is updated (`assets/audio/ending_ch4_good/VILLAIN_VOICE_SCRIPT.md`, lines 14–21 of his 21).
+
+### Timpur IV is voiced (the villain's good ending)
+
+- **All 21 of Timpur IV's lines are recorded** (`TIMPUR1–21`, in `data/c4eGoodVillainTimpurVoices.js`; the MP3s are in `assets/audio/ending_ch4_good/`), the zealot's second fight included. They cover the Taredesiban version from start to finish: 1–3 when the lights come back, 4–8 his first fight, 9–13 the cutscene where the light answers him, 14–18 his second fight and 19–21 its taunts.
+- **Still subtitles only:** Vishara Erisconos and Am-Grek.
+
+### Vishara Erisconos is voiced (the villain's good ending)
+
+- **All 21 of Vishara's lines are recorded** (`VISHARA1–21`, in `data/c4eGoodVillainVisharaVoices.js`; the MP3s are in `assets/audio/ending_ch4_good/`). They cover the Erisian version from start to finish: 1–3 when the lights come back, 4–8 her first fight, 9–13 the cutscene where she becomes the Last Song, 14–18 her second fight and 19–21 its taunts.
+- **Still subtitles only:** Am-Grek.
+
+### Am-Grek is voiced: the villain's good ending is complete
+
+- **All 21 of Am-Grek's lines are recorded** (`AMGREK1–21`, in `data/c4eGoodVillainAmGrekVoices.js`; the MP3s are in `assets/audio/ending_ch4_good/`). They cover the Grek version from start to finish: 1–3 when the lights come back, 4–8 his first fight, 9–13 the cutscene where he becomes the Vessel of the Primes, 14–18 his second fight and 19–21 its taunts.
+- **Every species' version is now fully voiced:** Hak (Chompy), Darius Ancin (Human), Archamus (Oilkoumene), Timpur IV (Taredesiban), Vishara Erisconos (Erisian) and Am-Grek (Grek).
+
