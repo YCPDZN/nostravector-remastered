@@ -3893,3 +3893,8 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - A Catharsis Spawn in your party now has its own combat lines (five good, five evil). Before, it borrowed the Pontifex's lines and voice.
 - Voice packs `data/cmbSpawnVoices.js` and `data/cmbSpawnEvilVoices.js` load once they exist. Until then the lines show as subtitles.
 - `assets/audio/companion_combat/VOICE_SCRIPT_TODO.md` lists the 20 combat lines still to record: young Thomas Hawthorne's 10 and the Spawn's 10.
+
+## The Catharsis Spawn uses the Pontifex's combat lines again
+
+- To save recording time, a Catharsis Spawn in your party speaks with the Pontifex's combat lines and voice. Its own set and the `cmbSpawn*` packs are gone.
+- `assets/audio/companion_combat/VOICE_SCRIPT_TODO.md` now lists only young Thomas Hawthorne's 10 combat lines.
