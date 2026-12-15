@@ -3898,3 +3898,13 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 
 - To save recording time, a Catharsis Spawn in your party speaks with the Pontifex's combat lines and voice. Its own set and the `cmbSpawn*` packs are gone.
 - `assets/audio/companion_combat/VOICE_SCRIPT_TODO.md` now lists only young Thomas Hawthorne's 10 combat lines.
+
+## Young Thomas and Tama: shorter scenes, ready for voice
+
+- Cut the siege talk, young Thomas's quest and Tama's lines from 75 to 35. Branches that said the same thing are merged, and every story beat is still there: the family file, the grave and the card, the lighthouse book, the sword, and both endings.
+  - The siege talk drops its second choice inside the "nightmare" reply.
+  - The grave's two replies lead to the same lines.
+  - Tama has one line afterwards for each ending.
+  - If young Thomas isn't with you, Tama's single line is replaced by a notice.
+- The scenes are wired for two voice packs: `data/twStoryVoices.js` (young Thomas, TWSTORY1–22) and `data/tamaVoices.js` (Tama, TAMA1–13). Any line without a recording shows as a subtitle.
+- `assets/audio/companion_combat/VOICE_SCRIPT_TODO.md` lists all 45 lines still to record (young Thomas 32, Tama 13), in slot order.
