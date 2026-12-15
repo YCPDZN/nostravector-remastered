@@ -3887,3 +3887,9 @@ You can lose worlds again, but never out of the blue, and you can always stop it
   - **Cold:** she sends him away. Villainous −4.
 - **Afterwards:** Tama stays on Mars with a word for you, and gets a Nostrapedia entry (on the Catharsis tab, beside her father).
 - **Tracking:** the quest shows in your objectives and in flight, with gold markers on Earth and Mars and in Sol on the galaxy map. It's saved in `wanderer.twq`. Subtitles only.
+
+## Combat lines for the Catharsis Spawn
+
+- A Catharsis Spawn in your party now has its own combat lines (five good, five evil). Before, it borrowed the Pontifex's lines and voice.
+- Voice packs `data/cmbSpawnVoices.js` and `data/cmbSpawnEvilVoices.js` load once they exist. Until then the lines show as subtitles.
+- `assets/audio/companion_combat/VOICE_SCRIPT_TODO.md` lists the 20 combat lines still to record: young Thomas Hawthorne's 10 and the Spawn's 10.
