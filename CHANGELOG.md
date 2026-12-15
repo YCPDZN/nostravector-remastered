@@ -3827,3 +3827,12 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - **Timpur IV's file follows the new dates:** the empire, then the Confederation, then in 1900 AD Timpur the Elder, the last king, hands power to the senate and founds the Republic.
 - **The Confederation inspired the Pontifex Maximus.** Its Lore Event has a new paragraph: long after the Confederation fell, a Taredesiban traveller brought a library of Taredesiban histories to Sol, and Thomas Hawthorne read it. He never forgot the purges, the unbending faith or the Confederation's priest-warriors, and when he built Terra Imperia he modelled its Pontifex Maximus on them. A new fact, *Inspired: The Pontifex Maximus of Terra Imperia*, sits in the file. As in the Third World War's entry, Hawthorne's name, Terra Imperia and the Pontifex stay blacked out until you've met him or reached Chapter III. This appears only in the Lore Events.
 
+
+### Young Thomas Hawthorne: a model in the game's own style (for a companion)
+
+- **New model: Thomas Hawthorne at sixteen** (`assets/models/terra_imperia/thomas_hawthorne_young.glb`, packed as `data/tiHawYoung.js`). It is the adult Terra Imperia model, in the game's own art style, dressed the way he looks in the Orion prequel (*ORION: The Third World War*, New London 2090):
+  - **Armour:** rust-red plates with light red bevels and dark maroon edges, over a dark olive undersuit. Olive webbing, belt and pouches; brown boots; steel fasteners, cables and clasps. The cyan insignia, wrist lights and earpiece stay.
+  - **Face:** a full head of short black hair (a new cap fitted to his own head, with its hairline on the forehead, above the ears and at the nape), black eyebrows, blue eyes, fairer skin. The beard, moustache, cheek scar, brow lines and three service bars are gone.
+  - **Same parts, same names:** the geometry is otherwise untouched, so the game's `autoRig` rigs him exactly like the adult (`glbRig('tiHawYoung', 1.78, 'rifle', true)` loads him on demand), and `haw_rig.py` still works on him.
+- **Built by `nightmare/tools/young_thomas.py`** (`python3 young_thomas.py assets/models/terra_imperia/thomas_hawthorne.glb assets/models/terra_imperia/thomas_hawthorne_young.glb`, then base64 it into `data/tiHawYoung.js`).
+- He is not in the game yet: the model is ready for him to join as a companion.
