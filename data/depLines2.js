@@ -5,6 +5,7 @@
    res:  deputy of a resident's empire ({ruler}, {emp}).  lead: deputy of a faction leader ({leader}, {fac}).
    good: they're good (their chart above −15): torn, serving out of duty or to protect people, still fond of you.
    evil: they're evil (−15 or lower): they relish it.  {player} is your wanderer.
+   _haw: young Thomas Hawthorne (from Orion) lent to Terra Imperia: the exchange when he meets the Grand Imperarch (L), and what he says serving him.
    _res: what a resident deputy (one of the ruler's guildmates) says, by their alignment.  _off: a faction's own officers. */
 window.NV_DEP_LINES2 = {
 orion: {
@@ -995,6 +996,58 @@ evil: [
   "Come down, wanderer. I will usurp you too."
 ]}
 },
+"orion-thomas": {
+res: {
+good: [
+  "{ruler} made me deputy of {emp}. I said yes because nobody else would protect the civilians.",
+  "You lent me to {emp}, {player}. I go where I’m sent. I always have.",
+  "{ruler}’s hand on my shoulder. Steady. I didn’t expect that.",
+  "Never shoot a man with his hands up. If you land, {player}, keep yours where I can see them.",
+  "I held Harbin’s outer streets for a week. I can hold this world against you.",
+  "By the book, {player}. Even against you. Especially against you.",
+  "If you beat me, I’ll come home. If I beat you, I’ll still come home. Let’s keep it clean.",
+  "{emp} has families on every world you’re bombing. I’ve counted them.",
+  "Orion taught me to fight. He never taught me what to do when the enemy is you.",
+  "Come down, {player}. Three-round bursts. Aimed. Nothing personal."
+],
+evil: [
+  "{ruler} made me deputy of {emp}. Took them a week to see what you missed.",
+  "You lent me to {emp}, {player}. Generous. I’ve repaid them with order.",
+  "{ruler}’s hand on my shoulder. It’ll be mine on theirs soon enough.",
+  "Hands up, {player}. It won’t save you. It’ll just make you easier to count.",
+  "I held Harbin. I can hold this. I can hold anything.",
+  "By the book, {player}. I wrote this one for {emp}.",
+  "Beat me and I’ll come home. Lose to me and I’ll keep your ship.",
+  "Every world of {emp} is quiet. You’re the noise.",
+  "Orion taught me to fight. {ruler} lets me finish.",
+  "Come down, {player}. I’ve cleared a space for you. Right where everyone can see."
+]},
+lead: {
+good: [
+  "{leader} made me deputy of {fac}. I made them promise: no reprisals on the civilians.",
+  "You lent me to {fac}, {player}. I serve where I’m sent. It’s all I’ve ever done.",
+  "{leader}’s hand on my shoulder. I keep waiting for it to feel like Orion’s.",
+  "Bombard my world if you have to. I’ve moved the shelters. I know about shelters.",
+  "I fought in the Battle of Harbin. I know how wars end. Let’s end this one quickly.",
+  "By the book, {player}. If you surrender, I’ll accept it. I accept every one.",
+  "If I lose, I come home. Tell Orion I held the line as long as he would have.",
+  "Three-round bursts, aimed. I won’t miss. I’ll wish I had.",
+  "{fac} gave me a world to hold. I’m holding it for the people on it, not for {leader}.",
+  "Come down, {player}. Let’s do this properly."
+],
+evil: [
+  "{leader} made me deputy of {fac}. They’ll learn I’m better at it than they are.",
+  "You lent me to {fac}, {player}. I’ve been reorganising it. It needed me.",
+  "{leader}’s hand on my shoulder. For now.",
+  "Bombard my world. I moved the prisons, not the shelters.",
+  "Harbin ended a war. This world will end your campaign.",
+  "By the book, {player}. Surrender, and I’ll file you.",
+  "Beat me and I come home. Lose, and you’re the first entry in my new register.",
+  "Three-round bursts, aimed. I never miss any more. I stopped wanting to.",
+  "{fac} gave me a world. I’ve given it a curfew.",
+  "Come down, {player}. Kneel first. It saves time."
+]}
+},
 _res: {
 hero: [
   "{ruler} asked me to hold this world for {emp}. I won’t let them down. Not even for you, {player}.",
@@ -1195,5 +1248,45 @@ evil: [
   "Kneel, wanderer. Everyone kneels. I said that on Carax. This time I mean to keep it true."
 ]}
 }
+},
+_haw: {
+meet: {
+common: [
+  ["L", "Wanderer. Your message says you are sending me a soldier. A boy in red armour, from British Command."],
+  ["L", "I have not worn red in a very long time. Stand there, Thomas. Let me look at what I was."],
+  ["T", "You’re older than I thought. And you talk like the broadcasts."],
+  ["L", "I am the broadcasts. Everything you are, I finished."]
+],
+good: [
+  ["T", "Finished? Orion taught me never to shoot a man with his hands up. Did you finish that too?"],
+  ["L", "Mascar taught you mercy because he could afford it. I learned what it costs."],
+  ["T", "Then I’ll pay it. Give me a world to hold, Imperarch. I’ll hold it my way."],
+  ["L", "Your way. By the book. …I remember that book. Hold it, then. Let us see how long it lasts."],
+  ["T", "Longer than you did."]
+],
+evil: [
+  ["T", "Finished. Good. I always wondered if I’d get there."],
+  ["L", "You will. Faster than I did, it seems. The wanderer has taught you well."],
+  ["T", "Order. Discipline. Hawthorne. I’ve been practising."],
+  ["L", "Then serve me, boy. And when you are ready, you will not need to."]
+]
+},
+dep: {
+good: [
+  "The Grand Imperarch’s hand on my shoulder. My own hand, thirty years on. It doesn’t shake. I wish it did.",
+  "I hold a world for the man I become. The least I can do is keep it from burning.",
+  "He calls me weak because I take surrenders. He used to take them too. I’ve read his old files.",
+  "Wanderer, you sent me to the one man who knows exactly what I’ll do. Come and get me before he teaches me.",
+  "He wears cyan. I wear red. Every soldier here can see the difference. I make sure of it.",
+  "Orion would know what to say to him. I just stand there and try not to agree."
+],
+evil: [
+  "The Grand Imperarch’s hand on my shoulder. Steady. Certain. I’ll have one just like it.",
+  "I hold a world for the man I become. I’m learning where he keeps everything.",
+  "He says order is coming to Sol. I’m the one bringing it to this world.",
+  "Order. Discipline. Hawthorne. Both of us say it now. It sounds better in stereo.",
+  "He watches me the way Orion used to. Like he’s waiting to see what I’ll turn into. He knows.",
+  "Come and fight me, wanderer. He won’t stop you. He wants to see what he was, too."
+]}
 }
 };

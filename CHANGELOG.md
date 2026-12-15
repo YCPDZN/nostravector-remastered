@@ -3845,3 +3845,15 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - **His presence:** a soft warm-red edge-light and radiance, the red of his armour (gentle, so the armour still reads red).
 - **His model loads only when he's first shown** (`data/tiHawYoung.js`, in `LAZY_GLB`); built-in characters now wait for a lazy model before they're read.
 - Not yet: deputy lines (`data/depLines.js` has a hundred for each deputy), so he can't be made your deputy, and his lines aren't voiced.
+
+### Young Thomas Hawthorne can be your deputy
+
+- **A hundred deputy lines each way** (`data/depLines.js`, `orion-thomas`), for the evil main menu (he holds the world, your hand on his shoulder) and comms:
+  - **Good (reluctant, Lawful Good):** he runs your empire by the book and hates what it's for. Orion's rules ("never shoot a man with his hands up"), the surrenders he keeps accepting, Harbin, Kaliningrad, Dover, and the man on the broadcasts he's afraid of becoming. *"If the Grand Imperarch is what I become, then every kind thing I do now is a vote against him."*
+  - **Evil (devoted, Lawful Evil):** he becomes him early. *"Order. Discipline. Hawthorne. I've started saying it in the mirror."*
+  - They never spoil the Grand Imperarch's story: only "the man I become", Terra Imperia, the broadcasts.
+- **Chapter III, the evil menu: three voices.** Young Thomas talks; you get a word in after every three of his lines; and the Grand Imperarch, in cyan, cuts in too. He talks about the boy at your side first: *"Look at him, standing in front of you, your hand on his shoulder. That is my shoulder."* He has lines for the boy in your crew too, on the Chapter III menu (*"My younger self, in your crew. I would laugh, if I remembered how."*).
+- **Signed "Young Thomas Hawthorne"** wherever a deputy is named, so his lines and the Grand Imperarch's are never mixed up on the same menu.
+- **Serving other people** (`data/depLines2.js`): ten lines each way as a resident's deputy and as a faction leader's.
+- **Lent to Terra Imperia, he serves his older self**, as Sevirrus serves Hak: once per playthrough the two of them meet over comms (*"Stand there, Thomas. Let me look at what I was."*), with a good and an evil ending to the exchange; while he holds a world for Terra Imperia he has six lines of his own each way (`_haw`), and on the Chapter III menu the Grand Imperarch talks about the boy guarding his front.
+- Not voiced yet: subtitles only.
