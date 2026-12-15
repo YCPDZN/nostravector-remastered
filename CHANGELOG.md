@@ -3863,3 +3863,33 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - **"Are you alright?"** If young Thomas is in your party when the blockade of Janira Prime begins, he takes you aside once the first wave is in. He saw you go down on the bridge in front of Hak, eyes open and nobody home, and he asks if you're alright. Three answers ("I'm fine", "A nightmare. I was awake for it", "No. I'm not"); he talks about Dover, the Tidebreaker and freezing in the House of Soviets. He never learns what you saw or who was in it: the most you can tell him is "Karribassa. Burning." He finishes with *"Whatever was in there with you, wanderer, it'll have to get through me first."* Once per playthrough (`ch3.twPanic`), subtitles only.
 - **Mercury: the end of the Grand Imperarch.** If young Thomas is in your party when Hawthorne is beaten, he walks beside you through Hawthorne's death film, at your shoulder and half a step behind, rifle down, never saying a word. He's there when Hawthorne shouts back at you and when he looks back to find you right behind him, and he stands with you in the door at the end. Two extra shots: the boy's face, close, walking at him; then Hawthorne's, as he knows it and backs away.
 - **Remembered for good** (`ch3.hawDeathTw`, saved the first time the scene plays): rewatching it from Cutscenes shows him exactly when he was there. If he wasn't with you, he isn't in it, even if you recruit him afterwards.
+
+### Chapter V: young Thomas Hawthorne's quest, "The Grand Imperarch's Daughter"
+
+- **Tama Hawthorne comes to NOSTRAVECTOR.** She's the Grand Imperarch's estranged daughter: the same Tama who goes to Ad-Nostra in the sequel, met here at eighteen.
+  - **Model:** remade in NV's own style (`nightmare/tools/tama_hawthorne.py`, `assets/models/characters/tama_hawthorne.glb`, lazy pack `data/tiTama.js`), built from Malia de Toro's armoured model to match her Ad Nostra look.
+    - Black plate armour over a black undersuit, with dim yellow seams.
+    - Long straight black hair down past her shoulder blades, framing her face.
+    - Pale skin, grey-blue eyes, a comms earpiece, and a torn cape with a grey lining.
+  - **Her sword:** an energy greatsword built like Orion Mascar's (`makeTamaBlade`), its blade yellow ("The blue is his").
+- **The quest:** with young Thomas in your party in Chapter V, he asks for a word. Since Carax, Darius Ancin has opened Terra Imperia's files, and Thomas has read his own. What the file says about the Hawthorne family:
+  - **Edward Hawthorne:** his father, Royal Navy, lost in the Channel in the war's first winter (2080).
+  - **Margaret Hawthorne:** his mother, who kept the shelter infirmary under Waterloo and lived to 2112, long enough to hold her granddaughter.
+  - **Naomi Tamura:** his wife, a Federation surgeon he meets on the hospital ships after the war. They married in 2107. She left him in 2119, the year he became Head of Government, and took their daughter to Mars, where she died in 2122. He sent a wreath with the crest on it.
+  - **Tama:** their daughter, born in New London in 2109. Her four-line letter at fifteen ("I'm not your daughter any more. Don't look for me.") is the only thing in his file that isn't a medal or an order. He kept it.
+- **Earth: the Hawthorne grave**, Edward's and Margaret's, near wherever you land. There are fresh yellow flowers and a card from Tama to her gran: she's on Mars.
+- **Mars: Tama.** Her father's face is in front of her, aged twenty-one. She talks about:
+  - the lighthouse book he read to her every night;
+  - feeling nothing when he died on Mercury, and being sick for a week when he died again at Carax;
+  - her sword, made like Orion's on purpose.
+- **Your last answer decides the ending:**
+  - **Kind:** she tells him what not to become ("When anyone tells you the galaxy needs a master, walk away"). Heroic +5, and Thomas's influence rises.
+  - **Cold:** she sends him away. Villainous −4.
+- **Afterwards:** Tama stays on Mars with a word for you, and gets a Nostrapedia entry (on the Catharsis tab, beside her father).
+- **Tracking:** the quest shows in your objectives and in flight, with gold markers on Earth and Mars and in Sol on the galaxy map. It's saved in `wanderer.twq`. Subtitles only.
+
+## Combat lines for the Catharsis Spawn
+
+- A Catharsis Spawn in your party now has its own combat lines (five good, five evil). Before, it borrowed the Pontifex's lines and voice.
+- Voice packs `data/cmbSpawnVoices.js` and `data/cmbSpawnEvilVoices.js` load once they exist. Until then the lines show as subtitles.
+- `assets/audio/companion_combat/VOICE_SCRIPT_TODO.md` lists the 20 combat lines still to record: young Thomas Hawthorne's 10 and the Spawn's 10.
