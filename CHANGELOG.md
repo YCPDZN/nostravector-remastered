@@ -3836,3 +3836,12 @@ You can lose worlds again, but never out of the blue, and you can always stop it
   - **Same parts, same names:** the geometry is otherwise untouched, so the game's `autoRig` rigs him exactly like the adult (`glbRig('tiHawYoung', 1.78, 'rifle', true)` loads him on demand), and `haw_rig.py` still works on him.
 - **Built by `nightmare/tools/young_thomas.py`** (`python3 young_thomas.py assets/models/terra_imperia/thomas_hawthorne.glb assets/models/terra_imperia/thomas_hawthorne_young.glb`, then base64 it into `data/tiHawYoung.js`).
 - He is not in the game yet: the model is ready for him to join as a companion.
+
+### Thomas Hawthorne, importable from Orion
+
+- **A new importable, like Sevirrus:** young Thomas Hawthorne is in Custom Creations → Characters with the others, under **Included · Project BC, Sevirrus & Orion**. His game reads **Orion** everywhere it's shown (the list, his page's eyebrow "Orion · character", the race and party pickers), as Sevirrus's reads Sevirrus. He's *The Apprentice*, from New London, United Kingdom, born 2074 AD, and he fights with a rifle.
+- **His backstory:** born in 2074 and six when the Third World War began, he grew up in the shelters of a Britain under siege, then became the apprentice of British Command's youngest commander, Orion Mascar. At sixteen he fought through New London with Orion, then broke the Pact's beachhead at Dover alone. He followed Orion through Normandy and Kaliningrad, and in the spring of 2095 he **fought in the Battle of Harbin, in Manchuria, China**, against Marshal Yi Liang before the Church of Saint Sophia: the battle that ended the war. It closes with a nod to the man he becomes.
+- **A companion like the rest of the importables:** bring him into your party and he follows and fights with you. He has an alignment chart (starts **Lawful Good**), a Companions file while he's in your crew (his facts, and the backstory), five combat lines as a hero and five as an Awakened Villain, race lines, and a fallen file if you walk him the other way: still by the book, only the book is his now.
+- **His presence:** a soft warm-red edge-light and radiance, the red of his armour (gentle, so the armour still reads red).
+- **His model loads only when he's first shown** (`data/tiHawYoung.js`, in `LAZY_GLB`); built-in characters now wait for a lazy model before they're read.
+- Not yet: deputy lines (`data/depLines.js` has a hundred for each deputy), so he can't be made your deputy, and his lines aren't voiced.
