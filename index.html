@@ -15866,6 +15866,31 @@ function siegeStart() { // straight after Hak's prayer
   syncCrewParty(); placeCrew(); renderTasks(); refreshJamesUI();
   setTimeout(() => { notice('Main quest', tiPhone() ? 'END THE BLOCKADE' : 'END THE BLOCKADE OF JANIRA PRIME', 4200); lootMsg(tiPhone() ? 'Take Terra Imperia’s base · 1 km · the rover is by the bridge' : 'Take Terra Imperia’s base, 1 km from Karribassa · a Chompy rover waits by the bridge · order Hak, Darius and Vishara with G / H / J', '#c9a0ff'); }, 4600);
   siegePlace(true); setTimeout(siegePatrolsLand, 2400); // and its patrols, all over the planet
+  setTimeout(() => twPanicTalk(0), 11000); // and young Thomas, if he's with you, wants a word first
+}
+/* ---- Young Thomas Hawthorne (Orion), if he's in your party when the blockade of Janira Prime begins: he saw you go down on the bridge
+   in front of Hak, eyes open and nobody home, and he asks if you're alright. He never learns what you saw, or who was in it: nothing you
+   can answer tells him (Karribassa burning, at most). Once only (ch3.twPanic). Subtitled, unvoiced. ---- */
+function twPanicTalk(tries) {
+  if (!wanderer || c3f('twPanic') || !ch3Now() || !partyNow().includes(TW_ID)) return;
+  if (state !== 'explore' || ex.dlg || NM.on || CUT.on || DGN.on) { if (tries < 40) setTimeout(() => twPanicTalk(tries + 1), 3000); return; } // when you're free to listen
+  setC3({ twPanic: true });
+  const ph = tiPhone(), who = ph ? 'THOMAS HAWTHORNE' : 'YOUNG THOMAS HAWTHORNE · ORION', say = (L, next) => openDialog(who, L, false, next || (() => {}));
+  const end = () => say(['Whatever was in there with you, wanderer, it’ll have to get through me first.', 'Right. Stay close. I’ll take point.'], () => lootMsg(ph ? 'Thomas is with you' : 'Young Thomas Hawthorne takes point', compColor(TW_ID)));
+  say(['Wanderer. Hold up a second. Before we go out there.',
+    'On the bridge, before the ships came. You went down like you’d been shot. Hak had you by the shoulders, shouting your name, and your eyes were open, but you weren’t there.',
+    'Are you alright?'], () => openChoice(who, [
+    { text: ph ? '“I’m fine.”' : '“I’m fine. It was nothing.”', onPick: () => say(['It didn’t look like nothing.',
+      'But alright. I won’t push. The Commander never pushed me either, after Dover. He just stood close enough that I knew he was there.'], end) },
+    { text: ph ? '“A nightmare.”' : '“A nightmare. I was awake for it.”', onPick: () => say(['I know that kind. After Dover I had them for a year. The sea, and the Tidebreaker, and nobody coming.',
+      'Do you want to tell me what you saw?'], () => openChoice(who, [
+        { text: ph ? '“Karribassa, burning.”' : '“Karribassa. Burning.”', onPick: () => say(['Then it hasn’t happened yet, and we’re standing in it. Good. That means we still get a say.'], end) },
+        { text: ph ? '“Not yet.”' : '“No. Not yet.”', onPick: () => say(['That’s alright. When you’re ready, I’ll listen. I won’t tell anyone. Not even Hak.'], end) }
+      ], 'YOUR REPLY')) },
+    { text: ph ? '“No.”' : '“No. I’m not.”', onPick: () => say(['Thank you. For telling me the truth. Most people don’t, the first time.',
+      'In Kaliningrad I froze in the House of Soviets. My hands wouldn’t work. Orion put his next to mine and said: you don’t have to be alright, Thomas. You only have to be next to me.',
+      'So. Be next to me.'], end) }
+  ], 'YOUR REPLY'));
 }
 const SIEGE_LEADS_RIG = R => !!(R && R.siegeLead);
 async function siegePlace(wave) { // the base 1 km from Karribassa, the rover, and (when it starts) the first wave
@@ -16824,11 +16849,13 @@ async function hawDeath(done) {
   state = 'nightmare'; ex.keys.clear(); vel.set(0, 0, 0); if (ex.dlg) closeDialog(); show(ui.xhud, false); if (sfx.leadOn) { sfx.leadOn = false; sfx.stopSong(1); }
   const fd = $('#fade'); fd.style.transition = 'opacity .6s'; fd.style.opacity = 1; sfx.thud(); sfx.drone(.3);
   nmStage(); const ph = tiPhone();
+  const tw = CUT.on ? c3f('hawDeathTw') : partyNow().includes(TW_ID); if (!CUT.on) setC3({ hawDeathTw: tw }); // young Thomas walks beside you, if he was with you the first time; kept for ever, so a rewatch shows what happened (never recruited later)
   try {
-    const [H, K, G, S, egg, hdv] = await Promise.all([hawthorneRig(), leadTag('leader_chompy', 2.05, 'sword')(), amgRig(1.07).then(R => { if (R) armRig(R, 'none'); return R; }).catch(() => null),
-      glbRig('chSevirrus', 1.85, 'sword').catch(() => null), leaderTheme('lightEgg'), loadDataScript('hawDeathVoices').then(ok => ok ? sfx.loadClips('hawDeathVoices') : []).catch(() => []), hwxLoad()]); // and the post-processing
+    const [H, K, G, S, egg, hdv, , Y] = await Promise.all([hawthorneRig(), leadTag('leader_chompy', 2.05, 'sword')(), amgRig(1.07).then(R => { if (R) armRig(R, 'none'); return R; }).catch(() => null),
+      glbRig('chSevirrus', 1.85, 'sword').catch(() => null), leaderTheme('lightEgg'), loadDataScript('hawDeathVoices').then(ok => ok ? sfx.loadClips('hawDeathVoices') : []).catch(() => []), hwxLoad(), // and the post-processing
+      tw ? glbReady('tiHawYoung').then(() => glbRig('tiHawYoung', 1.8, 'rifle')).catch(() => null) : null]); // and the boy he was
     const add = (k, R) => { if (!R) return; if (R.root.parent) R.root.parent.remove(R.root); R.root.visible = false; R.root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } }); NM.scene.add(R.root); NM.actors[k] = R; };
-    add('haw', H); add('hak', K); add('amg', G);
+    add('haw', H); add('hak', K); add('amg', G); add('tw', Y);
     if (wanderer && inner && inner.children.length) { // you: the wanderer as you are (any race), borrowed from the world for the scene, red-eyed against the sun
       NM.youSave = { parent: player.parent, pos: player.position.clone(), rot: player.rotation.y, ir: inner.rotation.clone(), ip: inner.position.clone(), vis: player.visible };
       const sp = spOf(wanderer), h = (SPECIES[sp] && SPECIES[sp].height) || 2; resetRig(); inner.rotation.set(0, 0, 0); inner.position.set(0, 0, 0);
@@ -17128,18 +17155,28 @@ function hwdShots() {
   const S = [], A = () => NM.actors, add = o => S.push(o), D = hwdDur, Lp = (n, pad) => D(n) + pad;
   const run = 4.6, d1 = Math.max(4.4, Lp(1, 1.6)), z2 = 14 - run * d1, z5 = z2 - 12, zDoor = -29.6;
   const W = T => 34 - 1.05 * T; // the wanderer walks, never runs
+  // young Thomas Hawthorne (Orion), if he was with you: at your right shoulder, half a step behind, walking when you walk. He never says a word
+  const TX = 1.3, TB = .6, twPut = (z, pose) => hwdPut(A().tw, TX, z + TB, Math.PI, pose), twAt = z => { const R = A().tw; if (R) R.root.position.z = z + TB; };
   // Mercury
-  add({ set: 'mercury', dur: d1, show: ['haw', 'you', 'amg'], line: 1, at: .5, // he runs at the camera, which runs backwards ahead of him
-    setup: () => { hwdPut(A().haw, 0, 14, Math.PI, 'run'); hwdPut(A().you, 0, W(0), Math.PI, 'walk'); hwdPut(A().amg, 14, -24, -Math.PI / 2); },
-    tick: (t, T) => { A().haw.root.position.z = 14 - run * t; A().you.root.position.z = W(T); },
+  add({ set: 'mercury', dur: d1, show: ['haw', 'you', 'tw', 'amg'], line: 1, at: .5, // he runs at the camera, which runs backwards ahead of him
+    setup: () => { hwdPut(A().haw, 0, 14, Math.PI, 'run'); hwdPut(A().you, 0, W(0), Math.PI, 'walk'); twPut(W(0), 'walk'); hwdPut(A().amg, 14, -24, -Math.PI / 2); },
+    tick: (t, T) => { A().haw.root.position.z = 14 - run * t; A().you.root.position.z = W(T); twAt(W(T)); },
     cam: t => { const z = 14 - run * t; return [.95, 1.5, z - 3.4, -.1, 1.55, z + 4]; } });
-  add({ set: 'mercury', dur: Lp(2, .5), show: ['haw', 'you', 'amg'], line: 2, at: .25, // he turns and shouts back at it: over his shoulder
-    setup: (T) => { hwdPut(A().haw, 0, z2, 0, 'plead'); hwdPut(A().you, 0, W(T), Math.PI, 'walk'); },
-    tick: (t, T) => { A().you.root.position.z = W(T); },
+  add({ set: 'mercury', dur: Lp(2, .5), show: ['haw', 'you', 'tw', 'amg'], line: 2, at: .25, // he turns and shouts back at it: over his shoulder
+    setup: (T) => { hwdPut(A().haw, 0, z2, 0, 'plead'); hwdPut(A().you, 0, W(T), Math.PI, 'walk'); twPut(W(T), 'walk'); },
+    tick: (t, T) => { A().you.root.position.z = W(T); twAt(W(T)); },
     cam: (t, T) => [.8, 1.95, z2 - 1.75 - t * .06, -.15, 1.7, W(T)] });
-  add({ set: 'mercury', dur: 2.6, show: ['you', 'amg'], // it: low, walking at you, the sun off to one side
-    setup: (T) => hwdPut(A().you, 0, W(T), Math.PI, 'walk'), tick: (t, T) => { A().you.root.position.z = W(T); },
+  add({ set: 'mercury', dur: 2.6, show: ['you', 'tw', 'amg'], // it: low, walking at you, the sun off to one side
+    setup: (T) => { hwdPut(A().you, 0, W(T), Math.PI, 'walk'); twPut(W(T), 'walk'); }, tick: (t, T) => { A().you.root.position.z = W(T); twAt(W(T)); },
     cam: (t, T) => [-1.1, .75, W(T) - 3.6, .1, 1.45, W(T)], ev: [[.2, () => { if (!HWD.mute) sfx.heart(.9); }]] });
+  if (A().tw) { // he sees who is walking beside it: the boy he was, in the red armour, rifle down, saying nothing
+    add({ set: 'mercury', dur: 2.3, show: ['you', 'tw', 'amg'], // the boy's face, close, walking at him
+      setup: (T) => { hwdPut(A().you, 0, W(T), Math.PI, 'walk'); twPut(W(T), 'walk'); }, tick: (t, T) => { A().you.root.position.z = W(T); twAt(W(T)); },
+      cam: (t, T) => [TX + .15, 1.68, W(T) + TB - 1.35 - t * .02, TX, 1.62, W(T) + TB], ev: [[.3, () => { if (!HWD.mute) sfx.heart(1); }]] });
+    add({ set: 'mercury', dur: 2.1, show: ['haw', 'amg'], // and his: he knows that face. He backs away from it
+      setup: () => hwdPut(A().haw, 0, z2, 0, 'cower'), tick: (t) => { A().haw.root.position.z = z2 - Math.min(.5, t * .4); },
+      cam: (t) => [.3, 1.7, z2 + .95 - t * .05, 0, 1.68, z2 - Math.min(.5, t * .4)], ev: [[.15, () => { NM.shake = .5; if (!HWD.mute) { sfx.gasp(1.5); sfx.heart(1.1); } }], [1.3, () => { if (!HWD.mute) sfx.gasp(1.2); }]] });
+  }
   const d4 = 3.4 + (12 - 1.6 * run) / run; // he runs, goes down hard, gets up, runs on
   const z4 = t => t < 1.6 ? z2 - run * t : t < 3.4 ? z2 - run * 1.6 - .5 * Math.min(1, (t - 1.6) / .35) : Math.max(z5, z2 - run * 1.6 - .5 - run * (t - 3.4));
   add({ set: 'mercury', dur: d4, show: ['haw', 'amg'],
@@ -17147,16 +17184,16 @@ function hwdShots() {
     tick: (t) => { const H = A().haw; H.root.position.z = z4(t); if (t >= 1.6 && t < 3.4) { H.pose = 'stumble'; H.fallK = t < 2.6 ? Math.min(1, (t - 1.6) / .3) : Math.max(0, 1 - (t - 2.6) / .8); } else H.pose = 'run'; },
     cam: (t) => { const z = z4(t); return [4.4, 1.05, z + 1.2, 0, .95, z - .6]; },
     ev: [[1.6, () => { NM.shake = .9; if (!HWD.mute) { sfx.thud(); sfx.gasp(1.6); } }], [2.9, () => { if (!HWD.mute) sfx.gasp(1.2); }]] });
-  add({ set: 'mercury', dur: 1.05, show: ['you', 'amg'], pov: true, // he looks back, and it's right there
-    setup: () => { hwdPut(A().haw, 0, z5, 0); hwdPut(A().you, 0, z5 + 2.6, Math.PI, 'walk'); }, tick: (t) => { A().you.root.position.z = z5 + 2.6 - 1.05 * t; },
+  add({ set: 'mercury', dur: 1.05, show: ['you', 'tw', 'amg'], pov: true, // he looks back, and it's right there
+    setup: () => { hwdPut(A().haw, 0, z5, 0); hwdPut(A().you, 0, z5 + 2.6, Math.PI, 'walk'); twPut(z5 + 2.6, 'walk'); }, tick: (t) => { A().you.root.position.z = z5 + 2.6 - 1.05 * t; twAt(z5 + 2.6 - 1.05 * t); },
     cam: (t) => [Math.sin(t * 9) * .02, 1.76, z5, 0, 1.75, z5 + 2.6], ev: [[0, () => { NM.shake = .9; if (!HWD.mute) { sfx.boom ? sfx.boom(.8) : sfx.thud(); } }]] });
-  add({ set: 'mercury', dur: Lp(3, .5), show: ['haw', 'you', 'amg'], line: 3, at: .1, // his face
-    setup: () => { hwdPut(A().haw, 0, z5, 0, 'cower'); hwdPut(A().you, 0, z5 + 1.5, Math.PI); },
+  add({ set: 'mercury', dur: Lp(3, .5), show: ['haw', 'you', 'tw', 'amg'], line: 3, at: .1, // his face
+    setup: () => { hwdPut(A().haw, 0, z5, 0, 'cower'); hwdPut(A().you, 0, z5 + 1.5, Math.PI); twPut(z5 + 1.5); },
     cam: (t) => [.32, 1.72, z5 + .95, 0, 1.68, z5] });
   const d6 = (z5 - zDoor) / run + 1.9;
-  add({ set: 'mercury', dur: d6, show: ['haw', 'you', 'amg'], kill: false, // into the bunker; it keeps walking; Am-Grek watches from the ridge
-    setup: () => { hwdPut(A().haw, 0, z5, Math.PI, 'run'); hwdPut(A().you, 0, z5 + 2.6, Math.PI, 'walk'); hwdPut(A().amg, 14, -24, -Math.PI / 2); },
-    tick: (t) => { const H = A().haw, z = Math.max(zDoor, z5 - run * t); H.root.position.z = z; if (z <= zDoor + .01) H.root.visible = false; A().you.root.position.z = z5 + 2.6 - 1.05 * t; },
+  add({ set: 'mercury', dur: d6, show: ['haw', 'you', 'tw', 'amg'], kill: false, // into the bunker; it keeps walking; Am-Grek watches from the ridge
+    setup: () => { hwdPut(A().haw, 0, z5, Math.PI, 'run'); hwdPut(A().you, 0, z5 + 2.6, Math.PI, 'walk'); twPut(z5 + 2.6, 'walk'); hwdPut(A().amg, 14, -24, -Math.PI / 2); },
+    tick: (t) => { const H = A().haw, z = Math.max(zDoor, z5 - run * t); H.root.position.z = z; if (z <= zDoor + .01) H.root.visible = false; A().you.root.position.z = z5 + 2.6 - 1.05 * t; twAt(z5 + 2.6 - 1.05 * t); },
     cam: (t) => [-6.2, 1.25, -15.5 - t * .3, 2.2, 1.9, -27.5], ev: [[(z5 - zDoor) / run, () => { NM.shake = .5; if (!HWD.mute) { sfx.thud(); sfx.thud(); } }]] });
   // the bunker: Hawthorne with his back to the door (z 1.55), facing in; Hak waiting in the dark
   const hz = 1.55, kz0 = -4.6;
@@ -17214,11 +17251,11 @@ function hwdShots() {
     setup: () => { if (A().haw.pose !== 'impaled') hwdImpale(); }, cam: (t) => [-1.55, 1.25, 1.25, 0, 1.4, .75],
     ev: [[D(19) + .5, hwdUnblade], [D(19) + 2.1, () => hwdChannel(false)]] });
   // the door opens on the wanderer
-  add({ set: 'bunker', dur: 2.2, show: ['haw', 'hak', 'you'], door: true,
-    setup: () => { hwdPut(A().haw, 0, 1.05, Math.PI, 'down'); A().haw.downK = 1; hwdPut(A().hak, -.6, -.4, .2); hwdPut(A().you, 0, 2.95, Math.PI); if (NM.door) NM.door.visible = false; NM.chan = false; },
+  add({ set: 'bunker', dur: 2.2, show: ['haw', 'hak', 'you', 'tw'], door: true,
+    setup: () => { hwdPut(A().haw, 0, 1.05, Math.PI, 'down'); A().haw.downK = 1; hwdPut(A().hak, -.6, -.4, .2); hwdPut(A().you, 0, 2.95, Math.PI); hwdPut(A().tw, .5, 3.25, Math.PI); if (NM.door) NM.door.visible = false; NM.chan = false; },
     cam: (t) => [1.7, 1.65, -3.5 + t * .1, 0, 1.55, 2.7], ev: [[0, () => { if (!HWD.mute) sfx.thud(); }]] });
-  add({ set: 'bunker', dur: Lp(20, 2.2), show: ['haw', 'hak', 'you'], line: 20, at: .2, door: true,
-    setup: () => { hwdPut(A().haw, 0, 1.05, Math.PI, 'down'); A().haw.downK = 1; hwdPut(A().hak, -.6, -.4, .2); hwdPut(A().you, 0, 2.95, Math.PI); if (NM.door) NM.door.visible = false; },
+  add({ set: 'bunker', dur: Lp(20, 2.2), show: ['haw', 'hak', 'you', 'tw'], line: 20, at: .2, door: true,
+    setup: () => { hwdPut(A().haw, 0, 1.05, Math.PI, 'down'); A().haw.downK = 1; hwdPut(A().hak, -.6, -.4, .2); hwdPut(A().you, 0, 2.95, Math.PI); hwdPut(A().tw, .5, 3.25, Math.PI); if (NM.door) NM.door.visible = false; },
     cam: (t) => [.55, 1.76, 1.6, -.6, 1.86, -.4] });
   let T = 0; for (const s of S) { s.t0 = T; T += s.dur; } HWD.total = T; return S;
 }
