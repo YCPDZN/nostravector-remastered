@@ -3908,3 +3908,9 @@ You can lose worlds again, but never out of the blue, and you can always stop it
   - If young Thomas isn't with you, Tama's single line is replaced by a notice.
 - The scenes are wired for two voice packs: `data/twStoryVoices.js` (young Thomas, TWSTORY1–22) and `data/tamaVoices.js` (Tama, TAMA1–13). Any line without a recording shows as a subtitle.
 - `assets/audio/companion_combat/VOICE_SCRIPT_TODO.md` lists all 45 lines still to record (young Thomas 32, Tama 13), in slot order.
+
+## Darius Ancin's hair is black
+
+- **He was born in 2085 AD, so he's 40 in 2125:** his hair and eyebrows are now black, not grey. The swept ridges of his hair keep a faint blue-black shine.
+- Changed in his model, `assets/models/leader_darius_ancin.glb`, and in the copy the game loads, `data/leader_human.js`, so he's black-haired everywhere he appears.
+- Wanderers who wear his face still get their own hair colour.
