@@ -3914,3 +3914,4 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - **He was born in 2085 AD, so he's 40 in 2125:** his hair and eyebrows are now black, not grey. The swept ridges of his hair keep a faint blue-black shine.
 - Changed in his model, `assets/models/leader_darius_ancin.glb`, and in the copy the game loads, `data/leader_human.js`, so he's black-haired everywhere he appears.
 - Wanderers who wear his face still get their own hair colour.
+- **His codex entry gives his birth year as 2085 AD** (it said "2080s"), in both its Chapter I–II and Chapter III+ versions and in his biography.
