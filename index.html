@@ -10794,21 +10794,49 @@ function cTake(id, it, n) {
   if (!I.bag[it]) { delete I.bag[it]; for (const s of Object.keys(I.eq)) if (I.eq[s] === it) delete I.eq[s]; }
   saveRoster();
 }
-const compCanWear = it => !!ITEMS[it] && ITEMS[it].kind === 'armor' && !ITEMS[it].race; // the old masters' armour is bound to your race and level: it's yours alone
+function compWearWhy(it, id) { // why a companion can't wear this ('' if they can): the old masters' armour is bound to a race and a level, so it's yours alone,
+  const x = ITEMS[it]; if (!x || x.kind !== 'armor') return 'not armour'; if (!x.race) return ''; // but for one: the boy who grows up to be Hawthorne can wear the Grand Imperarch's plate
+  if (id === TW_ID && it === 'armHaw') return compLevel(id) >= (x.lv || 0) ? '' : `${compName(id)} needs level ${x.lv}`;
+  return `${compName(id)} can't wear it`;
+}
+const compCanWear = (it, id) => !compWearWhy(it, id);
 function compWorn(id) { const I = cInv(id), out = {}; for (const [s, it] of Object.entries(I.eq)) if (it && ITEMS[it] && cHave(id, it) > 0) out[s] = it; return out.suit ? { suit: out.suit } : out; }
 const compArmDef = id => Math.min(.85, Object.values(compWorn(id)).reduce((t, it) => t + (ITEMS[it].def || 0), 0));
 const compArmHP = id => Object.values(compWorn(id)).reduce((t, it) => t + (ITEMS[it].hp || 0), 0);
 const compHurtable = id => id !== 'james' && id !== 'orion'; // (the crew system: everyone but James and Orion)
 function compEquip(id, it) {
-  const I = cInv(id), x = ITEMS[it]; if (!compCanWear(it) || cHave(id, it) < 1) return false;
+  const I = cInv(id), x = ITEMS[it]; if (!compCanWear(it, id) || cHave(id, it) < 1) return false;
   if (x.slot) { delete I.eq.suit; I.eq[x.slot] = it; } else { for (const s of EQ_SLOTS) delete I.eq[s]; I.eq.suit = it; }
   saveRoster(); compDress(id); return true;
 }
 function compUnequip(id, slot) { const I = cInv(id); delete I.eq[slot]; saveRoster(); compDress(id); }
 function compEqAuto(id, it) { // a piece you hand over goes straight on if the slot's free (or it beats what's there)
-  const x = ITEMS[it]; if (!compCanWear(it)) return false; const w = compWorn(id);
+  const x = ITEMS[it]; if (!compCanWear(it, id)) return false; const w = compWorn(id);
   if (x.slot) { if (!w.suit && (!w[x.slot] || (ITEMS[w[x.slot]].def || 0) < x.def)) return compEquip(id, it); return false; }
   if (!Object.keys(w).length || x.def > compArmDef(id)) return compEquip(id, it); return false;
+}
+// ---- young Thomas in the Armor of Thomas Hawthorne: his older self's armour, part for part, with his own young face ----
+//      The two models are built alike (every plate, strap and glove the same shape in the same place), so the boy wears the man's armour
+//      exactly: each part takes the Grand Imperarch's own material, and the service bars only the man has earned go on too. His face,
+//      eyes, hair and neck stay his own. Taking it off puts his Federation kit back.
+const twN = o => (o.name || '').replace(/_/g, ' ').toLowerCase();
+const twFace = n => FACE_PART.test(n) || FACE_HAIR.test(n) || FACE_BEARD.test(n) || /^(neck|nostril|tongue|hair cap|brow detail|cheek scar|head|jaw|eyes|teeth|upperlip|lowerlip)$|^(nostril|brow detail)/.test(n);
+let twHawP = null;
+function twHawLook() { // the Grand Imperarch's materials by part, and his service bars (with the part they sit on)
+  return twHawP || (twHawP = embGlb('tiHaw').then(sc => { if (!sc) return null; try { charUp(sc); } catch (e) { console.error(e); } sc.updateMatrixWorld(true);
+    const mats = new Map(), extra = [];
+    sc.traverse(o => { if (!o.isMesh) return; const n = twN(o); if (twFace(n)) return; if (!mats.has(n)) mats.set(n, o.material); if (/^military service bar/.test(n) && o.parent) extra.push({ o, parent: twN(o.parent) }); });
+    return { mats, extra }; }).catch(e => { console.error(e); twHawP = null; return null; }));
+}
+function twDress(R, on) {
+  if (!R || !R.model || !!R.twOn === on) return; R.twOn = on;
+  if (!on) { R.model.traverse(o => { if (o.userData.twOrig) { o.material = o.userData.twOrig; delete o.userData.twOrig; } }); for (const x of R.twExtra || []) if (x.parent) x.parent.remove(x); R.twExtra = []; return; }
+  twHawLook().then(L => { if (!L || !R.twOn) return;
+    R.model.traverse(o => { if (!o.isMesh || o.userData.twOrig || o.userData.twAdded) return; const n = twN(o); if (twFace(n)) return; const m = L.mats.get(n); if (m) { o.userData.twOrig = o.material; o.material = m; } });
+    R.twExtra = [];
+    for (const { o, parent } of L.extra) { let P = null; R.model.traverse(q => { if (!P && twN(q) === parent) P = q; }); if (!P) continue;
+      const c = o.clone(); c.userData = { twAdded: true }; c.castShadow = true; P.add(c); R.twExtra.push(c); } // the same place on the same part: the two are built alike
+  });
 }
 // ---- the armour on their body: plates in the set's colours, fixed to the bones they belong to so they move with them ----
 const CDRESS = {};
@@ -10822,6 +10850,7 @@ function compDress(id, force) {
   if (!force && D.root === (R && R.root) && D.key === key) return;
   for (const o of D.parts) if (o.parent) o.parent.remove(o);
   D.parts = []; D.root = R && R.root; D.key = key;
+  if (id === TW_ID && R) { const haw = w.suit === 'armHaw'; twDress(R, haw); if (haw) return; } // young Thomas in his older self's armour: the real thing, not plates
   if (!R || !Object.keys(w).length) return;
   try { D.parts = compArmorBuild(w, R); } catch (e) { console.error(e); }
 }
@@ -10903,13 +10932,13 @@ function renderTrade() {
   $('#trWho').innerHTML = P.map(p => `<button class="mini${p === id ? ' on' : ''}" data-tw="${p}">${compName(p)}</button>`).join('');
   $('#trTheirH').textContent = `${nm}'s bag`;
   const mine = Object.keys(inv.bag).filter(it => ITEMS[it] && TRADE_KINDS.has(ITEMS[it].kind) && have(it) > 0).sort(trSort);
-  $('#trMine').innerHTML = mine.length ? mine.map(it => { const x = ITEMS[it], arm = x.kind === 'armor', worn = arm && isWorn(it), why = arm && !compCanWear(it) ? `${nm} can't wear it` : '';
+  $('#trMine').innerHTML = mine.length ? mine.map(it => { const x = ITEMS[it], arm = x.kind === 'armor', worn = arm && isWorn(it), why = arm ? compWearWhy(it, id) : '';
     return trRow(it, have(it), `<button class="mini" data-give="${it}">Give</button>${!arm && have(it) > 1 ? `<button class="mini" data-give="${it}" data-all="1">All</button>` : ''}`, arm ? armSub(it) + (worn ? ' · you’re wearing it' : '') + (why ? ' · ' + why : '') : x.heal ? `Heals ${x.heal}` : ''); }).join('') : '<p class="afk-desc">Nothing to trade: materials, food and med kits, and armour can be.</p>';
   const def = Math.round(compArmDef(id) * 100), hp = compArmHP(id), slot = s => { const it = w.suit || w[s]; return `<div class="eq-slot${it ? '' : ' empty'}"><small>${EQ_NAME[s]}</small><span>${it ? ITEMS[it].name : '— empty —'}</span>${it && !w.suit ? `<button class="mini" data-off="${s}">Take off</button><button class="mini" data-take="${it}">Take</button>` : ''}</div>`; };
   $('#trEq').innerHTML = `<div class="eq-stats">${nm}'s armour <b>${def}%</b> · <b>+${hp}</b> health</div>` + (w.suit ? `<div class="eq-slot suit"><small>Suit · all four slots</small><span>${ITEMS[w.suit].name}</span><button class="mini" data-off="suit">Take off</button><button class="mini" data-take="${w.suit}">Take</button></div>` : '') + EQ_SLOTS.map(slot).join('');
   const theirs = Object.keys(I.bag).filter(it => ITEMS[it] && cHave(id, it) > 0 && !Object.values(w).includes(it)).sort(trSort); // (what they're wearing is in the slots above)
   $('#trTheirs').innerHTML = `<div class="inv-h" style="margin-top:14px">In ${nm}'s bag</div>` + (theirs.length ? theirs.map(it => { const x = ITEMS[it], arm = x.kind === 'armor', worn = false;
-    return trRow(it, cHave(id, it), `${arm && !worn && compCanWear(it) ? `<button class="mini" data-wear="${it}">Wear</button>` : ''}<button class="mini" data-take="${it}">Take</button>${!arm && cHave(id, it) > 1 ? `<button class="mini" data-take="${it}" data-all="1">All</button>` : ''}`, arm ? armSub(it) + (worn ? ' · wearing it' : '') : x.heal ? `Heals ${x.heal}` : ''); }).join('') : `<p class="afk-desc">${Object.keys(w).length ? 'Nothing else.' : `Empty. Give ${nm} something from your bag.`}</p>`);
+    return trRow(it, cHave(id, it), `${arm && !worn && compCanWear(it, id) ? `<button class="mini" data-wear="${it}">Wear</button>` : ''}<button class="mini" data-take="${it}">Take</button>${!arm && cHave(id, it) > 1 ? `<button class="mini" data-take="${it}" data-all="1">All</button>` : ''}`, arm ? armSub(it) + (worn ? ' · wearing it' : '') : x.heal ? `Heals ${x.heal}` : ''); }).join('') : `<p class="afk-desc">${Object.keys(w).length ? 'Nothing else.' : `Empty. Give ${nm} something from your bag.`}</p>`);
   $('#trNote').textContent = compHurtable(id) ? `Armour takes its share off every hit ${nm} takes and adds to their health. With food or med kits in their bag, they use them when they're hurt. When your companions build you a house, they pay from their own bags before yours.`
     : `${nm} can't be hurt, so armour is only for looks on ${nm}. When your companions build you a house, they pay from their own bags before yours.`;
 }

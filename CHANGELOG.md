@@ -3974,3 +3974,9 @@ Your wanderer plays on their own while you're away, on foot out in the open worl
   - James and Orion can't be hurt, so on them it's for looks.
 - **Companions look after themselves:** a crew companion below 45% health with food or a med kit in their bag uses one. They pick the smallest that does the job, at most once every 6 seconds.
 - The companion menu now scrolls on short screens instead of running off the bottom.
+
+## Young Thomas in his older self's armour
+
+- **Young Thomas (Orion Thomas Hawthorne) can wear the Armor of Thomas Hawthorne.** It's the one exception to race-bound relic armour staying yours: the boy who grows up to be Hawthorne can wear the Grand Imperarch's plate. He needs to be level 30 himself. Hand it over in **Trade** and it goes straight on; every other companion still can't wear it.
+- **He wears the real thing, not plates:** his suit and armour turn into his older self's, part for part, with the service bars on the chest. His face, hair and neck stay young Thomas.
+- It protects him fully, as it does you: 52% off every hit and +70 health. Take it back and he's in his own crimson plate again.
