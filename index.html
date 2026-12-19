@@ -696,6 +696,7 @@ body.touch .afk-btn kbd{display:none} body.touch .afk-btn{position:absolute;top:
 .afk-h b{font-weight:400;letter-spacing:.32em;color:#7fe8a0}
 .afk-h small{color:var(--mute);letter-spacing:.1em}
 .afk-st{color:#e6e9f0;line-height:1.5;margin-bottom:7px;min-height:14px}
+.afk-note{color:#9fe6b0;font-size:8px;line-height:1.5;margin:-4px 0 7px;letter-spacing:.08em} .afk-note:empty{display:none}
 .afk-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px 8px;margin-bottom:8px}
 .afk-stats div{display:flex;flex-direction:column;gap:1px}
 .afk-stats small{font-size:7px;letter-spacing:.24em;color:var(--mute);text-transform:uppercase}
@@ -1378,7 +1379,7 @@ body.cc-ingame #cc{background:none} body.cc-ingame > *:not(#cc):not(#c):not(scri
 <!-- Exploration HUD -->
 <div id="xhud" class="hidden">
   <div class="mmap" id="mmap"><canvas id="mmapC"></canvas><div class="cap" id="mmapCap"></div><div class="wx" id="mmWx"></div><button class="afk-btn" id="afkBtn" type="button"><span>AFK MODE</span><kbd>K</kbd></button></div>
-  <div class="afk-panel" id="afkPanel"><div class="afk-h"><b id="afkJob">AFK · HUNT</b><small id="afkClock">0:00</small></div><div class="afk-st" id="afkSt">Starting…</div><div class="afk-stats" id="afkStats"></div><div class="afk-foot"><button class="mini" id="afkStop" type="button">Take over</button><small id="afkHint">K or move to take over · kept only when you save</small></div></div>
+  <div class="afk-panel" id="afkPanel"><div class="afk-h"><b id="afkJob">AFK · HUNT</b><small id="afkClock">0:00</small></div><div class="afk-st" id="afkSt">Starting…</div><div class="afk-note" id="afkNote"></div><div class="afk-stats" id="afkStats"></div><div class="afk-foot"><button class="mini" id="afkStop" type="button">Take over</button><small id="afkHint">K or move to take over · kept only when you save</small></div></div>
   <div class="x-obj"><div class="lvl" id="lvl"><b id="lvN">LV 1</b><div class="xpbar"><i id="xpI"></i></div><small id="xpT"></small></div><small id="xChap">CHAPTER I · ANTARCTICA</small><div id="xTasks"></div><div class="x-nav" id="xNav"></div><div class="bars"><div class="bar hp" id="hpBar"><i></i></div><div class="bar sta" id="staBar"><i></i></div><div class="bar jet" id="jetBar"><i></i></div><div class="bar heat" id="heatBar" title="Hazard protection"><i></i></div><div class="temp" id="tempRead"></div></div>
     <div class="jcmd" id="jcmd"><button class="jbtn" id="jBtn"><span id="jWho">FOLLOWING COMPANIONS</span><b id="jMode"></b><em>▾</em></button>
       <div class="jopts" id="jOpts"><div class="jwho" id="jWhoRow" style="display:none"></div><button data-m="mine"><kbd>1</kbd>Mine</button><button data-m="explore"><kbd>2</kbd>Explore</button><button data-m="base"><kbd>3</kbd>Meet me back at base</button><button data-m="wander"><kbd>4</kbd>Wander around</button><button data-m="follow"><kbd>5</kbd>Follow me</button><button data-a="share" class="al-deed good"><kbd>6</kbd>Share food</button><button data-a="threat" class="al-deed evil"><kbd>7</kbd>Intimidate</button><button data-m="dismiss" id="jDismiss" class="jdismiss"><kbd>8</kbd>Dismiss · wait aboard the Nostra</button><button data-m="dungeon" id="jDungeon"><kbd>9</kbd>Explore a dungeon · clear a lair here</button><button data-m="recall" id="jRecall" style="display:none"><kbd>0</kbd>Call everyone back from the dungeons</button></div>
@@ -1627,6 +1628,7 @@ body.cc-ingame #cc{background:none} body.cc-ingame > *:not(#cc):not(#c):not(scri
     <div class="inv-h">Job</div><div class="afk-opts" id="afkJobs"></div><p class="afk-desc" id="afkJobD"></p>
     <div class="inv-h">How far they go</div><div class="afk-opts" id="afkRanges"></div>
     <div class="inv-h" id="afkSkH">What they mine</div><div class="afk-opts" id="afkSkills"></div>
+    <div class="inv-h" id="afkMatH">What they build in</div><div class="afk-opts" id="afkMats"></div>
     <div class="inv-h">Looking after themselves</div><div class="afk-opts afk-tog" id="afkTogs"></div>
     <p class="afk-desc">It stops on its own for story scenes and conversations, and never starts a story moment. Nothing is saved until you save the game, and a browser pauses the game in a hidden tab, so keep it on screen.</p>
     <div class="row"><button class="btn primary" id="afkGo"><span>Start AFK</span></button><button class="btn" id="afkBack"><span>Back</span></button></div>
@@ -8162,10 +8164,7 @@ function renderInv() {
 }
 $('#invCraft').addEventListener('click', e => {
   const b = e.target.closest('button[data-c]'); if (!b) return;
-  const id = b.dataset.c; if (!canCraft(id)) return;
-  for (const [r, n] of Object.entries(ITEMS[id].cost)) takeItem(r, n);
-  giveItem(id, 1); sfx.chime(); lootMsg(`Crafted ${ITEMS[id].name}${ITEMS[id].kind === 'armor' ? (isWorn(id) ? ' · now wearing it' : ' · put it on from Equipment') : ''}`, '#a9dcff'); gainXP(KEEPS(ITEMS[id].kind) ? 30 : 20); renderInv();
-  if (ITEMS[id].kind === 'armor') armorSync(true);
+  if (craftItem(b.dataset.c)) renderInv(); // (craftItem: shared with AFK mode)
 });
 $('#invNav').addEventListener('click', e => { const b = e.target.closest('button[data-jump]'); if (!b) return; const t = $('#' + b.dataset.jump), g = $('#inv .inv-grid'); if (t && g) g.scrollTo({ top: t.getBoundingClientRect().top - g.getBoundingClientRect().top + g.scrollTop - 34, behavior: 'smooth' }); sfx.blip(); });
 $('#invEq').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.off) unequip(b.dataset.off); else if (b.dataset.on) equip(b.dataset.on); renderInv(); });
@@ -10335,14 +10334,16 @@ function blackout() {
    arrows, Space, Q, R, the touch stick) or pressing K hands the controls straight back. */
 const AFK_JOBS = { hunt: ['HUNT', 'Fights the hostile wildlife around where you started it: predators, seals, native species, and skuas if you carry a rifle. It leaves harmless and peaceful animals alone.'],
   gather: ['GATHER', 'Mines, chops and salvages, walking from one node to the next. It only takes what your pickaxe can break.'],
-  grind: ['GRIND', 'Hunts, and mines nearby between kills.'] };
+  grind: ['GRIND', 'Hunts, and mines nearby between kills.'],
+  build: ['BUILD', 'Builds you a base near where you started it: a crafting table, a hut (floor, walls, a doorway, a roof) and a teleporter that joins your network. It gathers what each piece needs, makes metal plates at the table, and grinds once the base is done.'] };
 const AFK_RANGES = { close: ['STAY CLOSE · 40 M', 40], roam: ['ROAM · 110 M', 110] };
 const AFK_SKILLS = { any: ['ANYTHING', null], stone: ['STONE & ORE', ['rock', 'ore', 'vein', 'obsidian']], wood: ['WOOD', ['tree']], ice: ['ICE & CRYSTAL', ['ice', 'crystal']], salvage: ['SALVAGE', ['crate', 'pod']] };
-const AFK_TOGS = { heal: 'Eat and use med kits', cells: 'Use thermal cells', flee: 'Run from danger', rest: 'Rest by a heater', rise: 'Carry on after blacking out' };
-const AFK = { on: false, opt: Object.assign({ job: 'grind', range: 'close', skill: 'any', heal: true, cells: true, flee: true, rest: true, rise: true }, store.get('nv_afk', {}) || {}),
+const AFK_TOGS = { heal: 'Eat and use med kits', cells: 'Use thermal cells', flee: 'Run from danger', rest: 'Rest by a heater', rise: 'Carry on after blacking out', orders: 'Give companions orders and revive them' };
+const AFK = { on: false, opt: Object.assign({ job: 'grind', range: 'close', skill: 'any', mat: 'auto', heal: true, cells: true, flee: true, rest: true, rise: true, orders: true }, store.get('nv_afk', {}) || {}), // (+ mat: what BUILD builds in; orders: companions)
   sprint: false, block: false, jet: false, anchor: null, last: null, area: null, dgn: false, tgt: null, tgtT: 0, scanT: 0, wander: null, wanderT: 0,
-  goal: null, gd: 1e9, gT: 0, stuck: 0, detour: 0, side: 1, skip: new Map(), useT: -9, jetT: -9, t: 0, xp0: 0, bag0: {}, kills: 0, mined: 0, downs: 0, sel0: 0, st: '', uiT: 0, dragT: -9, lock: null };
-if (!AFK_JOBS[AFK.opt.job]) AFK.opt.job = 'grind'; if (!AFK_RANGES[AFK.opt.range]) AFK.opt.range = 'close'; if (!AFK_SKILLS[AFK.opt.skill]) AFK.opt.skill = 'any';
+  goal: null, gd: 1e9, gT: 0, stuck: 0, detour: 0, side: 1, skip: new Map(), useT: -9, jetT: -9, t: 0, xp0: 0, bag0: {}, kills: 0, mined: 0, downs: 0, sel0: 0, st: '', uiT: 0, dragT: -9, lock: null,
+  bSkip: new Map(), bFail: new Map(), bStep: null, bStepT: 0, placeT: -9, siteT: 0, built: 0, base: '', note: '', orders: 0, orderT: -99, revives: 0 };
+if (!AFK_JOBS[AFK.opt.job]) AFK.opt.job = 'grind'; if (!AFK_RANGES[AFK.opt.range]) AFK.opt.range = 'close'; if (!AFK_SKILLS[AFK.opt.skill]) AFK.opt.skill = 'any'; if (!['auto', 'stone', 'wood', 'ice'].includes(AFK.opt.mat)) AFK.opt.mat = 'auto'; if (AFK.opt.orders == null) AFK.opt.orders = true;
 const afkSaveOpt = () => store.set('nv_afk', AFK.opt);
 const afkNodeName = n => n.type === 'vein' ? (VEINS[n.ore] ? VEINS[n.ore].name.toLowerCase() : 'vein') : ({ rock: 'rock', ice: 'ice', crate: 'supply crate', obsidian: 'obsidian', tree: 'tree', ore: 'ore deposit', crystal: 'crystal', pod: 'crashed pod' }[n.type] || n.type);
 const afkFoeName = c => String((c.D && c.D.name) || c.type || 'creature').toLowerCase();
@@ -10367,13 +10368,15 @@ function afkRender() {
   $('#afkJobs').innerHTML = Object.entries(AFK_JOBS).map(([k, v]) => b(k, v[0], O.job === k, 'job')).join('');
   $('#afkJobD').textContent = AFK_JOBS[O.job][1];
   $('#afkRanges').innerHTML = Object.entries(AFK_RANGES).map(([k, v]) => b(k, v[0], O.range === k, 'range')).join('');
-  const sk = O.job !== 'hunt'; $('#afkSkH').style.display = $('#afkSkills').style.display = sk ? '' : 'none';
+  const sk = O.job === 'gather' || O.job === 'grind'; $('#afkSkH').style.display = $('#afkSkills').style.display = sk ? '' : 'none';
+  $('#afkMatH').style.display = $('#afkMats').style.display = O.job === 'build' ? '' : 'none';
+  $('#afkMats').innerHTML = Object.entries(AFK_MATS).map(([k, v]) => b(k, v, O.mat === k, 'mat')).join('');
   $('#afkSkills').innerHTML = Object.entries(AFK_SKILLS).map(([k, v]) => b(k, v[0], O.skill === k, 'skill')).join('');
   $('#afkTogs').innerHTML = Object.entries(AFK_TOGS).map(([k, v]) => b(k, v, !!O[k], 'tog')).join('');
 }
 $('#afkScr').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const O = AFK.opt, d = t.dataset;
-  if (d.job) O.job = d.job; else if (d.range) O.range = d.range; else if (d.skill) O.skill = d.skill; else if (d.tog) O[d.tog] = !O[d.tog]; else return;
+  if (d.job) O.job = d.job; else if (d.range) O.range = d.range; else if (d.skill) O.skill = d.skill; else if (d.mat) O.mat = d.mat; else if (d.tog) O[d.tog] = !O[d.tog]; else return;
   sfx.blip(); afkSaveOpt(); afkRender();
 });
 $('#afkGo').addEventListener('click', () => { closeModals(); afkStart(); });
@@ -10387,8 +10390,9 @@ function afkStart() {
   if (ex.build) stopBuild();
   const p = player.position;
   Object.assign(AFK, { on: true, anchor: { x: p.x, z: p.z }, last: { x: p.x, z: p.z }, area: curArea(), dgn: DGN.on, tgt: null, scanT: 0, wander: null, goal: null, stuck: 0, detour: 0,
-    t: 0, xp0: wanderer.xp || 0, bag0: afkBag(), kills: 0, mined: 0, downs: 0, sel0: invState().sel, st: 'Looking around', uiT: 0, useT: -9 });
-  AFK.skip.clear(); ex.keys.clear(); ex.joyX = ex.joyY = 0;
+    t: 0, xp0: wanderer.xp || 0, bag0: afkBag(), kills: 0, mined: 0, downs: 0, sel0: invState().sel, st: 'Looking around', uiT: 0, useT: -9,
+    built: 0, base: '', note: '', orders: 0, orderT: -99, revives: 0, bStep: null, placeT: -9, siteT: 0 });
+  AFK.skip.clear(); AFK.bSkip.clear(); AFK.bFail.clear(); ex.keys.clear(); ex.joyX = ex.joyY = 0;
   ui.xhud.classList.add('afk'); $('#afkBtn').classList.add('on'); $('#afkBtn span').textContent = 'AFK · ON';
   $('#afkJob').textContent = `AFK · ${AFK_JOBS[AFK.opt.job][0]}`; afkPanel(true);
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (AFK.on) AFK.lock = l; else l.release(); }).catch(() => {}); } catch (e) {} // a sleeping phone stops the game
@@ -10396,22 +10400,22 @@ function afkStart() {
 }
 function afkStop(why) {
   if (!AFK.on) return;
-  AFK.on = false; AFK.sprint = AFK.block = AFK.jet = false; AFK.tgt = null;
+  AFK.on = false; AFK.why = why || ''; AFK.sprint = AFK.block = AFK.jet = false; AFK.tgt = null;
   if (ex.jid === null) ex.joyX = ex.joyY = 0;
   const inv = invState(); if (inv.bar[AFK.sel0] !== undefined && inv.sel !== AFK.sel0) { inv.sel = AFK.sel0; renderHotbar(); } // back to what you were holding
   ui.xhud.classList.remove('afk'); $('#afkBtn').classList.remove('on'); $('#afkBtn span').textContent = 'AFK MODE';
   try { if (AFK.lock) AFK.lock.release(); } catch (e) {} AFK.lock = null;
   const xp = (wanderer.xp || 0) - AFK.xp0;
-  lootMsg(`AFK mode off${why ? ` · ${why}` : ''} · ${afkClock(AFK.t)}, +${xp.toLocaleString()} XP, ${AFK.kills} kills, ${AFK.mined} mined`, '#7fe8a0');
+  lootMsg(`AFK mode off${why ? ` · ${why}` : ''} · ${afkClock(AFK.t)}, +${xp.toLocaleString()} XP, ${AFK.kills} kills, ${AFK.mined} mined${AFK.built ? `, ${AFK.built} built` : ''}`, '#7fe8a0');
 }
 const afkClock = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`; };
 function afkPanel(force) {
   if (!force && time - AFK.uiT < .4) return; AFK.uiT = time;
   const b0 = AFK.bag0, bag = invState().bag; let items = 0; for (const id of RES_IDS) items += Math.max(0, (bag[id] | 0) - (b0[id] | 0));
   const xp = Math.max(0, (wanderer.xp || 0) - AFK.xp0), L = levelOf(wanderer);
-  $('#afkClock').textContent = afkClock(AFK.t); $('#afkSt').textContent = AFK.st;
+  $('#afkClock').textContent = afkClock(AFK.t); $('#afkSt').textContent = AFK.st; $('#afkNote').textContent = AFK.note || '';
   const cell = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
-  $('#afkStats').innerHTML = cell('XP', '+' + xp.toLocaleString()) + cell('Level', L) + cell('Health', `${Math.round(ex.hp || 0)}/${maxHP()}`) + cell('Kills', AFK.kills) + cell('Mined', AFK.mined) + cell('Items', '+' + items) + (AFK.downs ? cell('Blackouts', AFK.downs) : '');
+  $('#afkStats').innerHTML = cell('XP', '+' + xp.toLocaleString()) + cell('Level', L) + cell('Health', `${Math.round(ex.hp || 0)}/${maxHP()}`) + cell('Kills', AFK.kills) + cell('Mined', AFK.mined) + cell('Items', '+' + items) + (AFK.opt.job === 'build' || AFK.built ? cell('Base', AFK.base || '–') + cell('Built', AFK.built) : '') + (AFK.revives ? cell('Revived', AFK.revives) : '') + (AFK.downs ? cell('Blackouts', AFK.downs) : '');
 }
 // every frame (whatever the state): anything that takes you out of plain play on foot ends AFK mode
 function afkGuard() {
@@ -10455,8 +10459,8 @@ function afkPrey(gun) { // something worth hunting, inside the leash
   }
   return best;
 }
-function afkNode() { // the nearest node it can break, of the kind you asked for, inside the leash
-  const p = player.position, want = AFK_SKILLS[AFK.opt.skill][1]; let best = null, bd = 1e9;
+function afkNode(types) { // the nearest node it can break, of the kind you asked for (or the kinds BUILD needs), inside the leash
+  const p = player.position, want = types || AFK_SKILLS[AFK.opt.skill][1]; let best = null, bd = 1e9;
   for (const g of world.chunks.values()) { const ns = g.userData && g.userData.nodes; if (!ns) continue;
     for (const n of ns) {
       if (n.dead || (want && !want.includes(n.type)) || afkSkipped(n) || !afkInLeash(n.x, n.z) || !afkCanBreak(n)) continue;
@@ -10483,6 +10487,13 @@ function afkHeater() { // one of your heaters, inside (or just past) the leash
 }
 // steering: toward a point (with a sidestep round whatever it's stuck on), as the movement stick
 function afkGo(x, z, arrive, key) {
+  const p = player.position, HB = wsState().afkBase;
+  if (HB && afkInHut(HB, p.x, p.z) !== afkInHut(HB, x, z) && Math.hypot(x - p.x, z - p.z) > arrive) { // in or out of the AFK hut: by its doorway
+    const D = afkDoorSpot(HB); if (Math.hypot(D.x - p.x, D.z - p.z) > .7) { afkGoDirect(D.x, D.z, .5, key); return false; }
+  }
+  return afkGoDirect(x, z, arrive, key);
+}
+function afkGoDirect(x, z, arrive, key) {
   const p = player.position, d = Math.hypot(x - p.x, z - p.z);
   if (d <= arrive) { AFK.goal = null; return true; }
   if (AFK.goal !== key) { AFK.goal = key; AFK.gd = d; AFK.gT = time; AFK.stuck = 0; }
@@ -10547,10 +10558,16 @@ function afkTick(dt) {
     const ah = Math.hypot(AFK.anchor.x - p.x, AFK.anchor.z - p.z); if (ah > afkLeash()) { vx += (AFK.anchor.x - p.x) / ah * .4; vz += (AFK.anchor.z - p.z) / ah * .4; }
     const l = Math.hypot(vx, vz) || 1; AFK.sprint = ex.sta > 2; afkStick(vx / l, vz / l);
     const near = threats[0]; if (near[1] < 2.5 && ex.sta > 30 && !ex.act) { player.rotation.y = Math.atan2(vx, vz); doDodge(); }
-    AFK.st = `Running from ${danger ? 'a ' + afkFoeName(danger[0]) + ' far above their level' : 'a fight · low on health'}`; return;
+    AFK.st = `Running from ${danger ? 'a ' + afkFoeName(danger[0]) + ' far above their level' : 'a fight · low on health'}`; afkOrders('follow'); return;
   }
   const fightable = threats.filter(([c]) => !afkDanger(c));
-  if (fightable.length) { const [c, d] = fightable[0]; AFK.tgt = c; AFK.st = `Fighting off a ${afkFoeName(c)}`; afkFight(c, d); return; }
+  if (fightable.length) { const [c, d] = fightable[0]; AFK.tgt = c; AFK.st = `Fighting off a ${afkFoeName(c)}`; afkOrders('follow'); afkFight(c, d); return; }
+  const dn = O.orders ? afkDownComp() : null;
+  if (dn) { // a companion down, and the fight over: get them up, as E would
+    const o = CREW[dn].R.root.position, nm = (PARTY[dn] || { name: dn }).name; AFK.st = `Reviving ${nm}`;
+    if (afkGo(o.x, o.z, 1.6, 'revive:' + dn)) { compRevive(dn, .4, 'You'); AFK.revives++; }
+    return;
+  }
   if (low) { // out of food and hurt: a heater if there is one, else stay out of trouble
     const H = O.rest ? afkHeater() : null;
     if (H) { if (afkGo(H.x, H.z, 2.2, 'heater')) AFK.st = 'Resting by a heater'; else AFK.st = 'Heading to a heater to rest'; return; }
@@ -10558,10 +10575,17 @@ function afkTick(dt) {
   }
   // the job
   if (AFK.tgt && (AFK.tgt.dead || (AFK.tgt.hp != null && AFK.tgt.hp <= 0))) AFK.tgt = null; // (the tallies are kept where things die: damageFauna, strike)
-  if ((AFK.scanT -= dt) <= 0 || !AFK.tgt) { AFK.scanT = .6;
-    const gun = afkSlot('gun') >= 0, huntOk = O.job !== 'gather' && !low;
+  afkOrders(afkWantOrder(false, O.job));
+  let job = O.job, forced = false; AFK.note = '';
+  if (job === 'build') { // the base first; anything it needs gathering, it gathers; with nothing to build right now, it grinds
+    const r = afkBuildTick(); if (r === true) return;
+    AFK.note = r.why || '';
+    if (r.node) { forced = true; if (AFK.tgt !== r.node) { AFK.tgt = r.node; AFK.tgtT = time; } } else job = 'grind';
+  }
+  if (!forced && ((AFK.scanT -= dt) <= 0 || !AFK.tgt)) { AFK.scanT = .6;
+    const gun = afkSlot('gun') >= 0, huntOk = job !== 'gather' && !low;
     let t = huntOk ? afkPrey(gun) : null;
-    if (!t && O.job !== 'hunt') t = afkNode();
+    if (!t && job !== 'hunt') t = afkNode();
     if (t !== AFK.tgt) { AFK.tgt = t; AFK.tgtT = time; }
   }
   const T = AFK.tgt;
@@ -10575,7 +10599,7 @@ function afkTick(dt) {
     if (!ex.act && ex.sta >= STA.attack) doAttack();
     return;
   }
-  AFK.st = O.job === 'hunt' ? 'Looking for prey' : O.job === 'gather' ? 'Looking for something to mine' : 'Looking for prey or something to mine';
+  AFK.st = job === 'hunt' ? 'Looking for prey' : job === 'gather' ? 'Looking for something to mine' : 'Looking for prey or something to mine';
   afkWander();
 }
 function afkWander() { // nothing to do here: back inside the leash, then a slow look around
@@ -10586,6 +10610,138 @@ function afkWander() { // nothing to do here: back inside the leash, then a slow
     AFK.wander = { x: A.x + Math.cos(a) * r, z: A.z + Math.sin(a) * r }; AFK.wanderT = time + 9 + Math.random() * 6; AFK.goal = null;
   }
   afkGo(AFK.wander.x, AFK.wander.z, 1.5, 'wander');
+}
+/* ---- AFK mode: BUILD · a base of your own near where you started it ----
+   It looks for flat, open ground (on the 3 m building grid, clear of the station, your ship, merchants and anything
+   already built), picks a material (the one you chose, or whichever of stone, wood and ice you have most of and can
+   find nearby), and builds, in order: a crafting table, a hut (a floor, three walls, a doorway facing where you started
+   it, a roof) and a teleporter that joins your network. For each piece it gathers what it's short of, hammers scrap
+   into metal plates at the table for the teleporter, walks to where you'd stand to build it, faces the right way and
+   places it as you would (doAttack with that piece selected). The plan is kept with the area (wsState().afkBase), so
+   it carries on where it left off next time. With nothing it can build right now, it grinds. */
+const AFK_MATS = { auto: 'AUTO', stone: 'STONE', wood: 'WOOD', ice: 'ICE' };
+const AFK_RES_NODES = { stone: ['rock', 'obsidian'], wood: ['tree', 'crate'], ice: ['ice'], scrap: ['crate', 'ore', 'pod', 'rock'], crystal: ['crystal', 'ice', 'crate', 'pod'], obsidian: ['obsidian'], cloth: ['crate', 'pod'] };
+const AFK_DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+const AFK_HUT = { floor: 'floor', wall: 'wall', door: 'doorway', roof: 'roof', bench: 'crafting table', tele: 'teleporter' };
+function afkBaseSteps(B) { // the base, in the order it's built
+  const [dx, dz] = AFK_DIRS[B.d], px = dz, pz = -dx, S = []; // the doorway's direction, and across it
+  S.push({ k: 'bench', x: B.x + dx * 3.9 + px * 2, z: B.z + dz * 3.9 + pz * 2, face: [px, pz] }); // out front, to one side of the path
+  S.push({ k: 'floor', x: B.x, z: B.z, from: 'door', face: [-dx, -dz] });
+  for (let i = 1; i <= 3; i++) { const [wx, wz] = AFK_DIRS[(B.d + i) % 4]; S.push({ k: 'wall', x: B.x + wx * GS / 2, z: B.z + wz * GS / 2, from: 'in', face: [wx, wz] }); }
+  S.push({ k: 'door', x: B.x + dx * GS / 2, z: B.z + dz * GS / 2, from: 'in', face: [dx, dz] });
+  S.push({ k: 'roof', x: B.x, z: B.z, from: 'door', face: [-dx, -dz] });
+  S.push({ k: 'tele', x: B.x + dx * 3.9 - px * 2, z: B.z + dz * 3.9 - pz * 2, face: [-px, -pz] }); // out front, the other side
+  for (const s of S) { s.key = `${s.k}:${s.x.toFixed(1)},${s.z.toFixed(1)}`; const st = s.from === 'in' ? [B.x, B.z] : [s.x - s.face[0] * 2.4, s.z - s.face[1] * 2.4]; s.sx = st[0]; s.sz = st[1]; }
+  return S;
+}
+const afkDoorSpot = B => ({ x: B.x + AFK_DIRS[B.d][0] * 2.4, z: B.z + AFK_DIRS[B.d][1] * 2.4 });
+const afkInHut = (B, x, z) => !!B && Math.abs(x - B.x) < 1.25 && Math.abs(z - B.z) < 1.25;
+const afkStepDone = s => world.build.some(b => { const o = b.data;
+  if (SPECIALS[s.k]) return o.k === s.k && Math.hypot(o.x - s.x, o.z - s.z) < 1.6;
+  const wl = k => k === 'wall' || k === 'door'; return (o.k === s.k || (wl(o.k) && wl(s.k))) && Math.abs(o.x - s.x) < .3 && Math.abs(o.z - s.z) < .3; });
+function afkSiteOk(B) { // flat, open, and allowed
+  const h = (x, z) => wHeight(x, z), STP = areaInfo().stationTp, merch = merchantsHere();
+  const hs = [[0, 0], [-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]].map(([a, b]) => h(B.x + a, B.z + b));
+  const top = Math.max(...hs); if (top - Math.min(...hs) > .7) return false;
+  const pts = [[B.x, B.z], [B.x - 1, B.z - 1], [B.x + 1, B.z - 1], [B.x - 1, B.z + 1], [B.x + 1, B.z + 1]], D = afkDoorSpot(B); pts.push([D.x, D.z]);
+  for (const s of afkBaseSteps(B)) { pts.push([s.sx, s.sz]); if (SPECIALS[s.k]) pts.push([s.x, s.z]); }
+  for (const [x, z] of pts) {
+    if (Math.abs(x) < 12 && Math.abs(z) < 8) return false; // the station, or your ship
+    if (STP && Math.hypot(x - STP.x, z - STP.z) < 6) return false;
+    for (const m of merch) if (m.px != null && Math.hypot(x - m.px, z - m.pz) < 6) return false;
+    if (Math.abs(h(x, z) - top) > .85 || worldBlocked(x, z)) return false;
+  }
+  for (const b of world.build) if (Math.hypot(b.data.x - B.x, b.data.z - B.z) < 10) return false;
+  for (const o of world.placed) if (Math.hypot(o.data.x - B.x, o.data.z - B.z) < 8) return false;
+  return true;
+}
+function afkFindSite() { // the nearest good spot, a little way from where you started it, its doorway facing back that way
+  const A = AFK.anchor, R = Math.min(afkLeash() * .7, 40), c0x = Math.round(A.x / GS), c0z = Math.round(A.z / GS), cands = [];
+  for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { const x = (c0x + i) * GS, z = (c0z + j) * GS, d = Math.hypot(x - A.x, z - A.z); if (d >= 7 && d <= R) cands.push([d, x, z]); }
+  cands.sort((a, b) => a[0] - b[0]);
+  for (const [, x, z] of cands.slice(0, 260)) {
+    const ax = A.x - x, az = A.z - z, dirs = [0, 1, 2, 3].sort((a, b) => (AFK_DIRS[b][0] * ax + AFK_DIRS[b][1] * az) - (AFK_DIRS[a][0] * ax + AFK_DIRS[a][1] * az));
+    for (const d of dirs) { const B = { x, z, d }; if (afkSiteOk(B)) return B; }
+  }
+  return null;
+}
+function afkPickMat() { // the material you chose, or what you have (and can find) the most of
+  if (AFK.opt.mat && AFK.opt.mat !== 'auto') return AFK.opt.mat;
+  const n = { stone: 0, wood: 0, ice: 0 }, T = { rock: 'stone', tree: 'wood', crate: 'wood', ice: 'ice' };
+  for (const g of world.chunks.values()) for (const nd of (g.userData && g.userData.nodes) || []) if (!nd.dead && T[nd.type] && afkInLeash(nd.x, nd.z)) n[T[nd.type]]++;
+  return Object.keys(n).sort((a, b) => (have(b) + n[b] * 3) - (have(a) + n[a] * 3))[0];
+}
+function afkBase() { // this area's AFK base: the one it's already building, or a new one
+  const st = wsState();
+  if (st.afkBase && afkBaseSteps(st.afkBase).some(s => afkStepDone(s))) return st.afkBase; // started: always carries on with it
+  if (st.afkBase && afkSiteOk(st.afkBase)) return st.afkBase;
+  if (time < (AFK.siteT || 0)) return null; AFK.siteT = time + 20; // (looking is costly: not every frame)
+  const B = afkFindSite(); if (!B) return null;
+  B.m = afkPickMat(); st.afkBase = B; saveRoster(); lootMsg(`AFK · building a ${MATS[B.m].name.toLowerCase()} base here`, '#7fe8a0');
+  return B;
+}
+function craftItem(id) { // crafting, from the inventory screen or AFK mode
+  if (!canCraft(id)) return false;
+  for (const [r, n] of Object.entries(ITEMS[id].cost)) takeItem(r, n);
+  giveItem(id, 1); sfx.chime(); lootMsg(`Crafted ${ITEMS[id].name}${ITEMS[id].kind === 'armor' ? (isWorn(id) ? ' · now wearing it' : ' · put it on from Equipment') : ''}`, '#a9dcff'); gainXP(KEEPS(ITEMS[id].kind) ? 30 : 20);
+  if (ITEMS[id].kind === 'armor') armorSync(true);
+  return true;
+}
+// returns true when it has this frame in hand, { node, why } for something to mine for the base, or { why } with nothing to build right now
+function afkBuildTick() {
+  const p = player.position, B = afkBase();
+  if (!B) return { why: 'No flat, open ground near here for a base' };
+  const steps = afkBaseSteps(B), done = steps.filter(afkStepDone).length; AFK.base = `${done}/${steps.length}`;
+  const s = steps.find(x => !afkStepDone(x) && !((AFK.bSkip.get(x.key) || 0) > time));
+  if (!s) return { why: done === steps.length ? 'Base built · grinding' : 'Waiting to try the base again' };
+  const lab = AFK_HUT[s.k], cost = pieceCost(s.k, SPECIALS[s.k] ? null : B.m);
+  const miss = Object.entries(cost).filter(([r, n]) => have(r) < n);
+  if (miss.length) { // short of something: metal plates from scrap at the table, the rest from the nodes around
+    const mm = miss.find(([r]) => r === 'metal');
+    if (mm && have('scrap') >= 3) {
+      if (benchNear()) { if (craftItem('metal')) { AFK.st = 'Hammering scrap into a metal plate'; AFK.useT = time; } return true; }
+      const bn = world.build.find(b => b.data.k === 'bench' && afkInLeash(b.data.x, b.data.z, 30));
+      if (bn) { afkGo(bn.data.x, bn.data.z, 3, 'bench'); AFK.st = 'To the crafting table, to make metal plates'; return true; }
+    }
+    const types = new Set(); for (const [r] of miss) for (const t of AFK_RES_NODES[r === 'metal' ? 'scrap' : r] || []) types.add(t);
+    const want = miss.map(([r, n]) => { const k = n - have(r), nm = ITEMS[r].name.toLowerCase(); return `${k} ${nm}${k > 1 && /plate|crystal/.test(nm) ? 's' : ''}`; }).join(', ');
+    const nd = afkNode([...types]);
+    if (nd) return { node: nd, why: `for the ${lab} · needs ${want}` };
+    return { why: `The ${lab} needs ${want} · nothing to gather for it ${AFK.opt.range === 'close' ? 'this close (try Roam)' : 'here'}` };
+  }
+  // everything to hand: walk to where you'd stand to build it (through the doorway, if it's in or out of the hut)
+  if (AFK.bStep !== s.key) { AFK.bStep = s.key; AFK.bStepT = time; }
+  if (time - AFK.bStepT > 45) { AFK.bSkip.set(s.key, time + 120); AFK.bStep = null; lootMsg(`AFK · couldn’t get to the ${lab}, trying the rest`, '#ff8f86'); return true; }
+  if (!afkGo(s.sx, s.sz, SPECIALS[s.k] ? .25 : .45, 'b:' + s.key)) { AFK.sprint = Math.hypot(s.sx - p.x, s.sz - p.z) > 16 && ex.sta > 60; AFK.st = `Walking over to build the ${lab}`; return true; }
+  player.rotation.y = Math.atan2(s.face[0], s.face[1]); vel.set(0, vel.y, 0); AFK.st = `Building the ${lab}`;
+  if (ex.act || time - (AFK.placeT || -9) < .7) return true;
+  ex.build = { k: s.k, m: SPECIALS[s.k] ? null : B.m };
+  const g = buildSpot(s.k), n0 = world.build.length;
+  const tol = SPECIALS[s.k] ? .8 : .35; // (a table or a teleporter goes where you face; pieces snap to the grid)
+  if (g.ok && Math.abs(g.x - s.x) < tol && Math.abs(g.z - s.z) < tol) doAttack(); // with the piece selected, attack places it
+  ex.build = null; hideBGhost();
+  AFK.placeT = time;
+  if (world.build.length > n0) { AFK.built++; AFK.bFail.delete(s.key); AFK.st = `Built the ${lab}`; }
+  else { const f = (AFK.bFail.get(s.key) || 0) + 1; AFK.bFail.set(s.key, f); if (f >= 4) { AFK.bSkip.set(s.key, time + 120); AFK.bFail.delete(s.key); lootMsg(`AFK · the ${lab} won’t go there, trying the rest`, '#ff8f86'); } }
+  return true;
+}
+/* ---- AFK mode: companions · orders as the moment needs them, and getting them back up ----
+   With "Give companions orders" on: everyone follows you into a fight (or away from one), digs while you gather or
+   build (what they mine comes to you), and follows you while you hunt. An order goes out only when it changes, as if
+   you'd picked it from the companion menu. A companion who's down, with the fight over, gets revived. */
+function afkWantOrder(fight, job) { return fight ? 'follow' : job === 'gather' || job === 'build' ? 'mine' : 'follow'; }
+function afkOrders(want) {
+  if (!AFK.opt.orders) return; const P = partyNow(); if (!P.length) return;
+  if (P.every(id => compMode(id) === want) || time - (AFK.orderT || -99) < 8) return;
+  const keep = ex.cSel; ex.cSel = P.length > 1 ? 'all' : P[0];
+  try { cmdCompanion(want); } catch (e) { console.error(e); }
+  ex.cSel = keep; refreshJamesUI(); AFK.orderT = time; AFK.orders++;
+  if (P.length === 1) lootMsg(`AFK · ${(PARTY[P[0]] || { name: P[0] }).name}: ${JLABEL[want].toLowerCase()}`, '#7fe0a0');
+}
+function afkDownComp() { // a companion who's down, near enough to reach
+  const p = player.position;
+  for (const id of crewIds()) { const C = CREW[id]; if (C && C.down && C.R && C.R.root.parent === wScene && Math.hypot(C.R.root.position.x - p.x, C.R.root.position.z - p.z) < 60) return id; }
+  return null;
 }
 function damageFauna(c, dmg, fromJames, by) { // by: which companion struck it (for their kill line)
   if (c.dead) return;

@@ -3938,3 +3938,16 @@ Your wanderer plays on their own while you're away, on foot out in the open worl
 - **It stops on its own** for any scene or cutscene, a conversation, getting in a vehicle, boarding a ship, or going somewhere else. It can't start inside a lair, during an escape or the betrayal, or in prison. The pause menu just pauses it.
 - **It plays through your own controls:** it steers the movement stick, sprints, blocks, jumps and attacks exactly as you would, so stamina, tools, level gaps and armour all hold for it.
 - **Saving:** like everything else, what it earns is kept only when you save the game. A browser pauses a hidden tab, so keep the game on screen.
+
+## AFK mode: building and companion orders
+
+- **A fourth job, Build:** your wanderer builds a base next to where you started AFK mode. It puts down a crafting table, then a one-room hut (a floor, three walls, a door and a roof), then a teleporter beside it. If a step doesn't fit or the ground is too steep, it skips that step.
+  - **Materials:** a new row in the window picks what the hut is made of: **Auto** (whatever you have the most of, or can find nearby), **Stone**, **Wood** or **Ice**.
+  - **Gathering:** when it runs short, it gathers what the next piece needs within the leash. For the teleporter it also crafts metal plates from salvage at the new crafting table. The panel shows what it's working on and what it still needs, e.g. "needs 2 crystals". Sometimes nothing it needs is within the leash, most often crystal and obsidian for the teleporter on **Stay close**. Then the panel says so and suggests **Roam**, and it grinds in the meantime.
+  - **When the base is done,** it grinds around it. It goes in and out of the hut through the door.
+  - **Remembered:** the base plan is saved with the area, so stopping and starting again carries on with the same base. The panel counts the pieces built.
+  - **Chapter I:** in Antarctica, the crafting table and the teleporter finish the "make camp" objective, just as if you had built them yourself.
+- **Companions (new option, on by default: "Give companions orders and revive them"):**
+  - **Orders:** it gives your companions orders as the job needs. They're told to **follow** when it's fighting or running. Otherwise they go back to the job's order: **mine** while it gathers or builds, so they bring it materials, and **follow** while it hunts. It never reorders more often than every 8 seconds. Whichever companion you had selected stays selected.
+  - **Revives:** when a crew companion goes down within 60 m, it walks over and gets them back on their feet, as pressing E would. The panel counts the revives.
+- Crafting from the inventory now goes through the same code the AFK bot uses, so nothing changes there.
