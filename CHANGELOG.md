@@ -2368,7 +2368,7 @@ I checked every major screen and mode on four phone sizes, upright and sideways:
 
 ## The Armor of Thomas Hawthorne
 - **A human who beats Hawthorne on Mercury takes his armour.** After his death, once the Federation is restored: *Taken from Mercury · THE ARMOR OF THOMAS HAWTHORNE*.
-- **Armor of Thomas Hawthorne:** the Grand Imperarch's black-and-crimson parade plate. Human only, level 30. Takes 52% off every hit, +70 max health. That's a step above the Nostra exo-armour (50%, +50) and below the level-90 endgame sets.
+- **Armor of Thomas Hawthorne:** the Grand Imperarch's navy and steel-blue parade plate. Human only, level 30. Takes 52% off every hit, +70 max health. That's a step above the Nostra exo-armour (50%, +50) and below the level-90 endgame sets.
 - It's a full suit, like the other species' sets. If nothing better is on it goes straight on; otherwise it waits in your bag (Inventory → Equipment).
 - **Other species don't get it.**
 - **Saves that beat Hawthorne before this existed** find it in their bag the next time they're played (humans only), once (`ch3.hawArmor`).
@@ -3980,3 +3980,7 @@ Your wanderer plays on their own while you're away, on foot out in the open worl
 - **Young Thomas (Orion Thomas Hawthorne) can wear the Armor of Thomas Hawthorne.** It's the one exception to race-bound relic armour staying yours: the boy who grows up to be Hawthorne can wear the Grand Imperarch's plate. He needs to be level 30 himself. Hand it over in **Trade** and it goes straight on; every other companion still can't wear it.
 - **He wears the real thing, not plates:** his suit and armour turn into his older self's, part for part, with the service bars on the chest. His face, hair and neck stay young Thomas.
 - It protects him fully, as it does you: 52% off every hit and +70 health. Take it back and he's in his own crimson plate again.
+
+## The Armor of Thomas Hawthorne keeps its secret
+
+- **The Armor of Thomas Hawthorne is navy and steel-blue now, as on Hawthorne himself.** Its description called it black-and-crimson, which gave the game away too early. The plates you wear (and the messages when you get it) are in his colours too.
