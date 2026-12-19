@@ -40,7 +40,7 @@ The full feature-by-feature history is in **[CHANGELOG.md](CHANGELOG.md)**.
 - **Fight:** wildlife, 495 native species and their lairs, lair bosses, Terra Imperia patrols, Pontifexes and Sisters of Hawthorne, and No Man's Sky-style dogfights in space. Beat faction leaders in their halls to win wars.
 - **Farm Pontifexes and Sisters aboard the Cygnus:** after Hawthorne, fly back to her in orbit over Mercury and dock (or take the shuttle up from Mercury). Every officer and guard with a gold pip can be anointed when beaten, and whoever is hunting you waits on the bridge.
 - **AFK mode:** press K and your wanderer plays on their own: hunting, mining, both, or building a base (a crafting table, a hut and a teleporter, gathering what it needs), around where you left them. They fight back, heal, use thermal cells, run from anything far above their level and get back up after blacking out, give your companions orders and revive them when they're down, and a panel shows what they've earned. Move to take over.
-- **Lead a crew:** James, Orion, Nico, Khazglar, Charon and Kizna, Nyrexia, Croxian, Malia and more. Every companion takes five orders (**Mine · Explore · Base · Wander · Follow**), and their damage grows with their own level.
+- **Lead a crew:** James, Orion, Nico, Khazglar, Charon and Kizna, Nyrexia, Croxian, Malia and more. Every companion takes five orders (**Mine · Explore · Base · Wander · Follow**), and their damage grows with their own level. You can also tell them to **build you a house** (a one-room hut near you, from their own materials and yours; they dig up what's missing), and **trade** with them: hand over materials, food and armour, or take them back. Companions wear armour in the same four slots you do, and it shows on them. It protects the crew, and they eat from their own bag when they're hurt.
 - **Galaxy map:** switch between the galaxy as it looks and the **empire map** (every realm's territory, borders and name, with a key).
 - **Rule:** Diplomacy with the Chompy Empire, the Erisian Empire, the Grek, the Human Federation of Sol, the Republic of Timpur and Terra Imperia. Five casus belli, colonies and governors, puppets, tributaries and resistance movements.
 - **Choose:** KOTOR / Mass Effect-style alignment in every chapter, and choices that change who lives, who joins you and how Chapter IV ends.
@@ -68,6 +68,7 @@ The full feature-by-feature history is in **[CHANGELOG.md](CHANGELOG.md)**.
 | Talk / interact / next line | TALK / tap the text | E or Enter |
 | Hotbar | Tap a slot | 1–6, or the mouse wheel |
 | Companions | The companion button under your objectives | 1 Mine · 2 Explore · 3 Base · 4 Wander · 5 Follow · V picks who |
+| Companions: build a house · trade | BUILD A HOUSE NEAR ME · TRADE in the companion menu | N · U |
 | AFK mode | AFK MODE, beside the minimap | K (move to take over) |
 | Build | BUILD | B to open · F to place · X to stop |
 | Inventory and crafting | Bag | I or Tab |

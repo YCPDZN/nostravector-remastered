@@ -3951,3 +3951,26 @@ Your wanderer plays on their own while you're away, on foot out in the open worl
   - **Orders:** it gives your companions orders as the job needs. They're told to **follow** when it's fighting or running. Otherwise they go back to the job's order: **mine** while it gathers or builds, so they bring it materials, and **follow** while it hunts. It never reorders more often than every 8 seconds. Whichever companion you had selected stays selected.
   - **Revives:** when a crew companion goes down within 60 m, it walks over and gets them back on their feet, as pressing E would. The panel counts the revives.
 - Crafting from the inventory now goes through the same code the AFK bot uses, so nothing changes there.
+
+## Companions: houses, trading and armour
+
+- **Build a house** (N, or **Build a house near me** in the companion menu):
+  - The companions you've selected (one, or Everyone) put up a one-room hut near you: a floor, three walls, a doorway facing you, then a roof. Each piece takes a few seconds of hammering, and more hands make quicker work.
+  - **Material:** the one you have selected in the build menu. Otherwise it's whichever of stone, wood and ice you and they have most of, or can find nearby.
+  - **Paying for it:** each piece comes out of their own bags first, then yours. When there isn't enough, they dig up the rest from rocks, trees and ice around the house, each at their own rock, and put it in their bags.
+  - **Running out:** if there's nothing left to dig within 100 m, they say so and come back to you. The plan is kept, so ordering it again carries on with the same house.
+  - **When it's done,** you get a notice and some XP, and they come back to follow you.
+  - It works anywhere outdoors where you can build.
+- **Trade** (U, or **Trade · items and armour** in the companion menu):
+  - A window shows your bag beside a companion's, with a button for each companion in your party.
+  - Give or take materials, food, med kits and armour, one at a time or all at once.
+  - Armour you hand over goes straight on if that slot is free, or if it's better than what's there. You can also put pieces on and take them off by hand.
+  - The race-bound relic armour (Sevirrus, Lianna and the rest) stays yours.
+  - What's in a companion's bag is saved with your wanderer.
+- **Companion armour:**
+  - Companions wear armour in the same slots you do: head, chest, legs and feet, or one whole suit.
+  - **It shows on them:** a helmet band, a chest and back plate with shoulder guards, thigh plates and boot cuffs, in the set's colours. The pieces are sized to each companion's own body and move with their limbs.
+  - **It protects the crew** (Nico, Khazglar and everyone who fights alongside you that way): it takes its share off every hit and adds its health, just as yours does.
+  - James and Orion can't be hurt, so on them it's for looks.
+- **Companions look after themselves:** a crew companion below 45% health with food or a med kit in their bag uses one. They pick the smallest that does the job, at most once every 6 seconds.
+- The companion menu now scrolls on short screens instead of running off the bottom.
