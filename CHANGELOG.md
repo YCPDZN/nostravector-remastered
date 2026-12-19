@@ -3915,3 +3915,26 @@ You can lose worlds again, but never out of the blue, and you can always stop it
 - Changed in his model, `assets/models/leader_darius_ancin.glb`, and in the copy the game loads, `data/leader_human.js`, so he's black-haired everywhere he appears.
 - Wanderers who wear his face still get their own hair colour.
 - **His codex entry gives his birth year as 2085 AD** (it said "2080s"), in both its Chapter I–II and Chapter III+ versions and in his biography.
+
+## AFK mode
+
+Your wanderer plays on their own while you're away, on foot out in the open world: Antarctica, Africa and the planets you land on. It's modelled on Ad Nostra's AFK mode.
+
+- **Starting it:** press **K**, or tap **AFK MODE** under the minimap (on phones it's in the top row, beside the minimap). Choose what they do in the window, then **Start AFK**. Your choices are remembered.
+- **Three jobs:**
+  - **Hunt:** fights the hostile wildlife around where you started it: predators, seals, native species, and skuas if you carry a rifle. It leaves harmless and peaceful animals (penguins, gazelles, buffalo herds) alone, so your alignment never moves for it.
+  - **Gather:** mines, chops and salvages, walking from one node to the next. It takes anything, or one kind (stone and ore, wood, ice and crystal, or salvage), and only what your best pickaxe can break.
+  - **Grind:** hunts, and mines between kills.
+- **How far they go:** **Stay close** (40 m) or **Roam** (110 m) from where you started it. The leash keeps them out of the story: they never walk into a story moment.
+- **Fighting:** it uses your rifle if one is on the hotbar (locking on as you would), or else your best pickaxe or bare hands. It fights back against anything that comes for it or your companions, and raises its shield when a blow is on its way. Your hotbar goes back to what you were holding when you take over.
+- **Looking after themselves** (each can be switched off):
+  - **Eat and use med kits** under half health (the smallest that does the job).
+  - **Use thermal cells** when hazard protection falls below 35% and it's draining.
+  - **Run from danger:** from anything 25 or more levels above them (which would one-shot them), or from a fight when they're low on health with no food left. It sprints and dodge-rolls away.
+  - **Rest by a heater** of yours when they're hurt and out of food.
+  - **Carry on after blacking out:** they get up by the ship (or the station) and start again from there. With this off, AFK mode stops when they black out.
+- **The panel** (bottom left; bottom right on phones) shows the job, what they're doing ("Hunting a lion", "Mining an iron vein", "Running from…"), how long it's been running, XP gained, level, health, kills, nodes mined and items picked up. A summary appears when it stops.
+- **Taking over:** move (WASD, the arrows, Space, Q, block, or the touch stick), press **K**, or tap **Take over**. On phones the action buttons hide while it plays, and the screen is kept awake where the browser allows it.
+- **It stops on its own** for any scene or cutscene, a conversation, getting in a vehicle, boarding a ship, or going somewhere else. It can't start inside a lair, during an escape or the betrayal, or in prison. The pause menu just pauses it.
+- **It plays through your own controls:** it steers the movement stick, sprints, blocks, jumps and attacks exactly as you would, so stamina, tools, level gaps and armour all hold for it.
+- **Saving:** like everything else, what it earns is kept only when you save the game. A browser pauses a hidden tab, so keep the game on screen.
