@@ -4318,3 +4318,34 @@ Tested in a headless browser on a Chapter III save:
 - **Leaving:** put you back on the porch.
 
 No errors.
+
+## Romance: a man and a woman, or someone non-binary with a man or a woman
+
+Relationships are now only between a man and a woman, or between a non-binary person (the middle ground) and a man or a woman. There are no same-sex couples, and no couples of two non-binary people.
+- **Who they're drawn to:** a man is drawn to women, or to women and non-binary people. A woman is drawn to men, or to men and non-binary people. A non-binary person is drawn to men, women, or both.
+- **The cast:** a cast made from a seed keeps the same people, names and homes as before. Only who's drawn to whom, and so the couples, the friendships and the rivalries, are worked out afresh.
+- **You:** the same rule applies to your own wanderer. Flirting only works with someone you could be a couple with, and who's drawn to you.
+- **Older saves:** the 144 people kept from before are put right when the save loads. Same-sex partners are no longer together, and attraction follows the rule. A romance your wanderer already had with someone of the same sex becomes a friendship. How much they like you is kept; only the romance ends.
+
+Tested in a headless browser, in three playthroughs:
+- **Couples:** about 185 man-and-woman, 50 man-and-non-binary and 45 woman-and-non-binary couples in each, and none of any other kind.
+- **An older save:** two men who were partners are partners no longer. Someone drawn only to men (a man) is now drawn to women and non-binary people. A male wanderer's partner who was a man is a close friend now.
+- **Flirting:** a man can't romance a man, and can romance a woman who's drawn to men.
+
+No errors.
+
+## Carax's people come home in Chapter V
+
+Carax's 70 Grek spend Chapter IV in Malana, as before. In Chapter V they're back in Carax: its crowd, its houses and its doors are theirs again, and Grek visitors go there once more. Malana is back to its own people.
+
+Tested in a headless browser:
+
+| Chapter | Carax | Malana |
+| --- | --- | --- |
+| III | 65 | 66 |
+| IV | 0 | 131 |
+| V | 65 | 66 |
+
+The exact numbers move a little with who's away on a trip. In every chapter, only Grek were in Carax.
+
+No errors.
