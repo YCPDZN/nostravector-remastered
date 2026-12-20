@@ -4108,3 +4108,59 @@ Not checked: a resident choosing to ask on their own during real play (forced in
 **Where:** Wanderers → **Bio · their story** for the wanderer you're playing (as far as you've got). Tap a resident in the list for theirs, with **Personality…** to edit how they talk. In the world, talk to a resident → **Read their bio**.
 
 Tested in a headless browser on the Moon: your wanderer's bio (Chapter III), saving your own words (they stay on the wanderer you're playing and their roster entry), Vexa's bio with her 4 × 4 house and Brom as her roommate, Brom's ("They room with Vexa on The Moon"), and Skarn's from the talk menu ("Right now, on your orders: following you"). No errors.
+
+## People: named NPCs of all six species
+
+**The world has people in it now.** 144 named people, 24 of each species: Human, Chompy, Erisian, Grek, Taredesiban and Oilkoumene. They're not you, your companions or your residents. Each has:
+- **A name** that fits their people (Aisha Zhou, Arixal Zhorrax, Selexia Valtheon, Mor-Varn of the Transport Ward, Oresumen Ilvaren, Vell Saveth). No two are the same.
+- **An age:** every one is an adult. The range fits the species: a Human is 21 to 78, a Chompy up to about 640, an Oilkoumene anywhere from 600 to 9,000.
+- **A job,** like a hydroponics farmer, an imperial courier, a frost-farmer, a beekeeper of the Wards, a senate clerk or a star-reader.
+- **A home:** most live on their people's worlds (the Moon, Mars, Africa or Antarctica for Humans, Aridaxx and Janira for the Chompy, Eris and Dysnomia, Archiostal and Malana, Timpur Prime, Tamez). About a quarter live elsewhere, such as Carax or Mars.
+- **A heart:** good-hearted, neutral or cruel. Each also gets a personality (temperament, loves, a catchphrase) that colours how they talk.
+- **Their own people:** about 40 couples (each drawn to the other), two or three friends each, and often a rival.
+
+The cast is made once per save from its own seed and saved with it.
+
+**Out in the world.** On the ground, up to five people (three on a phone) are out and about. Most are locals, and who's out changes every quarter of an hour. Now and then a visitor turns up from another world, and whoever you're dating or partnered with turns up far more often. They wander, idle, wave and dance, and come over to greet you: warmly if you're friends, coldly if you're not. Two who know each other meet and talk: friends catch up, rivals trade barbs, and partners hold hands. Their name tag shows their species and what they are to you, coloured green for friends, pink for romance and red for enemies.
+
+People don't appear in New London or in Chapter I's Antarctica. They also stay away during cutscenes, boss fights, dungeons, prison, the rover, and on Xonexi.
+
+**Talking to them** (E / TALK):
+- **Chat**, **Tell me about yourself** (their job, home, age, partner, friends and rival), and **Their bio**.
+- **Give a gift** from your bag. Food pleases a cook, ore a miner, and rare crystal a trader, at double the value.
+- **Pay them a compliment** or **Tell a joke**. A grumpy one isn't flattered, and a proud one doesn't laugh.
+- **Walk with me** (friends): they come along at your side for a while.
+- **Romance:**
+  - **Flirt** works only if they're drawn to who you are (each person has their own attraction), aren't with someone, and like you enough. If not, they say so kindly ("You know I’m with Zarira, right?").
+  - Next comes **Ask them on a date**: they walk with you for two minutes and talk sweetly.
+  - After two dates and a deep bond, ask **Will you be my partner?**
+  - **Hold them close** gives a hug or holds hands. **It’s over between us** ends it.
+- **Insult them**, **Let’s bury the hatchet** (rivals), or **I’m sorry** (enemies, who won't talk about anything else).
+
+**Where you stand** runs from −100 to 100 and is kept per wanderer:
+- **Stages:** stranger, acquaintance, friend (35), close friend (70), rival (−25), enemy (−60), and in love, sweet on you, dating, then partners.
+- **Starting point:** a hero meeting a cruel one starts on the back foot, and two of a kind start warmer.
+- **Pace:** the same kindness counts for less each time on the same day, so a friendship takes several days.
+- **Breaking up:** drop below 20 while together and they end it.
+
+The romance stage has room for engaged, married and children in a later update. Everything is safe for work.
+
+**Pause → People** lists everyone you've met, with where you stand on a bar from enemy to close. Tabs: Everyone, Friends, Romance, Rivals & enemies. Tap someone for their bio:
+- origins, life, the people in their life, you and them (when you met, gifts, dates), and personality;
+- a **Your notes** box to write your own notes on them, saved with the game.
+
+Tested in a headless browser on the Moon (Chapter III):
+- **The cast:** 144 people, 24 of each species, with unique names and ages in range. Every partner link matches on both sides.
+- **Who's out:** five people around you, four locals and a visitor from Tamez. Some came over to greet you. The TALK prompt showed.
+- **Friendship:** over simulated days it went acquaintance, then friend on day 3 and close friend on day 6.
+- **Romance:** flirted with someone free and drawn to you, went on a date (they walked with you, then "Dating, 1 date"), and became partners after a second date.
+- **Refusals and enemies:** a taken person turned you down by their partner's name. Insults made an enemy, who offered only an apology.
+- **Gifts:** a gift took a crystal from your bag.
+- **Each other:** two friends met and talked.
+- **Screens:** the People screen showed correct tabs and counts, and the bio pages were right.
+- **Saving:** the cast, the seed, your standing, partners and notes all survived a save and reload, and people reappeared afterwards. Europe stays empty.
+
+No errors.
+
+Not checked: frame rate with five people plus residents on a phone; a date across a world change (the date ends if you leave).
+
