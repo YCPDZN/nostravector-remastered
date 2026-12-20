@@ -4501,3 +4501,49 @@ Terra Imperia's remnants aren't a story faction in Chapter V. Led by a resident 
 - **When it falls** (it loses Earth to you or anyone, its empire is destroyed, or its Emperor leaves Terra Imperia), the tab is **THE CATHARSIS** again (Hawthorne, Draven and Zark back). The ex-Emperor is Grand Imperarch once more and their replacement is a deputy again. Terra Imperia goes back to the edge of the Milky Way, and the Federation worlds it took are free: Darius Ancin restores the Federation.
 
 Tested with a script that ran each outcome (Annihilation, Vassalisation, Conquest) from the declaration through the fall: the right worlds changed hands, the ranks, Nostrapedia files and map labels were right, and everything reverted when the empire fell. Not yet played in the browser.
+
+## The Plazith Rim
+Once the Terran Empire stands (Chapter V), it can go after Carax, at the heart of the galaxy. If it conquers Carax, its Emperor renames the Milky Way **the Plazith Rim**: just "the Plazith Rim", not "the Plazith Rim Galaxy".
+- **The war for Carax:** while another resident empire holds Carax, the Terran Empire goes to war with it for Carax now and then (about once every twenty minutes of play, whether resident empires are switched on or not). It never attacks you for it: if Carax is yours, it can only ask, like any empire.
+- **What counts:** Carax has to be taken in a war: the war for Carax, or any war that ends with Carax in the Terran Empire's hands. Being handed Carax doesn't count, and nor does holding it already when the Terran Empire is formed.
+- **The decree:** a notice ("THE MILKY WAY IS NOW THE PLAZITH RIM") and a line in the empires log name the Emperor who renamed it.
+- **Where the new name shows:** the galaxy map's title and switch button, the Xonexi–Plazith Rim Gateway (both of its systems), the system panel, the map's subtitle, notices and messages, dialogue, what residents say, the Resident empires panel, the portal and the event horizon, and the Nostrapedia. The Emperor's file gains a **Renamed** fact and a paragraph about the decree.
+- **How long it lasts:** only while the Terran Empire holds Carax. If Carax is recaptured, whoever takes it (you, another resident, good or evil, or another empire), the Milky Way gets its name back at once: a notice says who recaptured it ("THE PLAZITH RIM IS THE MILKY WAY AGAIN"), and so does the empires log. The Terran Empire has to conquer Carax again to rename it again. The name also goes back if the Terran Empire falls.
+- **The Emperor's file remembers:** after a recapture, it says the Milky Way was the Plazith Rim for a while, who took Carax back, and that the Emperor means to have Carax (and the name) again.
+
+Tested in a headless browser on the Chapter V Terran Empire save:
+- **The war:** with another resident empire holding Carax, the Terran Empire declared a war for Carax. It didn't declare a second one while that war ran.
+- **The rename:** winning the war gave the Terran Empire Carax and renamed the galaxy everywhere listed above. The rename survived a save.
+- **No rename:** another empire taking Carax left the name alone.
+- **Recaptured:** another resident empire took Carax back in a war, and the galaxy was the Milky Way again everywhere, with the notice, log line and Emperor's file to match. The Terran Empire conquered it again and the name came back. Then you took Carax, and it was the Milky Way again, while the Terran Empire still stood.
+- **The fall:** when the Terran Empire fell, every name went back to the Milky Way.
+
+No errors.
+
+## The Dranvamus Galaxy
+If the Terran Empire conquers **Alt-Zerry**, the frozen world circling M31* at the heart of Andromeda, its Emperor renames the Andromeda Galaxy **the Dranvamus Galaxy**.
+- **Getting there:** the Terran Empire needs a way into Andromeda: Carax, or a world it already holds there. Then, about once every twenty minutes of play (whether resident empires are switched on or not), it takes Alt-Zerry if no one holds it, or goes to war for it with the empire that does. The war is for Alt-Zerry: winning it hands Alt-Zerry over, even if it's that empire's capital. It never attacks you for it: if Alt-Zerry is yours, it leaves it alone.
+- **The decree:** a notice ("THE ANDROMEDA GALAXY IS NOW THE DRANVAMUS GALAXY") and a line in the empires log, naming the Emperor.
+- **Where the new name shows:** everywhere Andromeda's name shows: the galaxy map's title, hint, switch button and system panel, the event horizon of Sagittarius A* and its messages, notices and messages, dialogue, what residents say, the Resident empires panel and the Nostrapedia. The Emperor's file gains a fact and a paragraph about the decree.
+- **How long it lasts:** only while the Terran Empire holds Alt-Zerry. If anyone recaptures it (you, another resident, good or evil, or another empire), it's the Andromeda Galaxy again at once, with a notice and a log line saying who took it, and the Emperor's file remembers the lost name. Conquering Alt-Zerry again renames it again. It also goes back if the Terran Empire falls.
+- **The two names are separate:** the Milky Way follows Carax and Andromeda follows Alt-Zerry, so either, both or neither can be renamed.
+
+Tested in a headless browser on the Chapter V Terran Empire save:
+- **No way in:** without Carax, the Terran Empire didn't reach for Alt-Zerry.
+- **Unclaimed:** with Carax, it took the unclaimed Alt-Zerry, and Andromeda became the Dranvamus Galaxy everywhere listed above.
+- **Recaptured:** another resident empire took Alt-Zerry back in a war, and the name went back.
+- **War:** the Terran Empire went to war for Alt-Zerry, won, and renamed the galaxy again.
+- **You:** you took Alt-Zerry, the name went back, and the Terran Empire didn't attack you for it.
+- **Fall:** when the Terran Empire fell, the name went back.
+- **Old log lines:** a log line saying the galaxy is "Andromeda again" kept saying so after the galaxy was renamed again.
+- **Plazith Rim:** the Plazith Rim still worked alongside it.
+
+No errors from the feature. The one error during the test came from the test itself: it jumped the ship to M31* without loading that system.
+
+## Who holds the worlds round the black holes
+The black holes at the hearts of the other galaxies (M31* in Andromeda, LMC*, SMC*, Triangulum, Chimaera and Cyrannus) each have two worlds, and their system panel said "no one has ever claimed them", even once someone had. Now it says how things stand:
+- **Never held:** unchanged ("Two worlds circle it, and no one has ever claimed them.").
+- **Held:** it names who holds each world, for example "Two worlds circle it, far out: Alt-Zerry, held by the Terran Empire; and Alt-Zerry II, a gas giant no one can land on." A world of yours reads "which is yours".
+- **Lost again:** "…and no one holds them now." The save remembers which of these systems have ever had a world held.
+
+Tested in a headless browser: M31* before and after the Terran Empire took Alt-Zerry, and after it lost it again; LMC* with Nubecula as your colony; and Cyrannus, never touched. No errors.
