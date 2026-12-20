@@ -4042,3 +4042,22 @@ Tested in a headless browser on the Moon (`saves/nostravector-save-human-chapter
 - Three test residents: Follow, Mine (44 materials in three minutes of game time from one miner), Become roommate (seen through the window inside the house), and Let them go.
 
 Not checked: frame rate on a real phone or GPU with a 64 × 64 or 128 × 128 house (the headless browser draws too slowly to judge), and an AFK build of a big house run to the end.
+
+## Swap walls for doors and windows · undo · pick structures back up
+
+**Doors and windows into walls you've already built.** Pick a Door, Doorway, Window or Wall in the build menu and aim at a wall: the ghost turns amber ("Swap this stone wall section for a stone door · F to swap"), and that one 3 m section is swapped out. The rest of a long wall stays up either side of it, so this works on the walls of the houses AFK mode builds too. The section you take out gives its material back, so a door in place of a wall of the same material costs nothing. A wall aimed at a door or window swaps it back. The same piece in the same material can't be swapped onto itself.
+- AFK mode counts a wall as finished if every 3 m of it has a wall, a door or a window, so it won't build over your doors. If you take one of those doors down, it fills in just the gap.
+
+**Undo.** Z while building (or **Undo last piece** in the build menu on a phone) takes back the last piece you put down, then the one before, everything refunded. A swap undoes back to the wall that was there. The TAKE / E prompt goes to what you've just put down first ("Undo · Crafting table").
+
+**Picking things back up.** A crafting table, furnace or teleporter in the wrong place can go back in your bag:
+- **Crafting table:** use it (E / CRAFT) and press **Pick up this crafting table**.
+- **Furnace:** **Pick up this furnace** in its window. What was in it comes back too: the ore still queued, what's ready, and its fuel as coal.
+- **Teleporter:** **Pick up this teleporter** in its menu. It leaves your network.
+- While building, TAKE / E on any of them works as well ("Pick up · Furnace").
+
+**Dismantling aims better.** TAKE / E now goes to the piece you're facing, not just the nearest middle of a piece: furniture first, then walls, then what you're standing on. Big floor and roof slabs can be taken down from anywhere on them.
+
+Tested in a headless browser on the Moon (`saves/nostravector-save-human-chapter-3-start.json`): a door swapped into the second section of a 4-section wall (left 1 section, door, right 2 sections; door passable, wall still solid; AFK counted the wall as up), Z restored the 4-section wall, a wood window and then a stone wall swapped into the same section with the right refunds, an end section swapped for a doorway, the same wall refused, a crafting table undone with E, another picked up from its window, a furnace picked up with its queue, output and fuel returned, a teleporter picked up and gone from the network, and the build menu's undo. No errors.
+
+Not checked on a phone: the amber ghost and the Undo button on a small screen.

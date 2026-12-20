@@ -880,6 +880,7 @@ body.touch .jopts kbd{display:none}
 #fade{position:fixed;inset:0;z-index:30;pointer-events:none;background:#dfe8ff;opacity:0;transition:opacity .6s}
 
 #buildMenu,#shop,#tpMenu{z-index:26}
+.pick-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 #xhud.modal{opacity:0;pointer-events:none!important}#xhud.modal *{pointer-events:none!important} /* a menu is open: the HUD steps aside (it showed through on phones) */
 #buildMenu .panel,#shop .panel,#tpMenu .panel{max-width:900px;align-items:stretch;text-align:left}
 #shop .h1,#tpMenu .h1,#shop .eyebrow,#tpMenu .eyebrow{text-align:center}
@@ -1679,7 +1680,7 @@ body.cc-ingame #cc{background:none} body.cc-ingame > *:not(#cc):not(#c):not(scri
       <div><div class="inv-h">Equipment</div><div id="invEq"></div><div class="inv-h" style="margin-top:22px">Resources</div><div id="invRes"></div><div class="inv-h" style="margin-top:22px">Gear · hotbar</div><div id="invGear"></div></div>
       <div><div class="inv-h">Craft</div><div class="craft-tabs" id="craftTabs"></div><div id="invCraft"></div></div>
     </div>
-    <button class="btn small" id="invClose" style="align-self:center"><span>Close</span></button>
+    <div class="pick-row"><button class="btn small" id="invPick" style="display:none"><span>Pick up this crafting table</span></button><button class="btn small" id="invClose"><span>Close</span></button></div>
   </div>
 </section>
 
@@ -1691,7 +1692,7 @@ body.cc-ingame #cc{background:none} body.cc-ingame > *:not(#cc):not(#c):not(scri
       <div><div class="inv-h">Pieces · cost per piece</div><div class="bm-grid" id="bmGrid"></div></div>
       <div><div class="inv-h">Structures</div><div id="bmSpecial"></div></div>
     </div>
-    <div class="row"><button class="btn small" id="bmStop"><span>Stop building</span></button><button class="btn small" id="bmClose"><span>Close</span></button></div>
+    <div class="row"><button class="btn small" id="bmUndo"><span>Undo last piece</span></button><button class="btn small" id="bmStop"><span>Stop building</span></button><button class="btn small" id="bmClose"><span>Close</span></button></div>
   </div>
 </section>
 
@@ -1719,7 +1720,7 @@ body.cc-ingame #cc{background:none} body.cc-ingame > *:not(#cc):not(#c):not(scri
       <div><div class="inv-h">Fire</div><div id="fnStatus"></div><div class="inv-h" style="margin-top:18px">Queue</div><div id="fnQueue"></div><div class="inv-h" style="margin-top:18px">Ready</div><div id="fnOut"></div></div>
       <div><div class="inv-h">Smelt · cook</div><div id="fnRecipes"></div></div>
     </div>
-    <button class="btn small" id="fnClose" style="align-self:center"><span>Close</span></button>
+    <div class="pick-row"><button class="btn small" id="fnPick"><span>Pick up this furnace</span></button><button class="btn small" id="fnClose"><span>Close</span></button></div>
   </div>
 </section>
 
@@ -1730,7 +1731,7 @@ body.cc-ingame #cc{background:none} body.cc-ingame > *:not(#cc):not(#c):not(scri
     <h2 class="h1" id="tpHere">TELEPORTER</h2>
     <div class="tp-name" id="tpNameRow"><input id="tpName" maxlength="24" placeholder="Name this base"><button class="btn small" id="tpRename"><span>Rename</span></button></div>
     <div class="tp-list" id="tpList"></div>
-    <button class="btn small" id="tpClose" style="align-self:center"><span>Close</span></button>
+    <div class="pick-row"><button class="btn small" id="tpPick" style="display:none"><span>Pick up this teleporter</span></button><button class="btn small" id="tpClose"><span>Close</span></button></div>
   </div>
 </section>
 
@@ -7628,7 +7629,8 @@ async function interact() {
   } else if (n.id === 'placed') {
     pickUpPlaced(n.ref);
   } else if (n.id === 'dismantle') {
-    dismantle(n.ref);
+    const U = ex.undo && ex.undo[ex.undo.length - 1];
+    if (U && U.o === n.ref.data) undoBuild(); else dismantle(n.ref); // (what you've just put down comes back exactly as it was, the wall it replaced included)
   } else if (n.id === 'lairGate' || /^dgn/.test(n.id)) { // the lair gates too (their id doesn't start with dgn: pressing E on one used to fall through to an empty inspect box and freeze the game)
     if (n.id === 'lairGate') lairGateUse(n.ref); else dgnUse(n.id);
   } else if (n.id === 'cygKneel') {
@@ -7654,7 +7656,7 @@ async function interact() {
   } else if (n.id === 'furnace') {
     openFurnace(n.ref);
   } else if (n.id === 'bench') {
-    openInv(true);
+    openInv(true); if (n.ref) { ex.invBench = n.ref; $('#invPick').style.display = ''; }
   } else if (n.id === 'bstUp' || n.id === 'bstDown' || n.id === 'bstThrone' || n.id === 'bstArch') {
     bstUse(n.id);
   } else if (n.id === 'xoDgn') {
@@ -8471,11 +8473,13 @@ function partyDeed(kind) {
 }
 for (const b of document.querySelectorAll('#jOpts button[data-a]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); partyDeed(b.dataset.a); });
 function openInv(on) {
+  ex.invBench = null; $('#invPick').style.display = 'none';
   openModal('#inv', on);
   if (on) renderInv();
 }
 $('#xBagBtn').addEventListener('click', () => openInv(true));
 $('#invClose').addEventListener('click', () => openInv(false));
+$('#invPick').addEventListener('click', () => pickUpSpecial(ex.invBench));
 // ---- placeables ----
 function makePlaced(t) {
   const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: .5, roughness: .5 });
@@ -8706,12 +8710,40 @@ function rebuildBuild() {
   world.build = []; world.buildV = (world.buildV || 0) + 1;
   for (const o of wsState().build) addBuild(o);
 }
-function dismantle(b) {
+function unBuild(b) { // (takes a piece down, gives nothing back)
   world.buildGroup.remove(b.mesh); world.build = world.build.filter(x => x !== b); world.buildV = (world.buildV || 0) + 1;
   const st = wsState(); st.build = st.build.filter(x => x !== b.data);
-  for (const [r, n] of Object.entries(pieceCostO(b.data))) giveItem(r, n);
-  lootMsg(`Dismantled ${pieceName(b.data)}`, '#e6e9f0'); sfx.click(); stormProgress();
 }
+function dismantle(b, verb) {
+  unBuild(b);
+  for (const [r, n] of Object.entries(pieceCostO(b.data))) giveItem(r, n);
+  const F = b.data.k === 'furnace' && b.data.f; // a furnace hands back what was in it: the ore still queued, what's ready, and its fuel as coal
+  if (F) { furnStep(b); for (const j of F.q) if (FURN[j.r]) giveItem(FURN[j.r].in, j.n * (FURN[j.r].inN || 1)); for (const [id, n] of Object.entries(F.out)) if (n) giveItem(id, n); const c = Math.floor(F.fuel / FUEL.coal); if (c > 0) giveItem('coal', c); }
+  if (furnOpen === b) { furnOpen = null; closeModals(); }
+  if (ex.invBench === b) ex.invBench = null;
+  lootMsg(`${verb || 'Dismantled'} ${pieceName(b.data)}${SPECIALS[b.data.k] ? ' · back in your bag' : ''}`, '#e6e9f0'); sfx.click(); stormProgress();
+}
+function pickUpSpecial(b) { if (!b || !world.build.includes(b)) return; closeModals(); dismantle(b, 'Picked up'); }
+// ---- swapping one 3 m section of a wall for a door or a window (or back), even in the middle of a long wall ----
+const SWAPPABLE = new Set(['wall', 'door', 'gate', 'window']);
+function wallSwapAt(k, x, z, y, r) {
+  if (!SWAPPABLE.has(k)) return null;
+  for (const b of world.build) {
+    const o = b.data; if (!SWAPPABLE.has(o.k) || Math.abs(o.y - y) > .25 || Math.abs(Math.sin((o.r || 0) - r)) > .1) continue;
+    const n = o.s || 1; if (Math.abs(o.x - x) > n * GS || Math.abs(o.z - z) > n * GS) continue;
+    const c = Math.cos(o.r || 0), sn = Math.sin(o.r || 0), dx = x - o.x, dz = z - o.z, along = dx * c - dz * sn, perp = dx * sn + dz * c;
+    if (Math.abs(perp) > .25) continue;
+    const fi = along / GS + (n - 1) / 2, i = Math.round(fi); if (i < 0 || i >= n || Math.abs(fi - i) > .1) continue;
+    return { b, i };
+  }
+  return null;
+}
+function wallSplit(o, i) { // what's left of a wall of o.s sections once section i comes out: up to two shorter walls
+  const n = o.s || 1, c = Math.cos(o.r || 0), sn = Math.sin(o.r || 0), out = [];
+  const part = (a, m) => { if (m < 1) return; const mid = (a + (m - 1) / 2 - (n - 1) / 2) * GS, p = Object.assign({}, o, { x: +(o.x + c * mid).toFixed(2), z: +(o.z - sn * mid).toFixed(2) }); delete p.s; if (m > 1) p.s = m; out.push(p); };
+  part(0, i); part(i + 1, n - 1 - i); return out;
+}
+const swapCellXZ = (o, i) => { const a = (i - ((o.s || 1) - 1) / 2) * GS; return [+(o.x + Math.cos(o.r || 0) * a).toFixed(2), +(o.z - Math.sin(o.r || 0) * a).toFixed(2)]; };
 // ---- doors: they swing open as anyone walks up (you, a companion, a resident) and shut once they've gone through ----
 function doorTick(dt) {
   if (!world.build || !world.build.length) return;
@@ -8765,15 +8797,17 @@ function buildSpot(k) {
   const STP = areaInfo().stationTp; let ok = Math.abs(y - foot) < 4.5 && !(Math.abs(x) < 9.5 && Math.abs(z) < 5.5) && (!STP || Math.hypot(x - STP.x, z - STP.z) > 2.5); // (on a planet there's no station teleporter: building there used to fail with an error, so nothing could be built after Chapter I)
   for (const m of merchantsHere()) if (m.px != null && Math.hypot(x - m.px, z - m.pz) < 4) ok = false;
   const wallish = t => WALLISH.has(t) && t !== 'rail';
+  let swap = wallSwapAt(k, x, z, y, r);
+  if (swap) { const o = swap.b.data; if (o.k === k && o.m === (ex.build && ex.build.m)) { ok = false; swap = null; } else { [x, z] = swapCellXZ(o, swap.i); y = o.y; } } // (the same piece in the same material: nothing to swap)
   for (const b of world.build) {
-    const o = b.data;
+    const o = b.data; if (swap && b === swap.b) continue;
     if (Math.abs(o.x - x) < .15 && Math.abs(o.z - z) < .15 && Math.abs(o.y - y) < .2 && (o.k === k || (wallish(o.k) && wallish(k)))) ok = false;
     if (SPECIALS[k] && Math.hypot(o.x - x, o.z - z) < 1.2 && Math.abs(o.y - y) < 2 && !b.surf.length) ok = false;
   }
-  if (WALLISH.has(k) || k === 'pillar') { const sh = pieceShape({ k, x, z, y, r }); if (sh.segs.some(sg => segDist(p.x, p.z, sg) < .5 && foot < sg[5] - .45)) ok = false; }
+  if ((WALLISH.has(k) || k === 'pillar') && !swap) { const sh = pieceShape({ k, x, z, y, r }); if (sh.segs.some(sg => segDist(p.x, p.z, sg) < .5 && foot < sg[5] - .45)) ok = false; }
   if (k === 'bench' && segDist(p.x, p.z, pieceShape({ k, x, z, y, r }).segs[0]) < .5) ok = false;
   if (SPECIALS[k] && worldBlocked(x, z, false, y)) ok = false;
-  return { x, z, y, r, ok };
+  return { x, z, y, r, ok, swap: ok ? swap : null };
 }
 function buildGhost(B) {
   const key = B.k + ':' + (B.m || '');
@@ -8788,22 +8822,56 @@ function updateBuildGhost() {
   if (!ex.build || ex.invOpen || ex.mode !== 'world') { hideBGhost(); return; }
   const B = ex.build, g = buildSpot(B.k), gh = buildGhost(B);
   gh.position.set(g.x, g.y, g.z); gh.rotation.y = g.r;
-  gh.userData.mat.color.set(g.ok && affordable(pieceCost(B.k, B.m)) ? 0x7fe0a0 : 0xff6b5e);
+  gh.userData.mat.color.set(g.ok && affordable(swapNeed(B, g)) ? g.swap ? 0xffc94a : 0x7fe0a0 : 0xff6b5e); // amber: it swaps out the wall section that's there
+  const swk = g.swap ? `${g.swap.b.data.x},${g.swap.b.data.z},${g.swap.i},${B.k},${B.m}` : null;
+  if (swk !== ex.bSwapShown) { ex.bSwapShown = swk; if (g.swap) { const o = g.swap.b.data; xUI.hint.innerHTML = `Swap this ${MATS[o.m] ? MATS[o.m].name.toLowerCase() + ' ' : ''}${PIECES[o.k].name.toLowerCase()} section for a ${MATS[B.m].name.toLowerCase()} ${PIECES[B.k].name.toLowerCase()} · ${document.body.classList.contains('touch') ? 'ATTACK' : 'F'} to swap`; xUI.hint.style.opacity = 1; clearTimeout(ex.hintT); ex.hintT = setTimeout(() => { xUI.hint.style.opacity = 0; }, 4000); } }
 }
+const swapBack = g => { const o = g && g.swap && g.swap.b.data; return o && PIECES[o.k] && o.m ? { [o.m]: PIECES[o.k].n } : {}; }; // what the wall section you swap out gives back
+function swapNeed(B, g) { const c = Object.assign({}, pieceCost(B.k, B.m)), back = swapBack(g); for (const r of Object.keys(c)) c[r] = Math.max(0, c[r] - (back[r] || 0)); return c; }
 function placeBuild() {
-  const B = ex.build, cost = pieceCost(B.k, B.m), S = SPECIALS[B.k];
+  const B = ex.build, S = SPECIALS[B.k];
   if (S && S.bench && !benchNear()) { lootMsg('Build it within 5 m of a crafting table', '#ff8f86'); return; }
-  if (!affordable(cost)) { lootMsg(`Need ${Object.entries(cost).filter(([r, n]) => have(r) < n).map(([r, n]) => `${n - have(r)} more ${ITEMS[r].name}`).join(', ')}`, '#ff8f86'); return; }
-  const g = buildSpot(B.k);
+  const g = buildSpot(B.k), cost = pieceCost(B.k, B.m), need = swapNeed(B, g);
+  if (!affordable(need)) { lootMsg(`Need ${Object.entries(need).filter(([r, n]) => have(r) < n).map(([r, n]) => `${n - have(r)} more ${ITEMS[r].name}`).join(', ')}`, '#ff8f86'); return; }
   if (!g.ok) { lootMsg('Can’t build there', '#ff8f86'); return; }
   const o = { k: B.k, x: +g.x.toFixed(2), z: +g.z.toFixed(2), y: +g.y.toFixed(2), r: +g.r.toFixed(3) };
   if (!S) o.m = B.m;
   if (o.k === 'tele') { o.name = `Base ${tpNetwork().filter(t => t.ref).length + 1}`; if (isPl()) o.dir = world.planet.D.toArray().map(v => +v.toFixed(6)); } // on a planet: the ground it's laid out on, so you can teleport back to it
+  const st = wsState(), U = { st, o, cost };
+  if (g.swap) { // out comes that one section of wall (what's either side of it stays up), and its material comes back
+    const old = g.swap.b.data, parts = wallSplit(old, g.swap.i), back = swapBack(g);
+    unBuild(g.swap.b); for (const p of parts) { st.build.push(p); addBuild(p); }
+    for (const [r, n] of Object.entries(back)) giveItem(r, n);
+    Object.assign(U, { old, parts, back });
+    lootMsg(`Swapped a ${pieceName(Object.assign({}, old, { s: 1 })).trim().toLowerCase()} section for a ${pieceName(o).trim().toLowerCase()}`, '#ffc94a');
+  }
   for (const [r, n] of Object.entries(cost)) takeItem(r, n);
-  wsState().build.push(o); addBuild(o); saveRoster(); campProgress(o.k); stormProgress();
+  st.build.push(o); addBuild(o); saveRoster(); campProgress(o.k); stormProgress();
+  (ex.undo = ex.undo || []).push(U); if (ex.undo.length > 30) ex.undo.shift();
   sfx.thud(); gainXP(S ? 15 : 4);
   if (o.k === 'tele') { sfx.chime(); lootMsg(`Teleporter “${o.name}” joined your network`, '#7fd8ff'); }
   if (ex.bOpenT) renderBuild();
+}
+// ---- undo: take back what you just put down, in the order you put it down, everything refunded ----
+function undoBuild() {
+  const L = ex.undo || [];
+  while (L.length) {
+    const U = L.pop(), b = world.build.find(x => x.data === U.o);
+    if (U.st !== wsState() || !b) continue; // (somewhere else now, or already taken down)
+    unBuild(b);
+    for (const [r, n] of Object.entries(U.cost)) giveItem(r, n);
+    if (U.old) { // put the wall section back as it was
+      for (const p of U.parts) { const pb = world.build.find(x => x.data === p); if (pb) unBuild(pb); }
+      U.st.build.push(U.old); addBuild(U.old);
+      for (const [r, n] of Object.entries(U.back)) takeItem(r, n);
+    }
+    if (furnOpen === b) { furnOpen = null; closeModals(); }
+    saveRoster(); stormProgress(); sfx.click();
+    lootMsg(`Undone · ${pieceName(U.o).trim()}${U.old ? ' (the wall is back)' : ''} · back in your bag`, '#e6e9f0');
+    if (ex.bOpenT) renderBuild();
+    return true;
+  }
+  lootMsg('Nothing to undo here', '#ff8f86'); return false;
 }
 // ---- build menu ----
 function renderBuild() {
@@ -8816,6 +8884,7 @@ function renderBuild() {
   $('#bmGrid').innerHTML = h;
   $('#bmSpecial').innerHTML = Object.entries(SPECIALS).map(([k, S]) => `<div class="recipe"><h4>${S.name}<small>${S.bench ? 'Needs crafting table' : 'Structure'}</small></h4><p>${S.desc}</p><div class="cost">${costHtml(S.cost)}<button class="btn small${B.k === k ? ' on' : ''}" data-k="${k}"><span>${B.k === k ? 'Selected' : 'Select'}</span></button></div></div>`).join('');
   $('#bmStop').disabled = !ex.build;
+  $('#bmUndo').disabled = !(ex.undo || []).some(U => U.st === wsState() && world.build.some(x => x.data === U.o));
 }
 function openBuild(on) {
   if (on && ex.vehicle) return;
@@ -8828,17 +8897,19 @@ function selectBuild(k, m) {
   openBuild(false); hideGhost();
   $('#bBuild').classList.add('on');
   lootMsg(`Building · ${SPECIALS[k] ? SPECIALS[k].name : `${MATS[ex.build.m].name} ${PIECES[k].name.toLowerCase()}`}`, '#7fe0a0');
-  xUI.hint.innerHTML = document.body.classList.contains('touch') ? 'ATTACK places it · BUILD to change or stop · walk close to a piece and tap TAKE to dismantle it' : 'F / click place · B change piece · X stop building · E near a piece to dismantle it · face a direction to rotate';
+  xUI.hint.innerHTML = document.body.classList.contains('touch') ? 'ATTACK places it · BUILD to change, stop or undo · face a piece and tap TAKE to dismantle it · a door or window on a wall swaps it in' : 'F / click place · Z undo · B change piece · X stop building · E on a piece to dismantle it · a door or window aimed at a wall swaps it in';
   xUI.hint.style.opacity = 1; clearTimeout(ex.hintT); ex.hintT = setTimeout(() => { xUI.hint.style.opacity = 0; }, 6000);
 }
 function stopBuild() { ex.build = null; hideBGhost(); $('#bBuild').classList.remove('on'); }
 $('#bmGrid').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { sfx.click(); selectBuild(b.dataset.k, b.dataset.m); } });
 $('#bmSpecial').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { sfx.click(); selectBuild(b.dataset.k); } });
 $('#bmStop').addEventListener('click', () => { sfx.click(); stopBuild(); openBuild(false); });
+$('#bmUndo').addEventListener('click', () => { undoBuild(); renderBuild(); });
 $('#bmClose').addEventListener('click', () => openBuild(false));
 // ---- modals share one flag so movement and actions pause while any is open ----
 const MODALS = ['#inv', '#buildMenu', '#shop', '#tpMenu', '#alignScr', '#furnace', '#afkScr', '#tradeScr'];
 $('#furnace').addEventListener('click', furnaceClick); $('#fnClose').addEventListener('click', () => { openModal('#furnace', false); furnOpen = null; });
+$('#fnPick').addEventListener('click', e => { e.stopPropagation(); const b = furnOpen; furnOpen = null; pickUpSpecial(b); }); // (what's in it comes back too)
 function openModal(id, on) {
   for (const m of MODALS) if (m !== id) show($(m), false);
   show($(id), on); ex.invOpen = on; ex.modal = on ? id : null; ui.xhud.classList.toggle('modal', on && id !== '#buildMenu');
@@ -8948,9 +9019,11 @@ function openTp(here) {
   ex.tpHere = here; openModal('#tpMenu', true);
   $('#tpHere').textContent = here.name.toUpperCase();
   $('#tpNameRow').style.display = here.ref ? '' : 'none';
+  $('#tpPick').style.display = here.ref && here.area === curArea() && world.build.some(b => b.data === here.ref) ? '' : 'none';
   if (here.ref) $('#tpName').value = here.ref.name || '';
   renderTp();
 }
+$('#tpPick').addEventListener('click', () => { const r = ex.tpHere && ex.tpHere.ref; pickUpSpecial(r && world.build.find(x => x.data === r)); });
 function renderTp() {
   const here = ex.tpHere, list = tpNetwork(), byArea = {};
   for (const t of list) (byArea[t.area] = byArea[t.area] || []).push(t);
@@ -9498,6 +9571,7 @@ addEventListener('keydown', e => {
   if (ex.mode !== 'world') return;
   if (e.code === 'KeyB') { e.stopImmediatePropagation(); openBuild(true); return; }
   if (ex.build && (e.code === 'KeyX' || e.code === 'Escape')) { e.stopImmediatePropagation(); stopBuild(); lootMsg('Stopped building', '#e6e9f0'); return; }
+  if (ex.build && e.code === 'KeyZ') { e.stopImmediatePropagation(); undoBuild(); return; }
   if (e.code === 'KeyV') { cycleCompanion(); return; }
   if (siegeLeadsOn() && ['KeyG', 'KeyH', 'KeyJ'].includes(e.code) && state === 'explore' && !ex.dlg) { siegeCmd({ KeyG: 'follow', KeyH: 'hold', KeyJ: 'advance' }[e.code]); return; }
   if (partyNow().length && /^Digit[1-5]$/.test(e.code)) cmdCompanion(JCMDS[+e.code.slice(5) - 1]);
@@ -10820,9 +10894,11 @@ const afkInHut = (B, x, z) => { if (!B) return false; const h = (B.N || 1) * GS 
 const AFKIX = { v: -1, set: null };
 const afkBuiltKey = (k, x, z, y) => `${k}|${(+x).toFixed(1)}|${(+z).toFixed(1)}|${Math.round(y * 2)}`;
 function afkBuilt() { if (AFKIX.v !== world.buildV || !AFKIX.set) { AFKIX.set = new Set(world.build.map(b => afkBuiltKey(b.data.k, b.data.x, b.data.z, b.data.y))); AFKIX.v = world.buildV; } return AFKIX.set; }
-const afkStepDone = s => s.ix ? afkBuilt().has(s.ix) : world.build.some(b => { const o = b.data;
+const AFKWX = { v: -1, set: null }, afkWallKey = (x, z, y) => `${Math.round(x * 2 / GS)}|${Math.round(z * 2 / GS)}|${Math.round(y * 2)}`;
+function afkWallCells() { if (AFKWX.v !== world.buildV || !AFKWX.set) { AFKWX.set = new Set(); for (const b of world.build) if (SWAPPABLE.has(b.data.k)) for (const c of buildCells(b.data)) AFKWX.set.add(afkWallKey(c.x, c.z, c.y)); AFKWX.v = world.buildV; } return AFKWX.set; }
+const afkStepDone = s => SWAPPABLE.has(s.k) ? buildCells(s).every(c => afkWallCells().has(afkWallKey(c.x, c.z, c.y))) : s.ix ? afkBuilt().has(s.ix) : world.build.some(b => { const o = b.data; // (a wall counts as up if every 3 m of it has a wall, a door or a window: you may have swapped some)
   if (SPECIALS[s.k]) return o.k === s.k && Math.hypot(o.x - s.x, o.z - s.z) < 1.6;
-  const wl = k => k === 'wall' || k === 'door'; return (o.k === s.k || (wl(o.k) && wl(s.k))) && Math.abs(o.x - s.x) < .3 && Math.abs(o.z - s.z) < .3; });
+  return o.k === s.k && Math.abs(o.x - s.x) < .3 && Math.abs(o.z - s.z) < .3; });
 /* ---- AFK mode: BUILD · a house of 2 × 2 cells and up ----
    The house sits square on the 3 m grid, its front (and its door) facing where you started it. In the order it's built:
    a crafting table out front; the floor, in slabs of up to 8 × 8 cells on a stone foundation (so it's level, whatever the
@@ -10993,8 +11069,10 @@ function afkHouseTick(B) {
   if (time - (AFK.placeT || -9) < .45) return true; AFK.placeT = time;
   const o = { k: s.k, x: s.x, z: s.z, y: s.y, r: s.r || 0, m: B.m }; for (const f of ['w', 'd', 's', 'h', 'fd']) if (s[f]) o[f] = s[f];
   if (WALLISH.has(s.k) && s.k !== 'rail' && pieceShape(o).segs.some(sg => segDist(p.x, p.z, sg) < .55 && p.y < sg[5] - .45 && p.y + 1.7 > sg[4])) { player.position.x -= s.nrm[0] * .6; player.position.z -= s.nrm[1] * .6; return true; } // standing in the way: a step back
-  for (const [r, n] of Object.entries(pieceCostO(o))) takeItem(r, n);
-  wsState().build.push(o); addBuild(o); saveRoster(); stormProgress(); gainXP(o.w || o.s ? 6 : 4); AFK.built++; AFK.st = `Built the ${L}`;
+  let put = [o];
+  if (SWAPPABLE.has(s.k) && (s.s || 1) > 1) { const W = afkWallCells(), miss = buildCells(o).filter(c => !W.has(afkWallKey(c.x, c.z, c.y))); if (miss.length < s.s) put = miss.map(c => ({ k: s.k, x: +c.x.toFixed(2), z: +c.z.toFixed(2), y: s.y, r: s.r || 0, m: B.m })); } // part of this wall is up already (you swapped a section for a door, then took the door down): just the gaps
+  for (const q of put) { for (const [r, n] of Object.entries(pieceCostO(q))) takeItem(r, n); wsState().build.push(q); addBuild(q); }
+  saveRoster(); stormProgress(); gainXP(o.w || o.s ? 6 : 4); AFK.built++; AFK.st = `Built the ${L}`;
   if (Math.hypot(s.x - p.x, s.z - p.z) < 30) sfx.thud();
   if (s.k === 'floor' && Math.abs(p.x - s.x) < (s.w || 1) * GS / 2 && Math.abs(p.z - s.z) < (s.d || 1) * GS / 2 && p.y < s.y) { player.position.y = s.y; vel.y = 0; } // up onto the floor it just laid
   return true;
@@ -33202,9 +33280,18 @@ function updateWorldMode(dt) {
     }
   }
   if (world.flare) world.flare.material.opacity = .45 + Math.sin(time * 2.3) * .08 + Math.sin(time * 7.1) * .04;
-  if (!ex.near && ex.build) {
-    let bd = 2.6;
-    for (const b of world.build) { const dd = Math.hypot(b.data.x - p.x, b.data.z - p.z); if (dd < bd && Math.abs(b.data.y - p.y) < 3.2) { bd = dd; ex.near = { id: 'dismantle', ref: b, label: pieceName(b.data) }; } }
+  if (!ex.near && ex.build) { // the piece you're facing (what you've just put down first, then furniture, then walls, then what you stand on)
+    const fx = p.x + Math.sin(player.rotation.y) * 1.2, fz = p.z + Math.cos(player.rotation.y) * 1.2, U = ex.undo && ex.undo[ex.undo.length - 1], last = U && U.o;
+    let bd = 1.9;
+    for (const b of world.build) {
+      const o = b.data; if (Math.abs(o.x - p.x) > b.rad + 3 || Math.abs(o.z - p.z) > b.rad + 3) continue;
+      let d;
+      if (SPECIALS[o.k]) { if (Math.abs(o.y - p.y) > 1.8) continue; d = Math.hypot(o.x - fx, o.z - fz) - .5; }
+      else if (b.segs.length && o.k !== 'stairs') { d = 1e9; for (const sg of b.segs) if (p.y + 1.6 > sg[4] && p.y < sg[5]) d = Math.min(d, segDist(fx, fz, sg)); }
+      else { const sf = b.surf[0]; if (!sf || Math.abs(o.y - p.y) > 3.2) continue; const dx = fx - o.x, dz = fz - o.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; d = Math.hypot(Math.max(0, Math.abs(lx) - (sf.hx || sf.half)), Math.max(0, Math.abs(lz) - (sf.hz || sf.half))) + (o.k === 'stairs' ? .4 : .9); }
+      if (o === last) d -= .6;
+      if (d < bd) { bd = d; ex.near = { id: 'dismantle', ref: b, undo: o === last, label: `${o === last ? 'Undo · ' : SPECIALS[o.k] ? 'Pick up · ' : 'Dismantle · '}${pieceName(o).trim()}` }; }
+    }
   }
   if (!ex.near && DGN.on && DGN.lair && DGN.lair.cyg) ex.near = cygNear(p); // aboard the Cygnus: an officer on one knee, waiting to be anointed
   if (!ex.near && DGN.on) ex.near = dgnNear(p); // inside Olympus Mons: the stairs, the spring
@@ -33228,7 +33315,7 @@ function updateWorldMode(dt) {
     for (const t of net) if (Math.hypot(t.x - p.x, t.z - p.z) < 1.6 && (t.y == null || Math.abs(t.y - p.y) < 1.5)) ex.near = { id: 'tele', ref: t, label: t.name };
   }
   if (!ex.near) for (const b of world.build) if (b.data.k === 'furnace' && Math.hypot(b.data.x - p.x, b.data.z - p.z) < 2.3 && Math.abs(b.data.y - p.y) < 1.5) ex.near = { id: 'furnace', ref: b, label: 'Furnace' };
-  if (!ex.near) for (const b of world.build) if (b.data.k === 'bench' && Math.hypot(b.data.x - p.x, b.data.z - p.z) < 2 && Math.abs(b.data.y - p.y) < 1.5) ex.near = { id: 'bench', label: 'Crafting table' };
+  if (!ex.near) for (const b of world.build) if (b.data.k === 'bench' && Math.hypot(b.data.x - p.x, b.data.z - p.z) < 2 && Math.abs(b.data.y - p.y) < 1.5) ex.near = { id: 'bench', ref: b, label: 'Crafting table' };
   if (!ex.near && ch1().bed && !ch1().slept2) { const B = ch1().bed; if (Math.hypot(B.x - p.x, B.z - p.z) < 1.9 && Math.abs(B.y - p.y) < 1.5) ex.near = { id: 'bed', label: 'Bed' }; }
   if (!ex.near && SG.rover && !ex.vehicle && SG.rover.parent && Math.hypot(SG.rover.position.x - p.x, SG.rover.position.z - p.z) < 3.6) ex.near = { id: 'srover', label: 'Chompy rover' };
   if (!ex.near && world.rover && !ex.vehicle && world.rover.visible && Math.hypot(world.rover.position.x - p.x, world.rover.position.z - p.z) < 3.4) ex.near = { id: 'rover', label: 'Rover' };
@@ -33256,7 +33343,7 @@ function updateWorldMode(dt) {
   xUI.prompt.classList.toggle('on', showP); xUI.act.classList.toggle('on', showP);
   if (ex.near) {
     const ord = ex.near.id === 'james2' && companionOn();
-    const PR = { obraGate: [ex.near.label, 'STORM'], bstArch: [ex.near.label, 'TALK'], bstUp: [ex.near.label, 'CLIMB'], bstDown: [ex.near.label, 'DOWN'], bstThrone: [ex.near.label, 'ENTER'], revive: [ex.near.label, 'REVIVE'], xoDgn: [ex.near.label, 'GO THROUGH'], taroBed: [ex.near.label + ' · sleep', 'SLEEP'], homeless: [ex.near.label, 'GIVE'], prisonSleep: [ex.near.label, 'SLEEP'], prisonPick: [ex.near.label, 'PICK'], prisonExit: [ex.near.label, 'ESCAPE'], bot: [`Wave · ${ex.near.label}`, 'WAVE'], stray: [`Tame · ${ex.near.label}`, 'TAME'], ship: [podMode() ? 'Board the pod' : jewelOn() ? (tiPhone() ? 'Board · the Jewel of Archamus' : 'Board the Jewel of Archamus') : 'Board the Nostra', 'BOARD'], brawl: [`Talk · ${ex.near.label}`, 'FIGHT'], lonsight: [`Look · ${ex.near.label}`, 'LOOK'], bartender: ['Talk · Bartender', 'TALK'], parliament: ['Report · Houses of Parliament', 'ENTER'], ferry: [`Board the ferry · ${ex.near.label}`, 'BOARD'], townsfolk: [`Talk · ${ex.near.label}`, 'TALK'], farmDoor: ['Call through the door', 'TALK'], nicoHouse: [tiPhone() ? 'Enter · Nico’s house' : 'Enter Nico’s house', 'ENTER'], orion: ['Talk to Orion', 'TALK'], comp: [`Give ${ex.near.label} orders`, 'ORDER'], push: ['Push James Brown into the water', 'PUSH'], rover: ['Drive James’s rover', 'DRIVE'], srover: ['Drive the Chompy rover', 'DRIVE'], roverOut: ['Leave the rover', 'EXIT'], bed: ['Sleep', 'SLEEP'], door: ['Enter the station', 'ENTER'], merchant: [`Trade · ${ex.near.label}`, 'TRADE'], qgiver: [`Talk · ${ex.near.label}`, 'TALK'], tele: [`Teleporter · ${ex.near.label}`, 'WARP'], bench: ['Use the crafting table', 'CRAFT'], dismantle: [`Dismantle · ${ex.near.label}`, 'TAKE'], lairGate: [`Enter · ${ex.near.label}`, 'ENTER'], furnace: ['Use the furnace', 'SMELT'], bench: ['Use the crafting table', 'CRAFT'], dgnGate: [ex.near.label, 'ENTER'], dgnUp: [ex.near.label, 'GO'], dgnDown: [ex.near.label, 'GO'], dgnWell: [ex.near.label, 'DRINK'], nyx: ['Talk · Nyrexia Erisconos', 'TALK'], chn: ['Talk · Charon and Kizna', 'TALK'], cygKneel: [tiPhone() ? `Anoint · ${ex.near.label}` : `Anoint or finish · ${ex.near.label}`, 'ANOINT'], hak: [tiPhone() ? 'Talk · Hak Chompjak' : 'Talk · Hak Chompjak V, Emperor of the Chompy Empire', 'TALK'], cygShuttle: [tiPhone() ? 'Board · the Cygnus shuttle' : 'Board the supply shuttle · infiltrate the Cygnus', 'BOARD'], tiStation: [`Enter · ${ex.near.label}`, 'ENTER'], tiPatrol: [`Challenge · ${ex.near.label}`, 'FIGHT'], tiGov: [`Challenge · ${ex.near.label}`, 'FIGHT'], edDep: [`Challenge · ${ex.near.label}`, 'FIGHT'], pontHunt: [`Face · ${ex.near.label}`, 'FIGHT'], alx: [tiPhone() ? 'Talk · Alexia Erisconos' : 'Talk · Alexia Erisconos, usurper of Eris', 'TALK'], hawm: [tiPhone() ? 'Talk · Thomas Hawthorne' : 'Talk · Thomas Hawthorne, Grand Imperarch', 'TALK'], leadGate: [`Enter · ${ex.near.label}`, 'ENTER'] }[ex.near.id];
+    const PR = { obraGate: [ex.near.label, 'STORM'], bstArch: [ex.near.label, 'TALK'], bstUp: [ex.near.label, 'CLIMB'], bstDown: [ex.near.label, 'DOWN'], bstThrone: [ex.near.label, 'ENTER'], revive: [ex.near.label, 'REVIVE'], xoDgn: [ex.near.label, 'GO THROUGH'], taroBed: [ex.near.label + ' · sleep', 'SLEEP'], homeless: [ex.near.label, 'GIVE'], prisonSleep: [ex.near.label, 'SLEEP'], prisonPick: [ex.near.label, 'PICK'], prisonExit: [ex.near.label, 'ESCAPE'], bot: [`Wave · ${ex.near.label}`, 'WAVE'], stray: [`Tame · ${ex.near.label}`, 'TAME'], ship: [podMode() ? 'Board the pod' : jewelOn() ? (tiPhone() ? 'Board · the Jewel of Archamus' : 'Board the Jewel of Archamus') : 'Board the Nostra', 'BOARD'], brawl: [`Talk · ${ex.near.label}`, 'FIGHT'], lonsight: [`Look · ${ex.near.label}`, 'LOOK'], bartender: ['Talk · Bartender', 'TALK'], parliament: ['Report · Houses of Parliament', 'ENTER'], ferry: [`Board the ferry · ${ex.near.label}`, 'BOARD'], townsfolk: [`Talk · ${ex.near.label}`, 'TALK'], farmDoor: ['Call through the door', 'TALK'], nicoHouse: [tiPhone() ? 'Enter · Nico’s house' : 'Enter Nico’s house', 'ENTER'], orion: ['Talk to Orion', 'TALK'], comp: [`Give ${ex.near.label} orders`, 'ORDER'], push: ['Push James Brown into the water', 'PUSH'], rover: ['Drive James’s rover', 'DRIVE'], srover: ['Drive the Chompy rover', 'DRIVE'], roverOut: ['Leave the rover', 'EXIT'], bed: ['Sleep', 'SLEEP'], door: ['Enter the station', 'ENTER'], merchant: [`Trade · ${ex.near.label}`, 'TRADE'], qgiver: [`Talk · ${ex.near.label}`, 'TALK'], tele: [`Teleporter · ${ex.near.label}`, 'WARP'], bench: ['Use the crafting table', 'CRAFT'], dismantle: [ex.near.label, ex.near.undo ? 'UNDO' : 'TAKE'], lairGate: [`Enter · ${ex.near.label}`, 'ENTER'], furnace: ['Use the furnace', 'SMELT'], bench: ['Use the crafting table', 'CRAFT'], dgnGate: [ex.near.label, 'ENTER'], dgnUp: [ex.near.label, 'GO'], dgnDown: [ex.near.label, 'GO'], dgnWell: [ex.near.label, 'DRINK'], nyx: ['Talk · Nyrexia Erisconos', 'TALK'], chn: ['Talk · Charon and Kizna', 'TALK'], cygKneel: [tiPhone() ? `Anoint · ${ex.near.label}` : `Anoint or finish · ${ex.near.label}`, 'ANOINT'], hak: [tiPhone() ? 'Talk · Hak Chompjak' : 'Talk · Hak Chompjak V, Emperor of the Chompy Empire', 'TALK'], cygShuttle: [tiPhone() ? 'Board · the Cygnus shuttle' : 'Board the supply shuttle · infiltrate the Cygnus', 'BOARD'], tiStation: [`Enter · ${ex.near.label}`, 'ENTER'], tiPatrol: [`Challenge · ${ex.near.label}`, 'FIGHT'], tiGov: [`Challenge · ${ex.near.label}`, 'FIGHT'], edDep: [`Challenge · ${ex.near.label}`, 'FIGHT'], pontHunt: [`Face · ${ex.near.label}`, 'FIGHT'], alx: [tiPhone() ? 'Talk · Alexia Erisconos' : 'Talk · Alexia Erisconos, usurper of Eris', 'TALK'], hawm: [tiPhone() ? 'Talk · Thomas Hawthorne' : 'Talk · Thomas Hawthorne, Grand Imperarch', 'TALK'], leadGate: [`Enter · ${ex.near.label}`, 'ENTER'] }[ex.near.id];
     xUI.promptT.textContent = PR ? PR[0] : ord ? (ch1().campDone && !ch1().stormTalk ? 'Talk to James Brown' : 'Give James orders') : ex.near.id === 'james2' ? 'Talk to James Brown' : `Pick up · ${ex.near.label}`;
     xUI.act.textContent = PR ? PR[1] : ord ? (ch1().campDone && !ch1().stormTalk ? 'TALK' : 'ORDER') : ex.near.id === 'james2' ? 'TALK' : 'TAKE';
   }
