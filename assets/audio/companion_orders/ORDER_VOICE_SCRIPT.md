@@ -216,7 +216,7 @@ Pack: `data/cmdPbcPeterVoices.js`
 | PBCPETERCOMMAND5.mp3 | Follow | Right behind you, wanderer. Where else would I be? |
 | PBCPETERCOMMAND6.mp3 | Build a house | A house? Alright. Four walls, a door, and a good view of whoever’s coming. |
 
-## Gareth Williams (Project BC)
+## Gareth Williams (Project BC) · **recorded**
 
 Pack: `data/cmdPbcGarethVoices.js`
 
@@ -229,7 +229,7 @@ Pack: `data/cmdPbcGarethVoices.js`
 | PBCGARETHCOMMAND5.mp3 | Follow | Right behind you! Ow. Sorry. Right behind you. |
 | PBCGARETHCOMMAND6.mp3 | Build a house | A house! I’ve got a form for that! Several, actually. |
 
-## Kevin Murderhorn (Project BC)
+## Kevin Murderhorn (Project BC) · **recorded**
 
 Pack: `data/cmdPbcKevinVoices.js`
 
@@ -242,7 +242,7 @@ Pack: `data/cmdPbcKevinVoices.js`
 | PBCKEVINCOMMAND5.mp3 | Follow | Behind you. Chains and all. |
 | PBCKEVINCOMMAND6.mp3 | Build a house | A house. I’ve broken plenty. Never built one. Let’s find out. |
 
-## Young Thomas Hawthorne
+## Young Thomas Hawthorne · **recorded**
 
 Pack: `data/cmdOrionThomasVoices.js`
 
@@ -255,7 +255,7 @@ Pack: `data/cmdOrionThomasVoices.js`
 | ORIONTHOMASCOMMAND5.mp3 | Follow | Right behind you, wanderer. Like the Commander taught me. |
 | ORIONTHOMASCOMMAND6.mp3 | Build a house | A shelter? We dug trenches at Kaliningrad. A hut’s a holiday. |
 
-## Lord Sevirrus
+## Lord Sevirrus · **recorded**
 
 Pack: `data/cmdSevSevirrusVoices.js`
 
@@ -268,7 +268,7 @@ Pack: `data/cmdSevSevirrusVoices.js`
 | SEVSEVIRRUSCOMMAND5.mp3 | Follow | Lead, then. For now, I follow. |
 | SEVSEVIRRUSCOMMAND6.mp3 | Build a house | A house? I was born in a palace. I suppose I can manage a hovel. |
 
-## Hak Chompjak V (at the blockade and at Carax)
+## Hak Chompjak V (at the blockade and at Carax) · **recorded**
 
 Pack: `data/cmdHakVoices.js`
 
