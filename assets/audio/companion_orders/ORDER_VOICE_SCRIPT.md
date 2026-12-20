@@ -112,7 +112,7 @@ Pack: `data/cmdCroxianVoices.js`
 | CROXIANCOMMAND5.mp3 | Follow | On you. I’ve got your back. |
 | CROXIANCOMMAND6.mp3 | Build a house | Shelter first. That’s basic training. Leave it with me. |
 
-## Malia de Toro · Mine to Follow recorded, Build a house still to record
+## Malia de Toro · **recorded**
 
 Pack: `data/cmdMaliaVoices.js`
 
@@ -123,7 +123,7 @@ Pack: `data/cmdMaliaVoices.js`
 | MALIACOMMAND3.mp3 | Base | Returning to base. Everybody comes home. |
 | MALIACOMMAND4.mp3 | Wander | I’ll hold the area. Loosely. |
 | MALIACOMMAND5.mp3 | Follow | On your six, wanderer. |
-| MALIACOMMAND6.mp3 | Build a house | Quarters for the unit? Vale. I’ll have it up before dark. · *to record* |
+| MALIACOMMAND6.mp3 | Build a house | Quarters for the unit? Vale. I’ll have it up before dark. |
 
 ## Pontifex Maximus (every one you anoint, and the Catharsis Spawn) · **recorded**
 
@@ -138,7 +138,7 @@ Pack: `data/cmdPontifexVoices.js`
 | PONTIFEXCOMMAND5.mp3 | Follow | Where you walk, my lord, I follow. |
 | PONTIFEXCOMMAND6.mp3 | Build a house | A sanctuary for you. My hands are yours. |
 
-## Sister of Hawthorne (every one you anoint)
+## Sister of Hawthorne (every one you anoint) · **recorded**
 
 Pack: `data/cmdSisterVoices.js`
 
@@ -151,7 +151,7 @@ Pack: `data/cmdSisterVoices.js`
 | SISTERCOMMAND5.mp3 | Follow | I’m with you, wanderer. Always. |
 | SISTERCOMMAND6.mp3 | Build a house | A home for you? Leave it to me. I’ve raised walls before. |
 
-## Josiah Williams II
+## Josiah Williams II · **recorded**
 
 Pack: `data/cmdJosiah2Voices.js`
 
@@ -164,7 +164,7 @@ Pack: `data/cmdJosiah2Voices.js`
 | JOSIAH2COMMAND5.mp3 | Follow | Right behind you. That’s where I’m best, honestly. |
 | JOSIAH2COMMAND6.mp3 | Build a house | A whole house? Okay. I’ve read about this. Mostly. |
 
-## Javek
+## Javek · **recorded**
 
 Pack: `data/cmdJavekVoices.js`
 
@@ -177,7 +177,7 @@ Pack: `data/cmdJavekVoices.js`
 | JAVEKCOMMAND5.mp3 | Follow | After you, wanderer. Someone has to watch your back. |
 | JAVEKCOMMAND6.mp3 | Build a house | A dwelling. I once designed cities for the Grob. I suppose a hut will do. |
 
-## Tyrotaronus
+## Tyrotaronus · **recorded**
 
 Pack: `data/cmdTyrotaronusVoices.js`
 
@@ -190,7 +190,7 @@ Pack: `data/cmdTyrotaronusVoices.js`
 | TYROTARONUSCOMMAND5.mp3 | Follow | I walk with you, wanderer. |
 | TYROTARONUSCOMMAND6.mp3 | Build a house | A shelter. I have had none of my own for a very long time. I will build you a good one. |
 
-## Josiah Richards (Project BC)
+## Josiah Richards (Project BC) · **recorded**
 
 Pack: `data/cmdPbcJosiahVoices.js`
 
@@ -203,7 +203,7 @@ Pack: `data/cmdPbcJosiahVoices.js`
 | PBCJOSIAHCOMMAND5.mp3 | Follow | After you. I’ll keep the minutes. |
 | PBCJOSIAHCOMMAND6.mp3 | Build a house | A house. Planning permission granted. By me. |
 
-## Peter Chambers (Project BC)
+## Peter Chambers (Project BC) · **recorded**
 
 Pack: `data/cmdPbcPeterVoices.js`
 
