@@ -4463,3 +4463,19 @@ Tested in a headless browser, as a woman with a man (and as a man with a woman):
 - **Your partner carrying:** a woman's baby took your family name.
 
 No errors.
+
+## A baby on the way shows
+
+Whoever is carrying the baby, you or your partner, now has a bump, built like Nico Brown's in Chapter II.
+- **What it's made of:** a rounded bump in the material of whatever covers the belly (the spacesuit, an outfit, armour), on the front of the body. It moves with them, and its colour follows theirs.
+- **Its size:** from Nico's, about a sixth of the height across, standing out past the body. On a bulky spacesuit or armour it's a little bigger and stands further out, so it still shows past the arms.
+- **It grows:** small at first, full by the end of the 45 minutes. When the story decides when the baby comes (Chapter III or IV), it grows over an hour and a half and stays full; it's full during labour.
+- **When it goes:** at the birth (or the loss).
+- **Copies of you:** residents and people made from your body never get your bump.
+
+Tested in a headless browser:
+- **On you:** a pregnant woman wanderer in a spacesuit got the bump on her front, below the chest unit, in the suit's own white. It showed clearly side-on with the arms out of the way.
+- **On your partner:** a pregnant wife got her own bump.
+- **Copies:** a resident made from your body while you were pregnant had none.
+
+No errors.
