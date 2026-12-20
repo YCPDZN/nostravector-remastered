@@ -4253,3 +4253,68 @@ Tested in a headless browser:
 No errors.
 
 Not checked: frame rate on a phone in Alphinos at noon; the Citadel el Erisconos, Timpur Prime and Obra-Spira on the ground (they use the same code as the capitals tested).
+
+## Orion Mascar's friends in Ad-Nostra
+
+Orion Mascar has lived on the coast by Ad-Nostra for years. **About a quarter of Ad-Nostra's people are old friends of his**, never the cruel ones; everyone else knows him only by sight. Which people are his friends is fixed for each playthrough, like the rest of the cast.
+- **Do you know Orion Mascar?** Anyone who lives in Ad-Nostra can be asked. Most of them know him only to nod to, and say his friends would know better. His friends talk about him, and their answer follows his story:
+
+  | Orion's story | What his friends say |
+  | --- | --- |
+  | At home on the coast | The war he never talks about, the roof he fixed for free, the Thursday card games where he cheats (badly). |
+  | Travelling with you | They tease him, and ask you to look after him. |
+  | In your crew, but not with you now | A message for him: he still owes them a drink. |
+  | Gone | They're hurt he didn't say goodbye. |
+  | Gone over to Hawthorne | They can't understand it. |
+  | Dead | They mourn him, and lit a lamp for him at the quay. |
+
+  Asking one of his friends about him warms them to you a little.
+- **When he's with you,** his friends sometimes greet him first ("Orion! Where have you been?").
+- **Their own words and their bio** say they're an old friend of Orion Mascar's, or were.
+
+Tested in a headless browser on a Chapter III save:
+- **Who knows him:** 19 of Ad-Nostra's 84 people are his friends, none of them cruel, and nobody outside Ad-Nostra.
+- **Asking about him:** a friend and a stranger gave different answers. A friend's answer changed when Orion went over to Hawthorne, and again when he died.
+- **Their words:** "Tell me about yourself" and the bio mention him.
+
+No errors.
+
+## The House of Chompjak: Hak's relatives among the people
+
+Now and then you meet another Chompjak. About 1 Chompy in 20 belongs to the House of Chompjak, usually 6 to 9 in a playthrough, mostly in Alphinos and Karribassa. Who they are is picked from the playthrough's seed, like the rest of the cast.
+- **Who they are:** each carries the Chompjak name (Zara Chompjak, Brixen Chompjak the Younger) and is related to Hak:
+  - a distant cousin or second cousin (most often), or a cousin;
+  - rarely, a great-nephew or great-niece;
+  - more rarely, a nephew, niece or nibling.
+- **Their side:** most are loyal to the Chompy Empire, and a few answer to nobody. Some are minor nobles of the House of Chompjak. A Chompjak who was already a pirate stays one: the family's black sheep.
+- **"Related to: Hak Chompjak"** appears in gold on their name tag, after their name at the top of their bio, and on the People screen.
+- **In their own words:** "I'm a distant cousin of Hak Chompjak. Yes, that Hak. No, I can't get you an audience." A pirate Chompjak says the family doesn't talk about them.
+
+Tested in a headless browser on a Chapter III save:
+- **How many:** 9 Chompjaks among 188 Chompy, and 6 to 9 in three other playthroughs.
+- **Names:** every name in the cast is still unique.
+- **Where it shows:** the bio header, the People screen and "Tell me about yourself" all say they're related to Hak.
+
+No errors.
+
+## Orion Mascar's house: you can go in
+
+The house on the coast by Ad-Nostra, where you woke up from your fever, has a door you can use now (E / ENTER on the porch).
+- **When it opens:** once Orion Mascar has died, or if you spared Croxian. Until then it's locked, and Orion has never asked you in.
+- **What's inside:**
+  - **His bed:** the one you woke up in, with the water glass still beside it.
+  - **His table:** an old radio on it, two chairs, and a map of the coast on the wall, with Ad-Nostra circled in red and "home" written beside it.
+  - **His rifle rack:** one old rifle left on it, a footlocker below, and his three medals from the Third World War in a case. He never wore them.
+  - **The rest:** a kitchen, shelves of books, an armchair, windows on the sea and a ceiling fan.
+- **The photograph** hangs over his armchair: Orion Mascar, his hair still black, and Croxian, in New London, looking out over Trafalgar Square.
+  - **How it's made:** it's taken in the game with their own models, Croxian without his helmet or his scythe. The square behind them has Nelson's Column ringed with New London's light, the lions, the fountains and the National Gallery. It's printed warm and faded, with a white border and "New London" underneath.
+  - **Look at it (E / LOOK):** on the back, in Orion's hand: "New London. Me and the boy." If Orion is dead, dust has settled on the glass. If not, it's been wiped clean recently.
+- **Looking around:** the bed, the map and the medals can be looked at too.
+
+Tested in a headless browser on a Chapter III save:
+- **Locked:** the door stayed locked before Croxian was spared.
+- **Inside:** once he was spared, the house opened. The photograph was taken and hung, and Orion (alive, following you) came in too.
+- **Looking:** the four things to look at each showed their text.
+- **Leaving:** put you back on the porch.
+
+No errors.
