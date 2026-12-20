@@ -281,7 +281,7 @@ Pack: `data/cmdHakVoices.js`
 | HAKCOMMAND5.mp3 | Follow | Lead, wanderer. The Chompy Empire follows you! |
 | HAKCOMMAND6.mp3 | Build a house | A house? I will build you one fit for an emperor. Or a small one. A small one is quicker. |
 
-## Darius Ancin (at the blockade and at Carax)
+## Darius Ancin (at the blockade and at Carax) · **recorded**
 
 Pack: `data/cmdDariusVoices.js`
 
@@ -294,7 +294,7 @@ Pack: `data/cmdDariusVoices.js`
 | DARIUSCOMMAND5.mp3 | Follow | You lead. I’ll follow. |
 | DARIUSCOMMAND6.mp3 | Build a house | Housing. Every government promises it. Let me actually deliver some. |
 
-## Vishara Erisconos (at the blockade and at Carax)
+## Vishara Erisconos (at the blockade and at Carax) · **recorded**
 
 Pack: `data/cmdVisharaVoices.js`
 
@@ -307,7 +307,7 @@ Pack: `data/cmdVisharaVoices.js`
 | VISHARACOMMAND5.mp3 | Follow | Lead on. Eris is with you. |
 | VISHARACOMMAND6.mp3 | Build a house | A house. Nyrexia would ask for a tower. I will give you walls that hold. |
 
-## Archamus (at Carax)
+## Archamus (at Carax) · **recorded**
 
 Pack: `data/cmdArchamusVoices.js`
 
@@ -319,3 +319,29 @@ Pack: `data/cmdArchamusVoices.js`
 | ARCHAMUSCOMMAND4.mp3 | Wander | I will wander, as I did in the gardens of Archiostal. |
 | ARCHAMUSCOMMAND5.mp3 | Follow | Lead on, wanderer. I will follow. |
 | ARCHAMUSCOMMAND6.mp3 | Build a house | A shelter. I raised gardens on Archiostal. I can raise you walls. |
+
+## Am-Grek, High Hierarch (at Carax) · **recorded**
+
+Pack: `data/cmdAmgrekVoices.js`
+
+| File | Order | Line |
+|---|---|---|
+| AMGREKCOMMAND1.mp3 | Mine | Archamus made the stone. I will honour it as I break it. |
+| AMGREKCOMMAND2.mp3 | Explore | I will go ahead. Archamus will show me the way. |
+| AMGREKCOMMAND3.mp3 | Base | I return to base, to pray until you call. |
+| AMGREKCOMMAND4.mp3 | Wander | I will walk here a while, and listen for the Prime Good. |
+| AMGREKCOMMAND5.mp3 | Follow | Lead on, wanderer. The Grek walk with you. |
+| AMGREKCOMMAND6.mp3 | Build a house | A house, built with faith and Grek hands. It will outlast us both. |
+
+## Timpur IV, First Consul of Timpur (at Carax) · **recorded**
+
+Pack: `data/cmdTimpurVoices.js`
+
+| File | Order | Line |
+|---|---|---|
+| TIMPURCOMMAND1.mp3 | Mine | Even a First Consul can swing a pick. Stand back. |
+| TIMPURCOMMAND2.mp3 | Explore | I will scout ahead. Timpur is used to living at the edge of the map. |
+| TIMPURCOMMAND3.mp3 | Base | Back to base. I will hold it, as the Republic holds its borders. |
+| TIMPURCOMMAND4.mp3 | Wander | I will walk a while. A consul should know the ground he stands on. |
+| TIMPURCOMMAND5.mp3 | Follow | After you, wanderer. The Republic of Timpur stands with you. |
+| TIMPURCOMMAND6.mp3 | Build a house | A house? Put it to the senate. …The senate agrees. I will build it. |
