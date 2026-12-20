@@ -4508,12 +4508,14 @@ Once the Terran Empire stands (Chapter V), it can go after Carax, at the heart o
 - **What counts:** Carax has to be taken in a war: the war for Carax, or any war that ends with Carax in the Terran Empire's hands. Being handed Carax doesn't count, and nor does holding it already when the Terran Empire is formed.
 - **The decree:** a notice ("THE MILKY WAY IS NOW THE PLAZITH RIM") and a line in the empires log name the Emperor who renamed it.
 - **Where the new name shows:** the galaxy map's title and switch button, the Xonexi–Plazith Rim Gateway (both of its systems), the system panel, the map's subtitle, notices and messages, dialogue, what residents say, the Resident empires panel, the portal and the event horizon, and the Nostrapedia. The Emperor's file gains a **Renamed** fact and a paragraph about the decree.
-- **How long it lasts:** as long as the Terran Empire stands, even if it loses Carax again. When the Terran Empire falls, the Milky Way gets its name back.
+- **How long it lasts:** only while the Terran Empire holds Carax. If Carax is recaptured, whoever takes it (you, another resident, good or evil, or another empire), the Milky Way gets its name back at once: a notice says who recaptured it ("THE PLAZITH RIM IS THE MILKY WAY AGAIN"), and so does the empires log. The Terran Empire has to conquer Carax again to rename it again. The name also goes back if the Terran Empire falls.
+- **The Emperor's file remembers:** after a recapture, it says the Milky Way was the Plazith Rim for a while, who took Carax back, and that the Emperor means to have Carax (and the name) again.
 
 Tested in a headless browser on the Chapter V Terran Empire save:
 - **The war:** with another resident empire holding Carax, the Terran Empire declared a war for Carax. It didn't declare a second one while that war ran.
 - **The rename:** winning the war gave the Terran Empire Carax and renamed the galaxy everywhere listed above. The rename survived a save.
 - **No rename:** another empire taking Carax left the name alone.
+- **Recaptured:** another resident empire took Carax back in a war, and the galaxy was the Milky Way again everywhere, with the notice, log line and Emperor's file to match. The Terran Empire conquered it again and the name came back. Then you took Carax, and it was the Milky Way again, while the Terran Empire still stood.
 - **The fall:** when the Terran Empire fell, every name went back to the Milky Way.
 
 No errors.

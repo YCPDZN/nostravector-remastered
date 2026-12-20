@@ -41969,7 +41969,7 @@ function terranFound(e, how, took) {
 function terranTick() { // does it still stand?
   const T = resEmp.terran; if (!T) return;
   const e = resEmp.emp[T.e], L = tiLead(), Dc = (wanderer.dip && wanderer.dip.col) || {};
-  if (e && e.terran && !e.res && e.col.includes('earth') && !Dc.earth && L && L.k === 'res' && L.c.id === T.e) return;
+  if (e && e.terran && !e.res && e.col.includes('earth') && !Dc.earth && L && L.k === 'res' && L.c.id === T.e) { if (T.rim && (!e.col.includes(CARAX) || Dc[CARAX])) rimLost(e, T); return; } // Carax recaptured: the Milky Way again
   terranFall(e, T);
 }
 function terranFall(e, T) { // the Terran Empire falls: back to Terra Imperia, at the edge of the Milky Way; the Federation takes its worlds back
@@ -41994,10 +41994,11 @@ function terranOverlay() { // Sol flies the Terran banner; a puppet Federation s
 }
 /* ---- THE PLAZITH RIM. If the Terran Empire, once it stands, conquers Carax (takes it in a war, from whoever holds it), its Emperor
    renames the Milky Way the Plazith Rim: not "the Plazith Rim Galaxy", just the Plazith Rim. The new name holds while the Terran
-   Empire stands, even if Carax is lost again; when the Terran Empire falls, the Milky Way gets its name back. Everything the game
+   Empire holds Carax: whoever recaptures it (you, another resident, good or evil, or another empire), the Milky Way gets its name
+   back, and the Terran Empire has to conquer Carax again to rename it again. It goes back when the Terran Empire falls, too. Everything the game
    shows goes through rimTx (notices, messages, dialogue, residents' words, the galaxy map, the Nostrapedia, the empires panel); a word
    joiner (U+2060) inside "Milky Way" keeps it as written. To get Carax, the Terran Empire goes to war for it with the empire that
-   holds it (never with you: if Carax is yours, it can only ask). Saved in resEmp.terran.rim: { at, by, from }. ---- */
+   holds it (never with you: if Carax is yours, it can only ask). Saved in resEmp.terran.rim: { at, by, from }; once lost, rimLost: { at, by, to }. ---- */
 function rimOn() { const T = terranOn(); return !!(T && T.rim); }
 function rimTx(s) { // the Milky Way, as the Terran Empire has it named
   if (typeof s !== 'string' || (s.indexOf('ilky') < 0 && s.indexOf('ILKY') < 0) || !rimOn()) return s;
@@ -42016,11 +42017,20 @@ function terranCaraxWar(E) { // the Terran Empire wants the heart of the galaxy:
 }
 function terranRim(e, from) { // the Terran Empire has conquered Carax: the Emperor renames the galaxy
   const T = terranOn(); if (!T || T.e !== e.id || T.rim) return; const c = resRuler(e);
-  T.rim = { at: Date.now(), by: c ? c.name : null, from: from || null };
+  T.rim = { at: Date.now(), by: c ? c.name : null, from: from || null }; delete T.rimLost;
   resEmpLog(`${c ? `Emperor ${c.name}` : 'The Emperor'} renamed the Milky⁠ Way: from today it is the Plazith Rim`);
   try { applyChapterFactions(); } catch (er) {} // (rimNames: the Gateway's systems)
   try { if (GAL.open && (GAL.view || 'milky') === 'milky') { const t = galEl().querySelector('.gal-top b'); if (t) t.textContent = 'THE PLAZITH RIM'; } } catch (er) {}
   if (state === 'explore' || state === 'space') { notice('The Terran Empire conquers Carax', 'THE MILKY⁠ WAY IS NOW THE PLAZITH RIM', 5600); sfx.alarm(); setTimeout(() => lootMsg(`By decree of ${c ? `Emperor ${c.name}` : 'the Emperor'} · see the Nostrapedia`, TI_COL), 5700); }
+  saveRoster();
+}
+function rimLost(e, T) { // Carax recaptured from the Terran Empire: the Plazith Rim is the Milky Way again
+  const h = resCaraxHolder(), who = h === 'you' ? wanderer.name : h ? h.name : null, c = resRuler(e);
+  T.rimLost = { at: Date.now(), by: T.rim.by || (c ? c.name : null), to: who }; delete T.rim;
+  resEmpLog(`${who ? `${who} recaptured Carax from the Terran Empire` : 'The Terran Empire lost Carax'}: the Plazith Rim is the Milky Way again`);
+  try { applyChapterFactions(); } catch (er) {} // (rimNames: the Gateway's systems)
+  try { if (GAL.open && (GAL.view || 'milky') === 'milky') { const t = galEl().querySelector('.gal-top b'); if (t) t.textContent = 'MILKY WAY GALAXY'; } } catch (er) {}
+  if (state === 'explore' || state === 'space') { notice(who ? `${who} recaptures Carax` : 'The Terran Empire loses Carax', 'THE PLAZITH RIM IS THE MILKY WAY AGAIN', 5200); sfx.chime(); }
   saveRoster();
 }
 function terranEmpSpec(c) { // the Emperor, in the House of Commons
@@ -42050,7 +42060,7 @@ function terranFiles(K, T, file, nm, words) { // the Terran Empire's files in th
     `${how}, ${nm(c)} broke President Darius Ancin and took Earth, and succeeded where Hawthorne failed. ${fate}`,
     `Grand Imperarch was never going to be enough after that. So ${nm(c)} made a new title, Emperor of the Terran Empire, and gave the old one away${gi ? `: ${nm(gi)}, once the first deputy, is Grand Imperarch of Terra Imperia now, and keeps its army and its creed for the Emperor` : ''}.`,
     `The Emperor rules from the House of Commons, from the Speaker’s chair where Ancin once called the House to order.${dep2.length ? ` Deputy: ${dep2.map(nm).join(' and ')}.` : ''}${Pn.length ? ` Pontifexes: ${Pn.join(', ')}.` : ''}`,
-    ...(T.rim ? [`Then the Terran Empire conquered Carax${T.rim.from ? `, taking it from ${ccEsc(T.rim.from)}` : ''}, at the heart of the galaxy, and ${nm(c)} renamed the galaxy itself. By imperial decree the Milky⁠ Way is the Plazith Rim now: not the Plazith Rim Galaxy, only the Plazith Rim.`] : [])])));
+    ...(T.rim ? [`Then the Terran Empire conquered Carax${T.rim.from ? `, taking it from ${ccEsc(T.rim.from)}` : ''}, at the heart of the galaxy, and ${nm(c)} renamed the galaxy itself. By imperial decree the Milky⁠ Way is the Plazith Rim now: not the Plazith Rim Galaxy, only the Plazith Rim.`] : T.rimLost ? [`For a while the Milky⁠ Way was the Plazith Rim: ${nm(c)} renamed it when the Terran Empire conquered Carax. ${T.rimLost.to ? `When ${ccEsc(T.rimLost.to)} recaptured Carax` : 'When Carax was lost'}, the old name came back. The Emperor means to take Carax again, and the name with it.`] : [])])));
   if (gi && residents.includes(gi)) out.push(allegiance(file(gi, 'Grand Imperarch of Terra Imperia', [['Rank', 'Grand Imperarch'], ['Formerly', 'First deputy of Terra Imperia'], ['Serves', `${nm(c)}, Emperor of the Terran Empire`]],
     [`${nm(gi)} is the Grand Imperarch of Terra Imperia. When ${nm(c)} took the new title of Emperor, ${nm(gi)}, the first deputy, was given the old one.`,
      `Terra Imperia is the Terran Empire’s army and its creed now, and ${nm(gi)} keeps both, answering to the Emperor alone.`])));
