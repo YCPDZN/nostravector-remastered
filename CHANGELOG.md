@@ -4501,3 +4501,19 @@ Terra Imperia's remnants aren't a story faction in Chapter V. Led by a resident 
 - **When it falls** (it loses Earth to you or anyone, its empire is destroyed, or its Emperor leaves Terra Imperia), the tab is **THE CATHARSIS** again (Hawthorne, Draven and Zark back). The ex-Emperor is Grand Imperarch once more and their replacement is a deputy again. Terra Imperia goes back to the edge of the Milky Way, and the Federation worlds it took are free: Darius Ancin restores the Federation.
 
 Tested with a script that ran each outcome (Annihilation, Vassalisation, Conquest) from the declaration through the fall: the right worlds changed hands, the ranks, Nostrapedia files and map labels were right, and everything reverted when the empire fell. Not yet played in the browser.
+
+## The Plazith Rim
+Once the Terran Empire stands (Chapter V), it can go after Carax, at the heart of the galaxy. If it conquers Carax, its Emperor renames the Milky Way **the Plazith Rim**: just "the Plazith Rim", not "the Plazith Rim Galaxy".
+- **The war for Carax:** while another resident empire holds Carax, the Terran Empire goes to war with it for Carax now and then (about once every twenty minutes of play, whether resident empires are switched on or not). It never attacks you for it: if Carax is yours, it can only ask, like any empire.
+- **What counts:** Carax has to be taken in a war: the war for Carax, or any war that ends with Carax in the Terran Empire's hands. Being handed Carax doesn't count, and nor does holding it already when the Terran Empire is formed.
+- **The decree:** a notice ("THE MILKY WAY IS NOW THE PLAZITH RIM") and a line in the empires log name the Emperor who renamed it.
+- **Where the new name shows:** the galaxy map's title and switch button, the Xonexi–Plazith Rim Gateway (both of its systems), the system panel, the map's subtitle, notices and messages, dialogue, what residents say, the Resident empires panel, the portal and the event horizon, and the Nostrapedia. The Emperor's file gains a **Renamed** fact and a paragraph about the decree.
+- **How long it lasts:** as long as the Terran Empire stands, even if it loses Carax again. When the Terran Empire falls, the Milky Way gets its name back.
+
+Tested in a headless browser on the Chapter V Terran Empire save:
+- **The war:** with another resident empire holding Carax, the Terran Empire declared a war for Carax. It didn't declare a second one while that war ran.
+- **The rename:** winning the war gave the Terran Empire Carax and renamed the galaxy everywhere listed above. The rename survived a save.
+- **No rename:** another empire taking Carax left the name alone.
+- **The fall:** when the Terran Empire fell, every name went back to the Milky Way.
+
+No errors.
