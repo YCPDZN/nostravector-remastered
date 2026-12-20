@@ -4479,3 +4479,10 @@ Tested in a headless browser:
 - **Copies:** a resident made from your body while you were pregnant had none.
 
 No errors.
+
+## Residents can turn to Terra Imperia
+- A resident's own bio decides it. A human resident whose personality or "in their own words" says they hate xenos (aliens, non-humans, the Chompy, Grek, Erisians…, "humanity first", xenophobic) or that they love Thomas Hawthorne joins Terra Imperia from Chapter III and turns villain. Rewrite the bio and they leave. Non-human residents never join.
+- While Hawthorne lives they are sworn to him. Once he falls, the first xenophobe among them (or, with none, the first to love Hawthorne) takes Terra Imperia over as the new Grand Imperarch and moves it to the free world farthest from Sol in the Milky Way. It shows on the galaxy map in Terra Imperia's teal.
+- The new Grand Imperarch appoints two deputies and three pontifexes: residents who joined after them first, then cruel humans from the cast. Every later xenophobe joins them.
+- If Croxian died and Orion Mascar lives, Orion is Grand Imperarch and they serve as his deputies. On the bad ending that means Orion always leads. On the neutral path, the resident takes over only once Orion is dead.
+- The Grand Imperarch and their resident deputies and pontifexes get Nostrapedia files in the Terra Imperia / Catharsis section, with their own figure, their words and the council. Resident name tags read "Terra Imperia", and their bios get a Terra Imperia section.
