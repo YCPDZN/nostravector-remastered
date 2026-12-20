@@ -4349,3 +4349,20 @@ Tested in a headless browser:
 The exact numbers move a little with who's away on a trip. In every chapter, only Grek were in Carax.
 
 No errors.
+
+## Fixes: warm homes, the right arms, and the last three cities checked
+
+- **Homes are warm inside.** In someone's home (or Orion's) it's 21 °C, whatever the world outside, and you count as sheltered, so your suit's heat recovers. No snow or storm falls indoors. Before this, a house on Eris was −232 °C inside and drained your suit.
+- **The right arms for everyone.** Residents and named people used to take their arm pose (and the alignment tint meant for the spacesuit) from *your* body, not their own. A Chompy, Erisian or other non-human would get the spacesuit's lowered arms whenever you were playing a human, and a human in a spacesuit wouldn't when you weren't. Each of them now reads their own body.
+- **Checked on the ground:** the three capitals that hadn't been visited yet.
+
+  | City | People | Out at noon | Houses |
+  | --- | --- | --- | --- |
+  | the Citadel el Erisconos | 103 | 58 | 50 |
+  | Timpur Prime | 88 | 52 | 46 |
+  | Obra-Spira | 52 | 32 | 28 |
+
+  In each one, someone nearby wore their own face and could be talked to, a house opened with a friend's key, and leaving put you back at the door.
+- **The phone in Alphinos at noon:** the crowd capped at 70 people, with 3 shared bodies loaded, 1 person in their own face and 44 doors. The crowd took 1.2 ms of each frame and the named people 0.3 ms, measured on the test machine's slow processor. That's well inside a frame. The drawing itself wasn't measured, since there's no phone graphics chip here.
+
+No errors.
