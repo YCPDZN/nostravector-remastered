@@ -8936,7 +8936,7 @@ const SIEGE_LEADS = {
 const ICE_MAGES = ['lead:vishara', 'fin:vishara', 'nyrexia']; // Vishara and her sister Nyrexia fight with ice magic
 const SG = { base: null, rover: null, bosses: [], fought: false };
 const siegeQ = () => ch3Now() && c3f('siegeOn') && !c3f('siegeWon');
-const cmdLeadIds = () => [...Object.keys(SIEGE_LEADS), ...(typeof FINAL_LEADS !== 'undefined' ? Object.keys(FINAL_LEADS) : [])].filter(id => partyNow().includes(id)); // the leaders who take your orders: Hak, Darius and Vishara at the blockade; Hak, Archamus, Vishara and Darius at Carax
+const cmdLeadIds = () => [...Object.keys(SIEGE_LEADS), ...(typeof FINAL_LEADS !== 'undefined' ? Object.keys(FINAL_LEADS) : [])].filter(id => partyNow().includes(id)); // the leaders who take your orders: Hak, Darius and Vishara at the blockade; Hak, Archamus, Vishara, Darius, Am-Grek and Timpur IV at Carax
 const finCmd = () => typeof FINAL_LEADS !== 'undefined' && Object.keys(FINAL_LEADS).some(id => partyNow().includes(id));
 const cmdAdv = () => finCmd() ? (bstLive() && bstWar() ? bstTarget() : null) : SG.base; // where Advance sends them: Terra Imperia's base, or the next step up the Bastion
 const siegeLeadsOn = () => !!wanderer && cmdLeadIds().length > 0;
@@ -8960,6 +8960,7 @@ function compLevel(id) {
   if (id === 'james') return clamp(pl + 2, 3, 100); // James has been out on the ice longer than you
   if (String(id).startsWith('pont:')) { const P = pontById(id.slice(5)); return P ? clamp(Math.max(P.lv || 1, pl), 1, 110) : pl; } // a Pontifex keeps pace with you
   if (SIEGE_LEADS[id]) return leadSpec(SIEGE_LEADS[id].spec).lv; // a faction leader fights at a faction leader's level
+  if (id === 'fin:amgrek' || id === 'fin:timpur') return 80; // Am-Grek and Timpur IV, at Carax: level 80
   if (String(id).startsWith('fin:')) return clamp(pl + 3, 55, 70); // the final battle's leaders: strong, but it's still your fight
   if (id === 'khazglar') { const b = (wanderer && wanderer.ch3 && wanderer.ch3.khzBase) || pl; return clamp(KHZ_LV + pl - b, KHZ_LV, 110); } // level 15 when he joins (the level he fought you at), rising with you after
   const L = COMPANIONS.find(c => c.id === id); if (L && L.lv) return clamp(L.lv + pl - 1, L.lv, 110);
@@ -16424,7 +16425,7 @@ function iceBolt(R, foe) { // a shard of blue ice flies from the caster's hand, 
   const step = () => { k += .09; if (k >= 1 || !m.parent) { wScene.remove(m); burst(tx, ty, tz, 22, 3, .75, .9, 1, .6, .9, 1.2); sfx.hit && sfx.hit('ice'); if (!foe.dead) { foe.slowT = 2.5; } return; } m.position.set(lerp(sx, tx, k), lerp(sy, ty, k) + Math.sin(k * Math.PI) * .6, lerp(sz, tz, k)); requestAnimationFrame(step); }; step();
 }
 function siegeCmd(mode) { // Follow · Hold position · Advance, for Hak, Darius and Vishara together
-  const ids = cmdLeadIds(); if (!ids.length) return; const fin = finCmd(), who = fin ? 'Hak, Archamus, Vishara and Darius' : 'Hak, Darius and Vishara';
+  const ids = cmdLeadIds(); if (!ids.length) return; const fin = finCmd(), who = fin ? 'Hak, Archamus, Vishara, Darius, Am-Grek and Timpur IV' : 'Hak, Darius and Vishara';
   if (mode === 'advance' && fin && !cmdAdv()) { lootMsg('Nothing to advance on here · the Bastion is on Carax', '#cfd6e6'); return; }
   if (mode === 'advance' && !fin && !SG.base) { lootMsg(siegeQ() ? 'Nothing to advance on here · Terra Imperia’s base is on Janira Prime' : 'Nothing to advance on here', '#cfd6e6'); return; }
   const p = player.position; (wanderer.cmds || (wanderer.cmds = {}));
@@ -16439,7 +16440,7 @@ function siegeCmdUI() {
   if (!el) { if (!on) return; el = document.createElement('div'); el.id = 'siegeCmd'; el.innerHTML = '<small id="siegeCmdWho">HAK · DARIUS · VISHARA</small><div><button data-m="follow">Follow<em>G</em></button><button data-m="hold">Hold position<em>H</em></button><button data-m="advance">Advance<em>J</em></button></div>';
     el.addEventListener('pointerdown', e => { const b = e.target.closest('button[data-m]'); if (!b) return; e.preventDefault(); e.stopPropagation(); siegeCmd(b.dataset.m); }); document.body.appendChild(el); }
   const fin = on && finCmd(); el.classList.toggle('on', on); const m = (wanderer && wanderer.cmds && wanderer.cmds[fin ? 'fin:hak' : 'lead:hak']) || 'follow';
-  { const w = el.querySelector('#siegeCmdWho'); if (w) w.textContent = fin ? 'HAK · ARCHAMUS · VISHARA · DARIUS' : 'HAK · DARIUS · VISHARA'; }
+  { const w = el.querySelector('#siegeCmdWho'); if (w) w.textContent = fin ? (tiPhone() ? 'THE SIX LEADERS' : 'HAK · ARCHAMUS · VISHARA · DARIUS · AM-GREK · TIMPUR IV') : 'HAK · DARIUS · VISHARA'; }
   for (const b of el.querySelectorAll('button')) { b.classList.toggle('sel', b.dataset.m === m); b.style.display = b.dataset.m === 'advance' && !(fin ? cmdAdv() : SG.base) ? 'none' : ''; } // Advance: only on Janira Prime, with the base still standing
 }
 /* ---- before the blockade: Orion goes back to the Nostra. He found you half dead in the heat, sat two weeks by your fever, held you on
@@ -27031,7 +27032,7 @@ function nicoCmd(mode, quiet) {
 }
 /* ---- every other companion answers your orders in their own words, like James and Orion: one set each, the same whatever their alignment.
    Voiced from data/cmd<Name>Voices.js (<NAME>COMMAND1–6 = mine, explore, base, wander, follow, build, in that order; script: assets/audio/companion_orders/ORDER_VOICE_SCRIPT.md);
-   subtitles until a pack's there. Hak, Darius and Vishara say the same at the blockade and at Carax; a Pontifex, and a Catharsis Spawn, speak with the Pontifex's
+   subtitles until a pack's there. Hak, Darius and Vishara say the same at the blockade and at Carax (Archamus, Am-Grek and Timpur IV are only at Carax); a Pontifex, and a Catharsis Spawn, speak with the Pontifex's
    lines and a Sister with hers (as in a fight). James Brown as the Pontifex Maximus keeps James's own; imported or custom characters without a set use James's. ---- */
 const CBARK = {
   nico: NBARK,
@@ -27056,6 +27057,8 @@ const CBARK = {
   darius: { mine: 'I’ve signed a lot of mining permits. Never swung a pick. First time for everything.', explore: 'I’ll have a look around. Keep the line open.', base: 'Heading back to base. Call me if anything changes.', wander: 'I’ll walk a while. It helps me think.', follow: 'You lead. I’ll follow.', build: 'Housing. Every government promises it. Let me actually deliver some.' },
   vishara: { mine: 'I will cut the stone with ice. It is quicker.', explore: 'I will see what lies ahead. Stay where I can find you.', base: 'I return to base. Send word if you need me.', wander: 'I will walk here a while. It has been long since I walked anywhere without guards.', follow: 'Lead on. Eris is with you.', build: 'A house. Nyrexia would ask for a tower. I will give you walls that hold.' },
   archamus: { mine: 'The stone remembers older hands than mine. Still, it will yield.', explore: 'I will walk ahead. There is always more to see than one lifetime allows.', base: 'I return to base. I will tend whatever grows there.', wander: 'I will wander, as I did in the gardens of Archiostal.', follow: 'Lead on, wanderer. I will follow.', build: 'A shelter. I raised gardens on Archiostal. I can raise you walls.' },
+  amgrek: { mine: 'Archamus made the stone. I will honour it as I break it.', explore: 'I will go ahead. Archamus will show me the way.', base: 'I return to base, to pray until you call.', wander: 'I will walk here a while, and listen for the Prime Good.', follow: 'Lead on, wanderer. The Grek walk with you.', build: 'A house, built with faith and Grek hands. It will outlast us both.' },
+  timpur: { mine: 'Even a First Consul can swing a pick. Stand back.', explore: 'I will scout ahead. Timpur is used to living at the edge of the map.', base: 'Back to base. I will hold it, as the Republic holds its borders.', wander: 'I will walk a while. A consul should know the ground he stands on.', follow: 'After you, wanderer. The Republic of Timpur stands with you.', build: 'A house? Put it to the senate. …The senate agrees. I will build it.' },
 };
 const cBarkKey = id => { id = String(id); if (id.startsWith('pont:')) return ccbKey(id); const m = id.match(/^(?:lead|fin):(.+)$/); return m ? m[1] : id; };
 const cBark = (id, mode) => { const S = CBARK[cBarkKey(id)]; return (S && S[mode]) || JBARK[mode]; };
@@ -30090,19 +30093,21 @@ function hakzTick(B, dt, live) {
     if (B.t > 8) { B.st = 'chase'; c.dmgMul = 1; B.ultCd = (B.stage === 1 ? 38 : B.stage === 2 ? 34 : 28) / (B.enr ? 1.25 : 1); B.cd = .5; sfx.whoosh(); } }
   animRig(R, dt);
 }
-// ---- the leaders who fight beside you to the end: Hak, Archamus, Vishara and Darius, as at the siege of Janira Prime.
+// ---- the leaders who fight beside you to the end: Hak, Archamus, Vishara and Darius, as at the siege of Janira Prime, and Am-Grek and Timpur IV with them.
 //      They join your party when you warp into Sagittarius A* and go home once it's over. ----
 const FINAL_LEADS = {
   'fin:hak': { name: 'Hak', full: 'Hak Chompjak V', rig: () => SIEGE_LEADS['lead:hak'].rig() },
   'fin:archamus': { name: 'Archamus', full: 'Archamus', rig: () => leadTag('prArchamus', 3.1, 'none')() }, // his rigged body, at his true height (not the giant glowing figure from Archiostal, which swallowed the camera whole)
   'fin:vishara': { name: 'Vishara', full: 'Vishara Erisconos', rig: () => SIEGE_LEADS['lead:vishara'].rig() },
-  'fin:darius': { name: 'Darius', full: 'Darius Ancin', rig: () => SIEGE_LEADS['lead:darius'].rig() }
+  'fin:darius': { name: 'Darius', full: 'Darius Ancin', rig: () => SIEGE_LEADS['lead:darius'].rig() },
+  'fin:amgrek': { name: 'Am-Grek', full: 'Am-Grek, High Hierarch', rig: () => amgRig(1.07) }, // in his red armour and crown, as in the throne room (level 80)
+  'fin:timpur': { name: 'Timpur IV', full: 'Timpur IV, First Consul of Timpur', rig: () => leadTimpur() } // crowned, with his sword (level 80)
 };
 function finLeadsJoin() {
   if (!wanderer || (wanderer.ch4 || {}).gvSlain) return; // the villain's good ending: they're dead const ids = Object.keys(FINAL_LEADS); if (ids.every(id => (wanderer.party || []).includes(id))) return;
   wanderer.party = [...new Set([...(wanderer.party || []), ...ids])]; wanderer.cmds = wanderer.cmds || {}; for (const id of ids) wanderer.cmds[id] = 'follow';
   const c = curChar(); if (c) { c.party = wanderer.party; c.cmds = wanderer.cmds; } saveRoster(); syncCrewParty(); try { placeCrew().catch(() => null); refreshJamesUI(); } catch (e) {}
-  setTimeout(() => lootMsg(tiPhone() ? 'Hak, Archamus, Vishara and Darius fight beside you' : 'Hak, Archamus, Vishara and Darius fight beside you to the end', '#ffd36a'), 1200);
+  setTimeout(() => lootMsg(tiPhone() ? 'Six leaders fight beside you' : 'Hak, Archamus, Vishara, Darius, Am-Grek and Timpur IV fight beside you to the end', '#ffd36a'), 1200);
 }
 function finLeadsLeave() {
   if (!wanderer) return; const ids = Object.keys(FINAL_LEADS); if (!(wanderer.party || []).some(id => ids.includes(id))) return;
