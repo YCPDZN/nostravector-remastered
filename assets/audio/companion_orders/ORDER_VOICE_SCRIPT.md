@@ -112,7 +112,7 @@ Pack: `data/cmdCroxianVoices.js`
 | CROXIANCOMMAND5.mp3 | Follow | On you. I’ve got your back. |
 | CROXIANCOMMAND6.mp3 | Build a house | Shelter first. That’s basic training. Leave it with me. |
 
-## Malia de Toro
+## Malia de Toro · Mine to Follow recorded, Build a house still to record
 
 Pack: `data/cmdMaliaVoices.js`
 
@@ -123,9 +123,9 @@ Pack: `data/cmdMaliaVoices.js`
 | MALIACOMMAND3.mp3 | Base | Returning to base. Everybody comes home. |
 | MALIACOMMAND4.mp3 | Wander | I’ll hold the area. Loosely. |
 | MALIACOMMAND5.mp3 | Follow | On your six, wanderer. |
-| MALIACOMMAND6.mp3 | Build a house | Quarters for the unit? Vale. I’ll have it up before dark. |
+| MALIACOMMAND6.mp3 | Build a house | Quarters for the unit? Vale. I’ll have it up before dark. · *to record* |
 
-## Pontifex Maximus (every one you anoint, and the Catharsis Spawn)
+## Pontifex Maximus (every one you anoint, and the Catharsis Spawn) · **recorded**
 
 Pack: `data/cmdPontifexVoices.js`
 
