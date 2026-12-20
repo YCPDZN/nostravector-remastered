@@ -4164,3 +4164,92 @@ No errors.
 
 Not checked: frame rate with five people plus residents on a phone; a date across a world change (the date ends if you leave).
 
+
+## People's name tags no longer linger on the main menu
+
+Going back to the main menu left the named people's name tags (and any speech bubble) floating over it, because they were only refreshed while the world was being drawn. Now:
+- **Leaving for the main menu** sends the people home: their figures and name tags go, and anyone you were talking to lets you go.
+- **Every frame, whatever is on screen,** the name tags are cleared if you aren't out on foot in the world (the main menu, space, cutscenes, the Character Creator), so they can't be left behind by any other route to the menu either.
+
+They come back as before when you continue your game.
+
+## A thousand lives: the cities are full of people with names
+
+**Who they are.** Every playthrough now has its own cast of **1,000 named people**. The cast is made from the same seed as the terrain, so a new game has different people, and the **residents** are the only ones who carry over from one playthrough to the next. A save made before this keeps the 144 people it already had and gains 856 more the next time it's loaded.
+- **Where they live:**
+
+  | City | People |
+  | --- | --- |
+  | Ad-Nostra | 80 |
+  | New London | 70 |
+  | Earth's six cities (New York, New Kingston, New Tokyo, New Beijing, New Paris, New Cairo) | 30 each |
+  | Alphinos | 140 |
+  | Karribassa | 80 |
+  | the Citadel el Erisconos | 90 |
+  | Carax | 70 |
+  | Malana | 60 |
+  | Archiostal | 50 |
+  | Timpur Prime | 80 |
+  | Obra-Spira | 50 |
+  | travelling traders | 60 |
+
+  Carax's people are all Grek. From Chapter IV they live in Malana instead, and only Grek ever visit Carax.
+- **Who they are made from:** each city is mostly its own people, with a few others among them (humans in Alphinos and Karribassa, Taredesibans in Archiostal, and so on).
+- **Factions:** the Human Federation of Sol, the Erisian Empire, the Chompy Empire, the Republic of Timpur, pirates, or nobody's (the Grek and the Oilkoumene answer to no empire). Pirates mostly have a cruel streak and a pirate's job (smuggler, fence, ship-lock slicer). Their name tags show their faction.
+- **Jobs:** more than before, from bus drivers and barbers to canal boatmen, perfumers and senate guards. A few people sleep rough. They sit in the street, and you can give them units.
+- **Their web:** partners share a house, and some people share with friends or family. They have friends among their neighbours, and often a rival.
+
+**Their days.** Everyone has a routine by the local clock:
+- They get up, go to work, go out, go home and go to bed. A few work nights, and some have a day off.
+- In the morning they come out of their own front doors. At night they walk home and go in.
+- **Trips:** now and then they travel to another world for a while. Travelling traders are away most often, then pirates. A visitor shows up in that city's crowd, and the Moon, Mars, Dysnomia, Tamez and Ceres get visitors too. Trips run on a fixed schedule from the clock, so where someone is never contradicts itself.
+- **Hurt, not killed:** if a named person is hurt or killed in the street, they're laid up for eight minutes, then they're back, and they remember who did it.
+- None of them take a resident slot.
+
+**They are the crowds.** In every one of those cities, the crowd is the people who live there, plus whoever is visiting.
+- Far off, they wear a body shared by their species, in their faction's colours. The nearest few (up to eight, or four on a phone) wear their own faces. You can talk to them, and they greet you, pair off with friends, go on dates and walk with you as before.
+- New London has its people now, once its story is over (after the escape).
+- **Nobody appears next to you.** People come out of their own doors, or turn up out of sight behind the camera and well away from you. Outside the cities they're 45 to 75 m away, behind you.
+
+**Their homes.** Each person's house is a real building in their city: a tower in the capitals, a house in Ad-Nostra, New London and Earth's cities. It has a lit door, the same one on every visit.
+- **Knocking (E / KNOCK at the door):** whoever's home lets you in. Friends always do and strangers mostly do. Rivals sometimes don't, enemies never do, and a cruel stranger may not open up. If nobody's home it's locked, unless one of them is your friend, who gave you a key.
+- **Every interior is its own,** made from the house and the playthrough's seed:
+  - **Size:** bigger for a big household.
+  - **Style:** each species has its own colours (warm wood for humans, purple and gold or teal for the Chompy, lilac crystal for the Erisians, green stone for the Grek, indigo for the Taredesibans, black glass and mint for the Oilkoumene). Walls and floors are panelled, tiled or boarded.
+  - **Furniture:** a bed each (a double for a couple), a kitchen with a stove and sink, a table and chairs on a rug, a sofa, shelves of books (crystals for the Erisians), plants (lots for the Grek), a floor lamp and a ceiling light.
+  - **On the walls:** windows on the city (blue sky by day, lit towers at night), pictures, and their faction's banner.
+  - **The things of their trade:** a medicine cabinet, a workbench, planters or a hive, a desk and globe, an instrument, crates, an armour stand, a shrine, a model ship, pots and pans, a pirate's chest, or jars of void-moths.
+- **Inside:** whoever's home walks about the room, and you can talk to them. Leave by the glowing door.
+
+**A resident from among them.** A close friend or partner gets a new option, **Would you come with me? (become a resident)**. If they say yes, they leave their old life for good and become one of your residents, kept with the save in every playthrough. They keep their name and looks, and their bio says where they came from.
+
+**Traders have names.** Every trader's stall is run by one of the travelling traders, for example "Thalhara Valtheon · Erisian trader".
+
+**What they tell you.** "Tell me about yourself" now covers their faction, whether they're visiting, and their day ("up at 6 am, work from 8 till 4, in bed by 11 pm"). Their bio says which faction they belong to and what they're doing right now.
+
+**Saves.** The cast isn't stored: it's made again from the seed, so saves stay small. Only what changes is kept with the wanderer: your notes, who became a resident, and who's laid up.
+
+Tested in a headless browser:
+- **The cast:** 1,000 people, all with unique names, made in 13 ms. Two playthroughs got two different casts, and the same playthrough always got the same one. An old save kept its 144 people (a friend among them still there) and gained 856.
+- **The crowds, at noon:**
+
+  | City | People | Out | Houses |
+  | --- | --- | --- | --- |
+  | Alphinos | 141 | 98 | 65 |
+  | Ad-Nostra | 81 | 55 | 35 |
+  | New London | 73 | 53 | 36 |
+  | New York | 34 | 20 | 15 |
+
+  Karribassa's crowd also worked.
+- **Up close:** people near you turned into their own models, with name tags, and could be talked to.
+- **Days:** about 90 people are out at 3 am, 900 at noon and 700 at 8 pm. At 10:30 pm people walked home and went indoors.
+- **Carax:** 68 people in Chapter III. In Chapter IV it was empty, and Malana had 131.
+- **Homes:** knocked with a friend's key and went in. Knocked at night and the household was home, walking about their purple-and-gold Karribassa flat, and could be talked to. Left, and was back at the door.
+- **A resident:** a close friend in Ad-Nostra became a resident, left the cast and was saved as gone.
+- **Getting hurt:** a hurt citizen was laid up for 8 minutes and became a rival.
+- **Screens:** the People screen showed the right people.
+- **Saving:** a save was about 1 KB, without the cast.
+
+No errors.
+
+Not checked: frame rate on a phone in Alphinos at noon; the Citadel el Erisconos, Timpur Prime and Obra-Spira on the ground (they use the same code as the capitals tested).
