@@ -36336,8 +36336,10 @@ async function resModel(c) {
   try {
     applyLook(c); resetRig();
     for (const o of armorFx.parts) if (o.parent) { o.userData.armPar = o.parent; o.parent.remove(o); } // your armour stays yours
+    if (BELLY.m && BELLY.m.parent) { BELLY.par = BELLY.m.parent; BELLY.par.remove(BELLY.m); } // and your bump
     m = SkeletonUtils.clone(inner); hum = curSpecies === 'human'; // (their body, read before yours goes back on)
     for (const o of armorFx.parts) if (o.userData.armPar) { o.userData.armPar.add(o); o.userData.armPar = null; }
+    if (BELLY.par) { BELLY.par.add(BELLY.m); BELLY.par = null; }
     const src = [], dst = []; inner.traverse(o => src.push(o)); m.traverse(o => dst.push(o));
     const at = o => o ? dst[src.indexOf(o)] || null : null;
     L = { ra: at(rig.ra), la: at(rig.la), rl: at(rig.rl), ll: at(rig.ll) };
@@ -40892,7 +40894,7 @@ function npcTick(dt) {
     if (!paused) npcStep(B, dt);
     const a = B.crowdA; if (a) { if (a.dead || a.angry > 0 || a.flee > 0) { npcDespawn(B); continue; } a.x = B.x; a.z = B.z; a.ry = B.ry; } // hurt or frightened: the crowd takes over
     if (B.goneHome) { npcDespawn(B); continue; }
-    try { npcWarTick(B, dt); } catch (e) { console.error(e); } // jeers, heckles, reports to the guards
+    try { npcWarTick(B, dt); famBellyBot(B); } catch (e) { console.error(e); } // jeers, heckles, reports to the guards; a baby on the way
     resAnim(B, dt); B.root.position.set(B.x, B.y + B.jump, B.z); B.root.rotation.y = B.ry;
     if (B.sayT > 0) B.sayT -= dt;
   }
@@ -41759,6 +41761,41 @@ function famLoss(n, R) { // the bad ending: the baby is lost
   notice('A loss', 'YOU LOST THE BABY', 4600);
   setTimeout(() => lootMsg(`${n.name} will grieve with you, if you go home`, '#cfd6e6'), 4700);
 }
+/* ---- a baby on the way shows: a bump like Nico's in Chapter II (a sphere in the material of whatever covers the belly: the
+   suit, an outfit, armour), on the front of whoever is carrying it, you or your partner. Sized from Nico's (about a sixth of
+   the height across, centred a little above the waist, standing out a few centimetres past the body), it grows as the
+   pregnancy goes on: over the 45 minutes, or over an hour and a half when the story decides (full during labour). ---- */
+const BELLY = { m: null, key: '', par: null, t: 0 };
+const bellyUnder = (o, a) => { for (let q = o; q; q = q.parent) if (q === a) return true; return false; };
+function bellyMesh(root, f, skip) { // root: a body, its feet at 0, facing +z
+  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), v = new THREE.Vector3(), M = new THREE.Matrix4(), meshes = [];
+  root.traverse(o => { if (o.isMesh && o.visible && !o.userData.belly && o.geometry && o.geometry.attributes.position && !(skip && bellyUnder(o, skip))) meshes.push(o); });
+  let H = 0; for (const o of meshes) { M.multiplyMatrices(inv, o.matrixWorld); const p = o.geometry.attributes.position, st = Math.max(1, Math.floor(p.count / 800)); for (let i = 0; i < p.count; i += st) { v.fromBufferAttribute(p, i).applyMatrix4(M); if (v.y > H) H = v.y; } }
+  if (H < .5) return null;
+  // the front of the belly: the garment covering most of it (not a badge or a light on it), and how far out that reaches
+  const hits = []; for (const o of meshes) { M.multiplyMatrices(inv, o.matrixWorld); const p = o.geometry.attributes.position, st = Math.max(1, Math.floor(p.count / 3000)); let n = 0, z = -9; for (let i = 0; i < p.count; i += st) { v.fromBufferAttribute(p, i).applyMatrix4(M); if (v.y > H * .5 && v.y < H * .64 && Math.abs(v.x) < H * .1 && v.z > 0) { n += st; if (v.z > z) z = v.z; } } if (n) hits.push({ o, n, z }); }
+  if (!hits.length) return null; const zMax = Math.max(...hits.map(h => h.z)), near = hits.filter(h => h.z > zMax - H * .05), best = (near.length ? near : hits).sort((a, b) => b.n - a.n)[0], src = best.o, front = best.z;
+  const mat = Array.isArray(src.material) ? src.material[0] : src.material, k = .45 + .55 * clamp(f, 0, 1);
+  const b = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), mat); b.userData.belly = true; b.castShadow = true;
+  const bulk = clamp((front - H * .07) / (H * .06), 0, 1); // a bulky suit or armour: the bump stands out further, so it still shows past the arms
+  b.scale.set(H * (.088 + .02 * bulk) * k, H * (.092 + .015 * bulk) * k, H * (.08 + .02 * bulk) * k); b.position.set(0, H * .56, front - H * (.03 - .03 * bulk) * k); // (Nico's: .165 × .178 × .152 of her height, out .043 past her top)
+  return b;
+}
+function bellyGrowth(P) { if (!P) return -1; if (P.labour || P.due) return 1; return clamp((Date.now() - P.at) / (P.hold ? PREG_MS * 2 : PREG_MS), 0, 1); }
+function famBellyTick() { // yours
+  const t = performance.now(); if (t - BELLY.t < 1000) return; BELLY.t = t;
+  let f = -1; const R0 = wanderer && wanderer.rel; if (R0) for (const id in R0) { const P = R0[id] && R0[id].preg; if (P && P.who === 'you') f = Math.max(f, bellyGrowth(P)); }
+  const key = f < 0 ? '' : `${curSpecies}|${wanderer.outfit || ''}|${wanderer.identity}|${Math.round(f * 8)}`; if (key === BELLY.key && (!BELLY.m || BELLY.m.parent === inner)) return; BELLY.key = key;
+  if (BELLY.m) { if (BELLY.m.parent) BELLY.m.parent.remove(BELLY.m); BELLY.m.geometry.dispose(); BELLY.m = null; }
+  if (f < 0) return; const b = bellyMesh(inner, f, ex.held || null); if (b) { inner.add(b); BELLY.m = b; }
+}
+function famBellyBot(B) { // your partner's, while they carry your baby
+  if (!B.ready || !B.body || B.c.kid) return; const t = performance.now(); if (t - (B.bellyT || 0) < 2000) return; B.bellyT = t;
+  const R = wanderer.rel && wanderer.rel[B.c.id], P = R && R.preg && R.preg.who === 'them' ? R.preg : null, f = P ? bellyGrowth(P) : -1, key = f < 0 ? '' : String(Math.round(f * 8));
+  if (key === (B.bellyKey || '')) return; B.bellyKey = key;
+  if (B.belly) { if (B.belly.parent) B.belly.parent.remove(B.belly); B.belly.geometry.dispose(); B.belly = null; }
+  if (f < 0) return; const b = bellyMesh(B.body, f); if (b) { B.body.add(b); B.belly = b; }
+}
 function famTick() { // a baby comes when it's due
   if (!wanderer || !wanderer.rel || state !== 'explore' || ex.dlg || HOME.busy) return;
   const t = performance.now(); if (t - (FAMT.t || 0) < 2000) return; FAMT.t = t;
@@ -42127,7 +42164,7 @@ function loopFrame() {
   alOutfitSync(dt);
   try { if (xoResBlock()) xoResQuiet(); else { resUiTick(); resEmpTick(dt); resGuildTick(dt); } try { depTick(dt); } catch (er) { console.error(er); } try { enemyDepTick(dt); } catch (er) { console.error(er); } } catch (e) { console.error(e); } // on Xonexi the Milky Way's residents, their empires and their guilds are a galaxy away
   try { drunkTick(dt); chatUiTick(); } catch (e) {}
-  try { homeTick(); famTick(); } catch (e) { console.error(e); } // inside someone's home; a baby, when it's due
+  try { homeTick(); famTick(); famBellyTick(); } catch (e) { console.error(e); } // inside someone's home; a baby, when it's due
   try { npcUiGuard(); } catch (e) { console.error(e); } // the named people's name tags never linger off the world (the main menu above all)
   try { if (wanderer) { peopleSpawnTick(); lawTick(dt); tauntBtnTick(); } } catch (e) { console.error(e); }
   try { if (wanderer) petWorldTick(dt); } catch (e) { console.error(e); } // the cats and dogs of Earth's cities
