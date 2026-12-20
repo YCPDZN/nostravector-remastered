@@ -4366,3 +4366,100 @@ No errors.
 - **The phone in Alphinos at noon:** the crowd capped at 70 people, with 3 shared bodies loaded, 1 person in their own face and 44 doors. The crowd took 1.2 ms of each frame and the named people 0.3 ms, measured on the test machine's slow processor. That's well inside a frame. The drawing itself wasn't measured, since there's no phone graphics chip here.
 
 No errors.
+
+## Factions remember your wars, and pirates come for your units
+
+From Chapter III, the named people take their side's wars personally.
+- **Who's loyal to whom:**
+  - **Diplomacy factions:** the Human Federation of Sol's, the Chompy Empire's, the Erisian Empire's and the Republic of Timpur's own people side with their empire (the Federation's and the Erisians' also with their Resistance, while there is one).
+  - **The Grek:** those of Carax, Malana and Archiostal side with the Grek Empire, and Archiostal's with the Order of Archamus while it stands.
+  - **Nobody's:** independents, the Oilkoumene and pirates sit wars out.
+- **At war with their side:**
+  - **Meeting them:** they start off disliking you, 22 points down from where they'd otherwise begin. Their greeting is hostile ("You're at war with the Chompy Empire, and you walk our streets?").
+  - **In the street:** they jeer as you pass ("Go home, warmonger." "*spits* That's for the Chompy Empire.").
+  - **Name tags** say **At war with you** in red.
+  - **Asking about them:** "Tell me about yourself" starts with the war.
+  - **Doors:** they won't open up ("We're at war with you. Not in my house."). Only someone close to you (a close friend, someone sweet on you, someone you're dating, or your partner) lets you in: "Quick, come in, before the neighbours see."
+  - **Reporting you:** in their own city, wherever the law is on, a loyal citizen sometimes reports you to the guards ("Guards! It's the enemy of the Chompy Empire!"). That's 12 heat, at most once every 45 seconds, so a few reports bring a star. Visitors don't report you in someone else's city.
+- **Once you've conquered their side** (annihilated or subjugated it) they stay resentful. They start off disliking you (12 points down), their greetings are bitter ("You took everything from the Chompy Empire. Happy now?"), and most won't open their doors to you.
+- **Pirates** answer to nobody and don't care about your wars:
+  - **Heckling:** they heckle you as you pass ("Nice ship. Be a shame if it went missing.").
+  - **Robbery:** now and then, at most once every four minutes and only if you carry 20 units or more, one walks up and demands about 8% of your units (15 to 250). You choose:
+
+    | Your answer | What happens |
+    | --- | --- |
+    | Pay | They take the units and leave you be. |
+    | No | They may back off (more often if you're above level 30). Otherwise a pirate in a crowd picks a fight, and one out in the wilds picks your pocket for half and runs. |
+    | Fight them | A pirate in a crowd comes at you. |
+
+Tested in a headless browser, in Alphinos at war with the Chompy Empire:
+- **Who sides with whom:** 148 Chompy loyalists turned against you (106 of them in Alphinos), and the Republic of Timpur's people didn't.
+- **Meeting them:** a newly met loyalist started at −22, with the war in their greeting and in "Tell me about yourself".
+- **In the street:** one up close wore "At war with you", jeered, then reported you (12 heat).
+- **A pirate's demand:** paying cost 80 of 1,000 units, and fighting turned them on you.
+- **A door:** shut to a stranger, and opened by a close friend.
+
+No errors.
+
+## Moving in, marriage, a baby, and children
+
+Romance goes further now, past partners. Your wanderer can move in with someone, marry them, and have children together.
+- **Moving in:** with someone you're dating (or more) who likes you enough (60), ask **Shall we move in together?**
+  - Their house becomes your home: its door is always open, and its label says "Home · with Jun".
+  - Inside there's a double bed for the two of you. **Sleep** in it and you wake at 7 am, fully healed.
+  - You can only live with one person at a time.
+- **Marriage:** with a partner who loves you (85) after at least three dates, ask **Will you marry me?** If they say yes, you're engaged, and they're your fiancé or fiancée.
+  - Then **Let's get married**: a wedding where you stand, with confetti, "JUST MARRIED", and vows ("Wherever you fly, I'll be at home, waiting. I do.").
+  - They're your husband, wife or spouse from then on, with a full heart on their name tag and on the People screen.
+  - Their greetings change ("There you are, my love. Welcome home.").
+  - "I want a divorce" ends it, and you move out.
+- **A baby:** living together as partners or married, and loved enough (80), ask **Shall we start a family?**
+  - **Who carries the baby:** whichever of you is a woman. Between a non-binary person and a man, it's the non-binary one, whether that's them or you.
+  - **How long:** the baby comes 45 real minutes later. You're told when you're halfway there, and you can ask how they're feeling. When it's due, you choose its name from three.
+- **Children:**
+  - **Who they are:** each takes after one of you (either parent's species, your colouring or theirs) and carries their other parent's family name.
+  - **Where they live:** with their other parent, and they're at home when you visit. A baby sleeps in a cradle you can look at. Older children have their own small beds and walk about the house at their size.
+  - **Growing up:** they grow a year every three real hours.
+  - **Talking to them:** hug them, play with them, or ask how they're doing. The answers grow up with them, from "I drawed you a picture!" to "School's fine. Everything's fine. Stop asking."
+  - **At 18:** they can become one of your residents.
+  - Children are family only. Nothing romantic ever involves them, they're never in a crowd, and they never take sides in a war.
+- **Pause → People → Family** lists your spouse (or whoever you live with) and your children, with their ages and who they live with. Your spouse's bio says when you married, that you live together, any baby on the way, and your children.
+- **Saving:** your children are kept with your wanderer, like your standing with everyone.
+
+Tested in a headless browser, as a man in Ad-Nostra with a woman drawn to men:
+- **Moving in and marrying:** you moved in (her door then read "Home · with Jun"). She said yes, so she was your fiancée, and after the wedding your wife.
+- **A baby:** starting a family made her the one expecting. When it was due, the naming choice came up ("It's a boy", three names), and Hiro Kowalski was born, a baby.
+- **At home:** with a seven-year-old daughter added, home opened to you. The cradle and your bed were there, and your daughter was about the house at two-thirds size, with "Your daughter" on her tag.
+- **Talking to your daughter:** her menu had hug, play, how are you doing, and bye.
+- **Sleeping:** you woke at 7 am.
+- **Screens:** the Family tab listed all three.
+
+No errors.
+
+## Your own pregnancy follows the story
+
+When your wanderer carries the baby, it comes when the story says, not after 45 minutes. You carry it if you're a woman, or between a non-binary person and a man, if you're the non-binary one. When your partner is a woman, she carries it.
+
+| When you become pregnant | What happens |
+| --- | --- |
+| Chapter III, before Thomas Hawthorne falls | You're pregnant for the rest of Chapter III. The baby comes shortly after Hawthorne's defeat: "THE BABY IS COMING SOON", then the naming about a minute later. |
+| Chapter IV, on the good or neutral ending (hero or villain alike) | You go into labour during the siege of Carax, soon after you land: "YOU'VE GONE INTO LABOUR". The baby is born once Lord Zark falls. |
+| Chapter IV, on the bad ending | You lose the baby after Hak Chompjak speaks to you in Alphinos. If he already had when you became pregnant, it happens when you land on Carax. Either way it comes before the end. |
+| Chapter V (or Chapter III after Hawthorne has fallen) | The baby comes 45 real minutes later, like anyone else's. |
+
+- **When a chapter's years pass:** a baby still on the way when a chapter's two years go by is born in them.
+- **Before it comes:** your partner talks about it as months away, not minutes.
+- **After a loss:** your partner's bio remembers it gently.
+- **When your partner carries:** a woman you're with, or a non-binary partner if you're a man, has the baby 45 real minutes later.
+- **Naming:** you choose from three names, each shown with its family name. The family name is your partner's if he's a man, and your own otherwise. Two examples:
+  - As Ada Lovelace with Callum Kowalski, the choices were "Jun Kowalski", "Chiara Kowalski" and "Bea Kowalski".
+  - As John Steel with a woman, they were "Mateo Steel", "Dario Steel" and "Jonah Steel".
+
+Tested in a headless browser, as a woman with a man (and as a man with a woman):
+- **Chapter III:** the baby waited through Chapter III, then came after Hawthorne's defeat.
+- **Chapter IV, good ending:** labour started at the siege, and the baby came when Zark fell.
+- **Chapter IV, bad ending:** the baby was lost after Hak spoke to you, or on landing at Carax if he already had.
+- **Chapter V:** 45 minutes.
+- **Your partner carrying:** a woman's baby took your family name.
+
+No errors.
