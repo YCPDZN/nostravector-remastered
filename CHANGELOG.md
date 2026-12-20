@@ -4095,3 +4095,16 @@ Not checked: a resident choosing to build on their own in a real session (the sa
 Tested in a headless browser on the Moon with four test residents and Vexa's finished 4 × 4 house: Lumi (hero) walked to the door, asked, Vexa said yes, and Lumi moved in. Skarn (villain) was turned down ("sorry, I don’t share with your sort") and won't ask again for a while. Brom, ordered from the AFK window, moved in and stayed inside the house throughout. The tag read "3 live here". When the house was taken away, the room went with it. No errors.
 
 Not checked: a resident choosing to ask on their own during real play (forced in the test, because residents' travel kept taking Lumi to other worlds).
+
+## Bios for your wanderers and your residents
+
+**Every wanderer and every resident has a bio.** It's written fresh each time you open it, from what the game knows about them:
+- **Origins:** their people and homeworld, from the species lore (a Human of Earth, an Erisian of Eris, a Grek of Archiostal...), and the job they had before the stars.
+- **The road so far** (yours) or **Before the world** (a resident's): their own story, as far as they got. The Antarctic ice and James Brown, the Ross Sea pier, Orion in Africa, New London and the trial, the Nostra and the stars, the Catharsis, the hunt for Zark. It also says whether they're known as a hero, a villain or neither, who travelled at their side, and their level.
+- **A life of their own** (residents): the day they left your roster and how long ago, their guild (and whether they lead it), the empire they rule, every house they've built and where, who they room with and who shares their house, and what they're doing now (your orders, or where they are).
+- **Personality:** their temperament, what they love, and their catchphrase. For a resident, also what you wrote when you sent them out ("As you described them").
+- **In their own words:** a backstory you write yourself (up to 1,200 characters), saved with the game. A memory, a secret, where they grew up.
+
+**Where:** Wanderers → **Bio · their story** for the wanderer you're playing (as far as you've got). Tap a resident in the list for theirs, with **Personality…** to edit how they talk. In the world, talk to a resident → **Read their bio**.
+
+Tested in a headless browser on the Moon: your wanderer's bio (Chapter III), saving your own words (they stay on the wanderer you're playing and their roster entry), Vexa's bio with her 4 × 4 house and Brom as her roommate, Brom's ("They room with Vexa on The Moon"), and Skarn's from the talk menu ("Right now, on your orders: following you"). No errors.

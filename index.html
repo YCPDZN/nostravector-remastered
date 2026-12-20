@@ -1243,6 +1243,7 @@ select.dip-in option{background:#0b0f18}
 .res-emp{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:calc(var(--st) + 12px) calc(var(--sr) + 12px) calc(var(--sb) + 12px) calc(var(--sl) + 12px);background:rgba(3,5,10,.72);backdrop-filter:blur(4px)}
 .res-emp.hidden{display:none}
 .re-box{width:min(680px,100%);max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;background:rgba(9,12,20,.96);border:1px solid var(--line);padding:18px 18px 22px}
+.bio-body h4{font-family:var(--display);font-size:10px;letter-spacing:.24em;color:var(--acc,#9fe6ff);margin:16px 0 6px;font-weight:400;text-transform:uppercase}.bio-body p{margin:0 0 8px;font-size:13px;line-height:1.65;color:var(--ink)}.bio-body p.q{font-style:italic;color:var(--mute)}.bio-text{width:100%;margin-top:6px;background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:13px;line-height:1.5;padding:8px;resize:vertical}
 .re-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}.re-head b{font-family:var(--display);letter-spacing:.24em;font-size:14px}.re-head small{display:block;margin-top:6px;font-size:11px;color:var(--mute);line-height:1.5}
 .re-x{all:unset;cursor:pointer;width:40px;height:36px;display:grid;place-items:center;border:1px solid var(--line);flex:none}
 .re-tog{all:unset;cursor:pointer;display:block;margin:14px 0 4px;padding:10px 12px;border:1px solid var(--line);font-size:11px;letter-spacing:.08em}.re-tog b{color:#ffb09a}
@@ -1459,6 +1460,7 @@ body.cc-ingame #cc{background:none} body.cc-ingame > *:not(#cc):not(#c):not(scri
       <div class="roster" id="rosterList"></div>
       <button class="mi" id="rNew"><i>+</i><span>New wanderer</span><em class="arr">›</em></button>
       <button class="mi" id="rEdit"><i>—</i><span>Edit active</span><em class="arr">›</em></button>
+      <button class="mi" id="rBio"><i>—</i><span>Bio · their story</span><em class="arr">›</em></button>
       <button class="mi" id="rSend"><i>—</i><span>Send into the world</span><em class="arr">›</em></button>
       <button class="mi danger" id="rDel"><i>—</i><span>Delete active</span></button>
       <button class="mi back" data-go="mMain"><i>‹</i><span>Back</span></button>
@@ -5791,7 +5793,7 @@ function renderRoster() {
   $('#mRoster .sub-head').textContent = `Wanderers ${roster.length}/${MAX_WANDERERS} · tap to switch`;
   $('#rNew').disabled = roster.length >= MAX_WANDERERS;
   $('#rNew span').textContent = roster.length >= MAX_WANDERERS ? `Roster full (${MAX_WANDERERS})` : 'New wanderer';
-  $('#rEdit').disabled = !roster.length; $('#rDel').disabled = !roster.length;
+  $('#rEdit').disabled = !roster.length; $('#rDel').disabled = !roster.length; $('#rBio').disabled = !roster.length;
   $('#rSend').disabled = roster.length < 2 || residents.length >= MAX_RESIDENTS; // someone has to stay behind to play, and the world holds 500
   if (residents.length >= MAX_RESIDENTS) $('#rSend span').textContent = `World full (${MAX_RESIDENTS} residents)`;
   // the wanderers you sent away: still here, living their own lives, never playable again
@@ -5802,13 +5804,14 @@ function renderRoster() {
 }
 let sendArmed = false;
 $('#rosterList').addEventListener('click', e => {
-  const r = e.target.closest('[data-res]'); if (r) { sfx.click(); const c = residents.find(o => o.id === r.dataset.res); if (c) resPersonaOpen(c); return; } // a resident: their personality
+  const r = e.target.closest('[data-res]'); if (r) { sfx.click(); const c = residents.find(o => o.id === r.dataset.res); if (c) bioOpen(c); return; } // a resident: their bio (and from there, their personality)
   const b = e.target.closest('.mi'); if (!b || !b.dataset.id) return;
   sfx.click(); setActive(b.dataset.id); renderRoster(); refreshMenu();
 });
 const rosterBtn = $('#rosterBtn');
 rosterBtn.addEventListener('click', () => { sfx.init(); sfx.click(); renderRoster(); goMenu('mRoster'); });
 $('#rNew').addEventListener('click', () => { sfx.click(); enterCreate('new'); });
+$('#rBio').addEventListener('click', () => { const c = roster.find(x => x.id === activeId); if (!c) return; sfx.click(); bioOpen(wanderer && wanderer.id === c.id ? wanderer : c); }); // (the one you're playing: as far as you've got)
 $('#rEdit').addEventListener('click', () => {
   const c = roster.find(x => x.id === activeId); if (!c) return;
   sfx.click(); enterCreate('edit', c);
@@ -36557,6 +36560,7 @@ function resTalk(B) {
   const opts = [
     { text: 'What are you up to?', onPick: () => resSayTo(B, [resT('doing', B) || resFill(resPick(T ? T.doing[B.al] : ['Just exploring.']), x), `\u200bLV ${B.lv} · ${resSpLabel(B.c)} · ${resAlName(B)}${resTravels() ? ` · home: ${resHomeBody(B.c).name}` : ''}`, '\u200bGear: ' + resGearText(B.c) + ` · Lairs cleared: ${resLairsDone(B.id)}` + (resGuildOf(B.id) ? ` · Guild: ${resGuildOf(B.id).name} [${resGuildOf(B.id).tag}]` : ''), resPersonaSummary(B.c) ? '\u200bPersonality: ' + resPersonaSummary(B.c) : null], back) },
     { text: 'Tell me about yourself', onPick: () => resSayTo(B, resAbout(B), back) },
+    { text: 'Read their bio', onPick: () => { closeDialog(); RES.talking = null; bioOpen(B.c); } },
     { text: 'Tell me about this place', onPick: () => { if (resUnsure(B, 'place')) return resSayTo(B, [resUnknownLine(B, x)], back); const k = resExploreKeys(), w = RL && k.world && RL.explore.worlds[k.world]; resSayTo(B, [resFill(resPick(T ? T.place : ['Nice place.']), x), RL ? resFill(resPick(w || RL.explore.kinds[k.kind] || RL.talk.place), x) : null], back); } },
     { text: 'Any tips?', onPick: () => resSayTo(B, resUnsure(B, 'tips') ? [resUnknownLine(B, x)] : T ? resPickN(T.tips, 2) : ['Save often.'], back) },
     { text: 'Ask something…', onPick: () => resAsk(B) }
@@ -40527,6 +40531,81 @@ function resPersonaOpen(c, onSend) {
     el.classList.add('hidden'); if (onSend) onSend(); else { saveRoster(); renderRoster(); }
   };
   ta.dispatchEvent(new Event('input')); el.classList.remove('hidden'); setTimeout(() => ta.focus(), 60);
+}
+
+// ---- bios: who they are, where they came from and what they've done, for your wanderers and your residents alike ----
+// Written fresh each time from what the game knows (their people's lore, how far their own story went, what they've done
+// since you sent them into the world), with a part in their own words that you write.
+function bioPro(c) { const i = c && c.identity; return i === 'male' ? { s: 'he', o: 'him', p: 'his', S: 'He', P: 'His', pl: false } : i === 'female' ? { s: 'she', o: 'her', p: 'her', S: 'She', P: 'Her', pl: false } : { s: 'they', o: 'them', p: 'their', S: 'They', P: 'Their', pl: true }; }
+const bioList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const bioAgo = ms => { const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5); return d >= 2 ? `${d} days` : d === 1 ? 'a day' : h >= 2 ? `${h} hours` : h === 1 ? 'an hour' : 'less than an hour'; };
+const bioEsc = t => String(t == null ? '' : t).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[m]);
+function bioSections(c) {
+  const res = residents.includes(c), n = String(c.name || 'They'), pr = bioPro(c), sp = spOf(c), L = LORE[sp] || LORE.human, out = [];
+  const al = resAl(c), lv = res ? resLevel(c) : levelOf(c), ch = (c.chapter | 0), per = resPersona(c);
+  // where they come from
+  const spl = res ? resSpLabel(c) : SPECIES[sp].label, home = String(L.home || '').replace(/^Homeworlds? · |^Home · /, '');
+  const o = [`${n} is ${/^[AEIOU]/i.test(spl) ? 'an' : 'a'} ${spl}${home ? `, of ${home}` : ''}.`, L.paras[0]];
+  if (per && per.job) o.push(`Before the stars, ${n} worked as ${RES_JOB_NAME[per.job]}.`);
+  out.push(['Origins', o]);
+  // their own story, as far as it went
+  const st = [], v = pr.pl ? 'were' : 'was';
+  if (!ch) st.push(`${n}’s story hasn’t begun yet. Somewhere above the Milky Way, a ship is falling towards Earth.`);
+  if (ch >= 1) st.push(`In 2125 AD, thirty years after the Third World War, ${n} collapsed on the Antarctic ice and was found by James Brown, who took ${pr.o} in at his research station.`);
+  if (ch >= 2) st.push(`On the Ross Sea pier James betrayed ${pr.o}. ${n} pushed him into the sea and fled Croxian Mascar of Terra Imperia, only to collapse again on an African road, where Orion Mascar nursed ${pr.o} back to health.`);
+  if (ch >= 2 && c.ch2 && (c.ch2.metHawthorne || c.ch2.trialDone || c.ch2.escapedLondon)) st.push(`${n}’s road led to New London: to Thomas Hawthorne, and a trial before President Darius Ancin in the House of Commons${c.ch2.escapedLondon ? ', and an escape with Nico' : ''}.`);
+  if (ch >= 3 || (c.ch2 && c.ch2.escapedLondon)) st.push(`Captain of ${pr.p} own ship, the Nostra, ${n} took to the stars: Sol and its five hundred neighbours, Terra Imperia’s war, and Hawthorne’s claim on Sol.`);
+  if (ch >= 4) st.push(`Two years later, in 2127, the galaxy burned red under Lord Zark’s Catharsis, and ${n}’s war with it ended in the burning throne room of Carax.`);
+  if (ch >= 5) st.push(`Now ${n} hunts Lord Zark across a galaxy freed from the Catharsis.`);
+  st.push(al === 'hero' ? `Those who know ${n} call ${pr.o} a hero.` : al === 'villain' ? `${n}’s name is spoken with fear: ${pr.s} chose the villain’s path.` : `${n} walks the line between hero and villain, and answers to no one.`);
+  const crew = (c.party || []).map(id => (PARTY[id] && (PARTY[id].full || PARTY[id].name)) || titleName(id)).slice(0, 8);
+  if (crew.length) st.push(`${res ? 'Once at ' + pr.p + ' side' : 'At ' + pr.p + ' side'}: ${bioList(crew)}.`);
+  st.push(`Level ${lv}${res ? ' now' : ''}.`);
+  out.push([res ? 'Before the world' : 'The road so far', st]);
+  // a life of their own
+  const life = [], A = ex.mode === 'world' ? curArea() : null;
+  if (res) {
+    if (c.sentAt) life.push(`${n} left your roster on ${new Date(c.sentAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })} to live in the world, ${bioAgo(Date.now() - c.sentAt)} ago, and can never be played again.`);
+    const G = resGuildOf(c.id); if (G) life.push(`${n} belongs to the guild ${G.name || 'with no name'}${G.leader === c.id ? `, and leads it` : ''}${G.members ? ` (${G.members.length} strong)` : ''}.`);
+    const e = resEmpOf(c.id); if (e) { const cap = e.cap && bodyById(e.cap); life.push(`${n} rules ${e.name}, ${e.col.length} world${e.col.length === 1 ? '' : 's'} strong${cap ? `, from ${cap.name}` : ''}.`); }
+  }
+  const hs = []; // the houses they've built
+  for (const [ar, b] of Object.entries(c.bases || {})) hs.push(b.h ? `a ${b.h.N} × ${b.h.N} ${(MATS[b.h.m] || MATS.stone).name.toLowerCase()} house on ${resAreaName(ar)}${b.tier >= 3 ? '' : ' (still going up)'}` : `a ${b.tier >= 3 ? 'fortress' : b.tier === 2 ? 'house' : 'camp'} on ${resAreaName(ar)}`);
+  for (const [ar, w] of Object.entries(c.worlds || {})) for (const h of (w && w.houses) || []) hs.push(`a ${h.N} × ${h.N} house on ${resAreaName(ar)}`);
+  if (hs.length) life.push(`${n} has built ${bioList(hs.slice(0, 6))}${hs.length > 6 ? `, and ${hs.length - 6} more` : ''}.`);
+  const roomie = res && c.lives && resById(c.lives.with); if (roomie) life.push(`${pr.S} ${pr.pl ? 'room' : 'rooms'} with ${roomie.name} on ${resAreaName(c.lives.A)}.`);
+  if (res) { const by = {}; for (const o2 of residents) if (o2.lives && o2.lives.with === c.id) (by[o2.lives.A] = by[o2.lives.A] || []).push(o2.name); for (const [ar, ns] of Object.entries(by)) life.push(`${pr.S} ${pr.pl ? 'share' : 'shares'} ${pr.p} house on ${resAreaName(ar)} with ${bioList(ns)}.`); }
+  if (res && c.cmd) life.push(`Right now, on your orders: ${resCmdLabel(c)}.`);
+  else if (res && !roomie) life.push(`These days ${n} is ${resWhereLabel(c)}.`);
+  if (life.length) out.push([res ? 'A life of ' + pr.p + ' own' : 'What ' + pr.s + ' ' + (pr.pl ? 'have' : 'has') + ' built', life]);
+  void A; void v;
+  // who they are
+  const sum = resPersonaSummary(c).split(' · ').filter(x => !/^used to be /.test(x)).join(' · '); if (sum) out.push(['Personality', [sum.charAt(0).toUpperCase() + sum.slice(1) + '.']]);
+  return out;
+}
+function bioOpen(c) {
+  let el = $('#bioScr'); if (!el) {
+    el = document.createElement('div'); el.id = 'bioScr'; el.className = 'res-emp hidden';
+    el.innerHTML = '<div class="re-box"><div class="re-head"><div><b class="bio-title"></b><small class="bio-sub"></small></div><button class="re-x" aria-label="Close">✕</button></div><div class="bio-body"></div><h4 class="bio-own-h" style="font-family:var(--display);font-size:10px;letter-spacing:.24em;color:var(--acc,#9fe6ff);margin:16px 0 0;font-weight:400;text-transform:uppercase"></h4><textarea class="bio-text" maxlength="1200" rows="4"></textarea><div class="re-act bio-act"></div></div>';
+    document.body.appendChild(el);
+    el.querySelector('.re-x').addEventListener('click', () => { sfx.click(); el.classList.add('hidden'); });
+    el.querySelector('.bio-text').addEventListener('keydown', e => e.stopPropagation());
+  }
+  const res = residents.includes(c), pr = bioPro(c), ta = el.querySelector('.bio-text');
+  el.querySelector('.bio-title').textContent = String(c.name || '').toUpperCase();
+  el.querySelector('.bio-sub').textContent = `LV ${res ? resLevel(c) : levelOf(c)} · ${res ? resSpLabel(c) : SPECIES[spOf(c)].label} · ${(IDENT[c.identity] || IDENT.nb).pro} · ${({ hero: 'Hero', villain: 'Villain', neutral: 'Neutral' })[resAl(c)]}${res ? ' · resident' : ` · ${chapterOf(c).short}`}`;
+  el.querySelector('.bio-body').innerHTML = bioSections(c).map(([h, ps]) => `<h4>${bioEsc(h)}</h4>` + ps.map(t => `<p>${bioEsc(t)}</p>`).join('')).join('') + (res && c.persona && c.persona.text ? `<h4>As you described ${pr.o}</h4><p class="q">“${bioEsc(c.persona.text)}”</p>` : '');
+  el.querySelector('.bio-own-h').textContent = `In ${pr.p} own words`;
+  ta.value = (c.bio && c.bio.text) || ''; ta.placeholder = res ? `Write ${c.name}’s backstory, a memory, a secret: whatever makes ${pr.o} who ${pr.s} ${pr.pl ? 'are' : 'is'}.` : `Your own backstory for ${c.name}: where ${pr.s} grew up, what ${pr.s} lost, what ${pr.s} ${pr.pl ? 'fight' : 'fights'} for.`;
+  const act = el.querySelector('.bio-act');
+  act.innerHTML = '<button data-save>Save</button>' + (res ? '<button data-per>Personality…</button>' : '') + '<button data-x>Close</button>';
+  act.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; sfx.click();
+    if (b.hasAttribute('data-save')) { const t = ta.value.trim().slice(0, 1200), tgt = [c]; if (c.id === activeId) tgt.push(roster.find(x => x.id === activeId), wanderer); for (const o of tgt) if (o) { if (t) o.bio = { text: t, at: Date.now() }; else delete o.bio; } saveRoster(); /* (the one you're playing: its roster entry too) */ b.textContent = 'Saved'; setTimeout(() => { b.textContent = 'Save'; }, 1400); return; }
+    el.classList.add('hidden');
+    if (b.hasAttribute('data-per')) resPersonaOpen(c);
+  };
+  el.classList.remove('hidden'); el.querySelector('.re-box').scrollTop = 0; // (from the top: their name first)
 }
 
 // ---- roleplay (safe for work) ----
