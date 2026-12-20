@@ -4519,3 +4519,23 @@ Tested in a headless browser on the Chapter V Terran Empire save:
 - **The fall:** when the Terran Empire fell, every name went back to the Milky Way.
 
 No errors.
+
+## The Dranvamus Galaxy
+If the Terran Empire conquers **Alt-Zerry**, the frozen world circling M31* at the heart of Andromeda, its Emperor renames the Andromeda Galaxy **the Dranvamus Galaxy**.
+- **Getting there:** the Terran Empire needs a way into Andromeda: Carax, or a world it already holds there. Then, about once every twenty minutes of play (whether resident empires are switched on or not), it takes Alt-Zerry if no one holds it, or goes to war for it with the empire that does. The war is for Alt-Zerry: winning it hands Alt-Zerry over, even if it's that empire's capital. It never attacks you for it: if Alt-Zerry is yours, it leaves it alone.
+- **The decree:** a notice ("THE ANDROMEDA GALAXY IS NOW THE DRANVAMUS GALAXY") and a line in the empires log, naming the Emperor.
+- **Where the new name shows:** everywhere Andromeda's name shows: the galaxy map's title, hint, switch button and system panel, the event horizon of Sagittarius A* and its messages, notices and messages, dialogue, what residents say, the Resident empires panel and the Nostrapedia. The Emperor's file gains a fact and a paragraph about the decree.
+- **How long it lasts:** only while the Terran Empire holds Alt-Zerry. If anyone recaptures it (you, another resident, good or evil, or another empire), it's the Andromeda Galaxy again at once, with a notice and a log line saying who took it, and the Emperor's file remembers the lost name. Conquering Alt-Zerry again renames it again. It also goes back if the Terran Empire falls.
+- **The two names are separate:** the Milky Way follows Carax and Andromeda follows Alt-Zerry, so either, both or neither can be renamed.
+
+Tested in a headless browser on the Chapter V Terran Empire save:
+- **No way in:** without Carax, the Terran Empire didn't reach for Alt-Zerry.
+- **Unclaimed:** with Carax, it took the unclaimed Alt-Zerry, and Andromeda became the Dranvamus Galaxy everywhere listed above.
+- **Recaptured:** another resident empire took Alt-Zerry back in a war, and the name went back.
+- **War:** the Terran Empire went to war for Alt-Zerry, won, and renamed the galaxy again.
+- **You:** you took Alt-Zerry, the name went back, and the Terran Empire didn't attack you for it.
+- **Fall:** when the Terran Empire fell, the name went back.
+- **Old log lines:** a log line saying the galaxy is "Andromeda again" kept saying so after the galaxy was renamed again.
+- **Plazith Rim:** the Plazith Rim still worked alongside it.
+
+No errors from the feature. The one error during the test came from the test itself: it jumped the ship to M31* without loading that system.
