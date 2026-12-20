@@ -4004,3 +4004,41 @@ Your wanderer plays on their own while you're away, on foot out in the open worl
 - Am-Grek wears his red armour and crown, as in the throne room; Timpur IV comes crowned, with his sword.
 - In the villain's good ending they don't join, as with the other four.
 - **Fixed: the leaders never actually joined.** A line break had gone missing in the code that adds them to your party, so it stopped with an error before adding anyone. Since then, warping into Sagittarius A* brought none of the six with you, and a save already at Carax never picked up Am-Grek and Timpur IV. Now all six join when you warp in, and a save already at Carax picks up whoever is missing as soon as you land at the capital. Tested in the browser with `saves/nostravector-save-evil-chompy-bad-ending-at-carax.json`: Am-Grek and Timpur IV join at level 80, spawn, follow you and take Follow and Hold position orders.
+
+## Doors, stairs and windows · houses up to 128 × 128 · residents at your command
+
+**New building pieces** (B, in every material):
+- **Door:** a doorway with a door in it. It swings open as anyone walks up to it (you, your companions, residents), away from whoever's coming through, and shuts behind them. The **Doorway** (an open gap) is still there.
+- **Stairs:** real steps, a storey (3 m) high, that you walk up and down. Their sides are solid, so you go up from the front. They snap like ramps, and to the top of walls and floors you've built, so you can climb to a second storey.
+- **Window:** a wall with a glazed window, 1.4 m wide, from 1 m up to 2.1 m.
+- **Railing:** waist-high, along an edge (the top of a wall, a balcony, a roof). **Pillar:** a post a storey high, on the corners of the grid. You can stand on top of it.
+
+**AFK mode builds houses in eight sizes.** With the Build job, pick a **house size**: 1 × 1, 2 × 2, 4 × 4, 8 × 8, 16 × 16, 32 × 32, 64 × 64 or 128 × 128 (3 m cells, so 128 × 128 is 384 m across). The window shows what each costs.
+- **1 × 1** is the one-room hut, as before.
+- **2 × 2 and up** is a proper house: a stone foundation so the floor is level whatever the slope, steps up to the door when the floor stands above the ground, walls with a window every few cells, a **door** in the middle of the front, **stairs** in the back corner up through a gap in the roof, a roof, and a **railing** around the roof terrace. The crafting table and the teleporter stand out front either side of the steps.
+- **Order of work:** it clears the ground first (anything it can break comes off, and what it mines goes towards the house), then lays the floor, the steps, the walls, the stairs, the roof and the railing, nearest piece first. It walks in and out by the door.
+- **Cost:** floors and roofs go down in slabs of up to 8 × 8 cells, at the bulk rate of one tile's cost for every four cells. Walls and railings go up in runs of up to four cells. A 4 × 4 house is about 95 of your material, 8 × 8 about 230, 32 × 32 about 2,050 and 128 × 128 about 26,600.
+- **Where:** for the small sizes, the nearest open, level spot near where you started it, its door facing you. For 32 × 32 and up, the flattest of the places it tries, up to a few hundred metres off, with its door on the side where the ground is highest if facing you would need tall steps. How far it goes to gather grows with the house.
+- **One house at a time:** it finishes the house it has started before it begins another size. A finished house stays, and picking another size builds the next one somewhere else.
+- **Shelter:** a finished house counts as shelter from the cold and the heat, however big it is (the stairwell counts as covered).
+- When a house is finished: "Your house is finished · residents can move in".
+
+**Residents, commanded from afar (AFK window, K → Residents).** Pick one, several, or ALL (there's a search box once you have more than eight), then give an order:
+- **Follow me:** they warp in within a few seconds wherever they are, stay at your side wherever you go (the next world too), fight what comes for you, and fly with you in space.
+- **Stay here:** they wait on the spot you were standing on.
+- **Explore:** they roam this world far and wide, run, jetpack and call out what they find.
+- **Mine:** they dig around here and **bring you what they get**, the same as you'd get from each node ("Brom mined you 3 Stone, 1 Scrap"). Their digging never runs a place dry. Set a few on Mine to feed a big house.
+- **Become roommate:** once AFK mode has finished a house in this area, they move in and live there: pottering about inside, dancing, working, and coming over to say "welcome home" when you walk in.
+- **Let them go:** back to their own lives and travels.
+- Each answers in their own words, by alignment and personality, in the zone chat. Orders are saved with the game. The resident list and the Wanderers screen say where they are ("following you", "mining on The Moon for you", "living in your 4 × 4 house in The Moon"). Up to 6 come to you at once (3 on phones), orders first.
+
+**Under the hood:** pieces made of many boxes (railings, windows, steps, door frames) draw as one mesh per material, shared between pieces of the same shape, so a 128 × 128 house is about 1,400 meshes, not 5,000. Shelter checks are cached until something is built or taken down. Pieces bigger than a cell (slabs, long walls, long flights of steps) collide and carry you across their whole length.
+
+Tested in a headless browser on the Moon (`saves/nostravector-save-human-chapter-3-start.json`):
+- Every new piece placed by hand. The stairs climb in 0.3 m steps to 3 m, their sides block you, the door opens for you and shuts again, and windows and railings block.
+- A real AFK run of a 4 × 4 house built the table, floor, steps, door, walls, windows and stairs one by one.
+- Sites were found for every size.
+- A full 128 × 128 laid down at once: 1,036 pieces in about 40 ms, 16,384 sheltered cells with none open to the weather, the way in through the door straight up onto the floor, the stairs up to the roof.
+- Three test residents: Follow, Mine (44 materials in three minutes of game time from one miner), Become roommate (seen through the window inside the house), and Let them go.
+
+Not checked: frame rate on a real phone or GPU with a 64 × 64 or 128 × 128 house (the headless browser draws too slowly to judge), and an AFK build of a big house run to the end.

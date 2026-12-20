@@ -721,6 +721,14 @@ body.touch .afk-btn kbd{display:none} body.touch .afk-btn{position:absolute;top:
 .trade-grid .eq-slot{gap:8px} .trade-grid .eq-slot .mini{min-width:0;padding:5px 8px}
 @media (max-width:640px){ .trade-grid{grid-template-columns:1fr;gap:14px} }
 @media (max-height:520px){ .trade-win .eyebrow{display:none} .trade-grid .res-row{padding:6px 2px} }
+.afk-rbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.afk-rbar input{flex:1;min-width:120px;background:rgba(7,10,17,.6);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:10px;letter-spacing:.06em;padding:6px 8px}
+.afk-rlist{max-height:190px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:3px;margin-bottom:7px;border:1px solid var(--faint);padding:4px}
+.afk-rrow{display:flex;justify-content:space-between;gap:10px;align-items:baseline;text-align:left;background:transparent;border:1px solid transparent;color:var(--ink);font:inherit;font-size:10px;letter-spacing:.06em;padding:5px 7px;cursor:pointer}
+.afk-rrow small{color:var(--mute);font-size:8.5px;letter-spacing:.08em;text-align:right}
+.afk-rrow.on{border-color:#7fe8a0;background:rgba(127,232,160,.08)} .afk-rrow b{font-weight:400} .afk-rrow b::before{content:'○ ';color:var(--mute)} .afk-rrow.on b::before{content:'● ';color:#7fe8a0}
+.afk-rrow.hero b{color:#9fd4ff} .afk-rrow.villain b{color:#ff8f96}
+.afk-ords .mini[disabled]{opacity:.35;pointer-events:none}
 .afk-intro,.afk-desc{font-size:10px;line-height:1.7;letter-spacing:.06em;color:var(--mute);margin:0}
 .afk-opts{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:4px}
 .afk-opts .mini.on{border-color:#7fe8a0;color:#7fe8a0;background:rgba(127,232,160,.1)}
@@ -1641,7 +1649,9 @@ body.cc-ingame #cc{background:none} body.cc-ingame > *:not(#cc):not(#c):not(scri
     <div class="inv-h">How far they go</div><div class="afk-opts" id="afkRanges"></div>
     <div class="inv-h" id="afkSkH">What they mine</div><div class="afk-opts" id="afkSkills"></div>
     <div class="inv-h" id="afkMatH">What they build in</div><div class="afk-opts" id="afkMats"></div>
+    <div class="inv-h" id="afkSzH">House size</div><div class="afk-opts" id="afkSizes"></div><p class="afk-desc" id="afkSzD"></p>
     <div class="inv-h">Looking after themselves</div><div class="afk-opts afk-tog" id="afkTogs"></div>
+    <div class="inv-h">Residents · command them from afar</div><div id="afkRes"></div>
     <p class="afk-desc">It stops on its own for story scenes and conversations, and never starts a story moment. Nothing is saved until you save the game, and a browser pauses the game in a hidden tab, so keep it on screen.</p>
     <div class="row"><button class="btn primary" id="afkGo"><span>Start AFK</span></button><button class="btn" id="afkBack"><span>Back</span></button></div>
   </div>
@@ -1861,6 +1871,7 @@ body.cc-ingame #cc{background:none} body.cc-ingame > *:not(#cc):not(#c):not(scri
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const $ = s => document.querySelector(s);
@@ -6469,11 +6480,22 @@ async function stormTalk() {
     }
   }, clips);
 }
-function shelterCells() {
-  const B = world.build.map(b => b.data), key = (x, z) => Math.round(x / GS) + ',' + Math.round(z / GS);
-  const roofs = B.filter(o => o.k === 'roof'), walls = B.filter(o => o.k === 'wall' || o.k === 'door'), cells = new Map();
-  for (const f of B) if (f.k === 'floor' && roofs.some(r => Math.abs(r.x - f.x) < .2 && Math.abs(r.z - f.z) < .2 && Math.abs(r.y - WH - f.y) < .6)) cells.set(key(f.x, f.z), f);
-  const wallAt = (x, z, y) => walls.some(w => Math.abs(w.x - x) < .2 && Math.abs(w.z - z) < .2 && Math.abs(w.y - y) < .9);
+function buildCells(o) { // a piece, cell by cell: a slab is many floor (or roof) cells, a long wall many wall edges
+  if ((o.k === 'floor' || o.k === 'roof') && (o.w > 1 || o.d > 1)) { const out = []; for (let i = 0; i < (o.w || 1); i++) for (let j = 0; j < (o.d || 1); j++) out.push({ k: o.k, x: o.x + (i - ((o.w || 1) - 1) / 2) * GS, z: o.z + (j - ((o.d || 1) - 1) / 2) * GS, y: o.y }); return out; }
+  if (o.s > 1) { const c = Math.cos(o.r || 0), sn = Math.sin(o.r || 0), out = []; for (let i = 0; i < o.s; i++) { const a = (i - (o.s - 1) / 2) * GS; out.push({ k: o.k, x: o.x + c * a, z: o.z - sn * a, y: o.y }); } return out; }
+  return [o];
+}
+const SHC = { v: -1, out: null };
+function shelterCells() { // (cached until something is built or taken down: a 128 × 128 house is 16,000 cells)
+  if (SHC.v === world.buildV && SHC.out) return SHC.out;
+  const key = (x, z) => Math.round(x / GS) + ',' + Math.round(z / GS), cells = new Map(), roofs = new Map(), walls = new Map();
+  const ys = (m, k, y) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(y); };
+  for (const b of world.build) for (const o of buildCells(b.data)) {
+    if (o.k === 'roof' || (o.k === 'stairs' && (o.h || WH) > WH - .2)) ys(roofs, key(o.x, o.z), o.k === 'stairs' ? o.y + WH : o.y); // (a stairwell up to the roof counts as covered)
+    else if (o.k === 'wall' || o.k === 'door' || o.k === 'gate' || o.k === 'window') ys(walls, Math.round(o.x * 2 / GS) + ',' + Math.round(o.z * 2 / GS), o.y);
+  }
+  for (const b of world.build) for (const f of buildCells(b.data)) if (f.k === 'floor') { const k = key(f.x, f.z); if ((roofs.get(k) || []).some(y => Math.abs(y - WH - f.y) < .6)) cells.set(k, f); }
+  const wallAt = (x, z, y) => (walls.get(Math.round(x * 2 / GS) + ',' + Math.round(z * 2 / GS)) || []).some(wy => Math.abs(wy - y) < .9);
   const seen = new Set(), out = [];
   for (const k0 of cells.keys()) {
     if (seen.has(k0)) continue;
@@ -6485,9 +6507,9 @@ function shelterCells() {
         if (cells.has(nk)) { if (!seen.has(nk)) { seen.add(nk); stack.push(nk); } } else if (!wallAt(f.x + dx * GS / 2, f.z + dz * GS / 2, f.y)) open++;
       }
     }
-    out.push({ cells: comp, open });
+    out.push({ cells: comp, open, cmap: new Map(comp.map(f => [key(f.x, f.z), f])) });
   }
-  return out;
+  SHC.v = world.buildV; SHC.out = out; return out;
 }
 const shelters = () => shelterCells().filter(sh => sh.open <= 1); // one open side is allowed as the way in
 function shelterStatus() {
@@ -6496,7 +6518,8 @@ function shelterStatus() {
 }
 function insideShelter() {
   const p = player.position;
-  for (const sh of shelters()) for (const f of sh.cells) if (Math.abs(p.x - f.x) < GS / 2 && Math.abs(p.z - f.z) < GS / 2 && p.y > f.y - .4 && p.y < f.y + 1.2) return true;
+  const k = Math.round(p.x / GS) + ',' + Math.round(p.z / GS);
+  for (const sh of shelters()) { const f = sh.cmap.get(k); if (f && p.y > f.y - .4 && p.y < f.y + 1.2) return true; }
   return false;
 }
 function stormProgress() { const c = ch1(); if (c.stormTalk && !c.shelterBuilt) renderTasks(); }
@@ -8524,7 +8547,14 @@ const MATS = {
   ice: { name: 'Ice', color: 0xbfe3f5, rough: .1, metal: .1, opacity: .82 }
 };
 const MAT_IDS = Object.keys(MATS);
-const PIECES = { floor: { name: 'Floor', n: 3 }, wall: { name: 'Wall', n: 3 }, door: { name: 'Doorway', n: 2 }, roof: { name: 'Roof', n: 3 }, ramp: { name: 'Ramp', n: 3 } };
+const PIECES = { floor: { name: 'Floor', n: 3 }, wall: { name: 'Wall', n: 3 }, door: { name: 'Doorway', n: 2 }, gate: { name: 'Door', n: 3 }, window: { name: 'Window', n: 3 }, stairs: { name: 'Stairs', n: 4 }, ramp: { name: 'Ramp', n: 3 }, roof: { name: 'Roof', n: 3 }, rail: { name: 'Railing', n: 1 }, pillar: { name: 'Pillar', n: 1 } };
+// Door: a doorway with a door in it that swings open as anyone walks up to it (you, your companions, residents) and shuts behind them.
+// Window: a wall with a glazed window. Stairs: real steps, a storey high (3 m), that you walk up and down. Railing: waist-high, along an edge.
+// Pillar: a post, a storey high, on the corners of the grid. Bigger pieces only the AFK builder lays (see afkHouseSteps): floor and roof
+// slabs of up to 8 × 8 cells (o.w × o.d), at the bulk rate of one tile's cost for every four cells, and walls and railings up to 4 cells long (o.s).
+const WALLISH = new Set(['wall', 'door', 'gate', 'window', 'rail']); // pieces that stand on the edges of the grid
+const pieceN = o => { const P = PIECES[o.k]; if (!P) return 0; if (o.w || o.d) return P.n * Math.max(1, Math.ceil((o.w || 1) * (o.d || 1) / 4)); return P.n * (o.s || 1); };
+const pieceCostO = o => SPECIALS[o.k] ? SPECIALS[o.k].cost : { [o.m]: pieceN(o) };
 const SPECIALS = {
   bench: { name: 'Crafting table', desc: 'Refined recipes (metal plates, teleporters) need one within 5 m.', cost: { wood: 4, stone: 2, scrap: 2 } },
   tele: { name: 'Teleporter', desc: 'Joins this base to your teleporter network, like the one outside the station.', cost: { metal: 4, crystal: 3, obsidian: 2 }, bench: true },
@@ -8534,7 +8564,7 @@ const GS = 3, WH = 3;
 const pieceCost = (k, m) => SPECIALS[k] ? SPECIALS[k].cost : { [m]: PIECES[k].n };
 const affordable = cost => Object.entries(cost).every(([r, n]) => have(r) >= n);
 const costHtml = cost => Object.entries(cost).map(([r, n]) => `<span class="${have(r) >= n ? 'ok' : 'no'}">${n} ${ITEMS[r].name}</span>`).join('');
-const pieceName = o => SPECIALS[o.k] ? (o.k === 'tele' && o.name) || SPECIALS[o.k].name : `${MATS[o.m] ? MATS[o.m].name : ''} ${PIECES[o.k].name.toLowerCase()}`;
+const pieceName = o => SPECIALS[o.k] ? (o.k === 'tele' && o.name) || SPECIALS[o.k].name : `${MATS[o.m] ? MATS[o.m].name : ''} ${PIECES[o.k].name.toLowerCase()}${o.w || o.d ? ` (${o.w || 1} × ${o.d || 1})` : o.s > 1 ? ` (${o.s * GS} m)` : ''}`;
 const units = () => invState().units | 0;
 function addUnits(n) { const inv = invState(); inv.units = Math.max(0, (inv.units | 0) + n); saveRoster(); }
 // ---- meshes ----
@@ -8548,9 +8578,32 @@ const bGeo = (key, make) => bGeos[key] || (bGeos[key] = make());
 function makePiece(o) {
   const g = new THREE.Group(), mat = bMat(o.m || 'metal');
   const box = (key, w, h, d, x, y, z, m = mat) => { const b = new THREE.Mesh(bGeo(key, () => new THREE.BoxGeometry(w, h, d)), m); b.position.set(x, y, z); g.add(b); return b; };
-  if (o.k === 'floor') box('floor', GS, .2, GS, 0, -.1, 0);
-  else if (o.k === 'roof') box('roof', GS + .2, .2, GS + .2, 0, -.1, 0);
-  else if (o.k === 'wall') box('wall', GS, WH, .25, 0, WH / 2, 0);
+  const W = (o.w || 1) * GS, D = (o.d || 1) * GS, L = (o.s || 1) * GS;
+  if (o.k === 'floor') { box(`floor:${W}x${D}`, W, .2, D, 0, -.1, 0); if (o.fd) box(`fdn:${W}x${D}x${o.fd}`, W - .04, o.fd, D - .04, 0, -.2 - o.fd / 2, 0, bMat('stone')); } // (a big house's floor stands on a stone foundation, down into the slope)
+  else if (o.k === 'roof') box(`roof:${W}x${D}`, W + .2, .2, D + .2, 0, -.1, 0);
+  else if (o.k === 'wall') box(`wall:${L}`, L, WH, .25, 0, WH / 2, 0);
+  else if (o.k === 'gate') { // a doorway with a door that swings on its hinge (opened by doorTick)
+    const sw = (GS - 1.3) / 2;
+    box('doorS', sw, WH, .25, -(GS - sw) / 2, WH / 2, 0); box('doorS', sw, WH, .25, (GS - sw) / 2, WH / 2, 0); box('doorL', 1.3, .7, .25, 0, WH - .35, 0);
+    const hinge = new THREE.Group(); hinge.position.set(-.64, 0, 0); g.add(hinge);
+    const leafM = o.m === 'wood' || !o.m ? bMat('wood') : bMat(o.m), dark = bGeo('gateTrimM', () => new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: .8 }));
+    const leaf = new THREE.Mesh(bGeo('gateLeaf', () => new THREE.BoxGeometry(1.24, WH - .74, .09)), leafM); leaf.position.set(.63, (WH - .74) / 2 + .02, 0); hinge.add(leaf);
+    for (const y of [.55, 1.6]) { const t = new THREE.Mesh(bGeo('gateBand', () => new THREE.BoxGeometry(1.2, .08, .12)), dark); t.position.set(.63, y, 0); hinge.add(t); }
+    const knob = new THREE.Mesh(bGeo('gateKnob', () => new THREE.SphereGeometry(.055, 8, 6)), bMat('metal')); knob.position.set(1.08, 1.05, .1); hinge.add(knob); const k2 = knob.clone(); k2.position.z = -.1; hinge.add(k2);
+    g.userData.leaf = hinge; g.userData.open = 0;
+  } else if (o.k === 'window') { // a wall with a glazed opening, 1.4 m wide, from 1 m up to 2.1 m
+    box('winSide', (GS - 1.4) / 2, WH, .25, -(GS + 1.4) / 4, WH / 2, 0); box('winSide', (GS - 1.4) / 2, WH, .25, (GS + 1.4) / 4, WH / 2, 0);
+    box('winSill', 1.4, 1, .25, 0, .5, 0); box('winHead', 1.4, WH - 2.1, .25, 0, 2.1 + (WH - 2.1) / 2, 0);
+    const glass = new THREE.Mesh(bGeo('winGlass', () => new THREE.BoxGeometry(1.4, 1.1, .04)), bGeo('winGlassM', () => new THREE.MeshStandardMaterial({ color: 0xa8d8f0, roughness: .05, metalness: .2, transparent: true, opacity: .32, depthWrite: false })));
+    glass.position.set(0, 1.55, 0); glass.castShadow = false; g.add(glass); g.userData.noShadow = glass;
+    box('winBar', .05, 1.1, .08, 0, 1.55, 0); box('winBarH', 1.4, .05, .08, 0, 1.55, 0);
+  } else if (o.k === 'stairs') { // real steps, rising towards the way it faces
+    const rise = o.h || WH, n = Math.max(2, Math.round(rise / .3)), Ln = (o.len || 1) * GS, run = Ln / n; // (a longer flight, o.len cells, for a door high above the ground)
+    for (let i = 0; i < n; i++) { const h = rise * (i + 1) / n; box(`step:${h.toFixed(2)}:${run.toFixed(3)}`, GS * .94, h, run, 0, h / 2, -Ln / 2 + run * (i + .5)); }
+  } else if (o.k === 'rail') { // a railing: posts and two bars, waist-high
+    box(`railTop:${L}`, L, .08, .1, 0, 1.02, 0); box(`railMid:${L}`, L, .05, .06, 0, .55, 0);
+    const posts = Math.max(2, Math.round(L / 1.5) + 1); for (let i = 0; i < posts; i++) box('railPost', .09, 1.06, .09, -L / 2 + L * i / (posts - 1), .53, 0);
+  } else if (o.k === 'pillar') { box('pillar', .36, WH, .36, 0, WH / 2, 0); box('pillarCap', .5, .14, .5, 0, WH - .07, 0); box('pillarCap', .5, .14, .5, 0, .07, 0); }
   else if (o.k === 'door') {
     const sw = (GS - 1.3) / 2;
     box('doorS', sw, WH, .25, -(GS - sw) / 2, WH / 2, 0); box('doorS', sw, WH, .25, (GS - sw) / 2, WH / 2, 0); box('doorL', 1.3, .7, .25, 0, WH - .35, 0);
@@ -8575,26 +8628,51 @@ function makePiece(o) {
     ring.rotation.x = Math.PI / 2; ring.position.y = .3; g.add(ring); g.userData.spin = ring;
     const gl = glowSprite(0x7fd8ff, 3.2, .55); gl.position.y = .7; g.add(gl);
   }
-  g.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+  if (MERGE_PIECES.has(o.k)) mergePiece(g, `${o.k}:${o.s || 1}:${o.h || 0}:${o.len || 1}`);
+  g.traverse(c => { if (c.isMesh) { c.castShadow = c !== g.userData.noShadow; c.receiveShadow = true; } });
   return g;
+}
+// a piece made of many boxes (a railing's posts, a flight of steps, a window's frame) is drawn as one mesh per material, its
+// geometry shared by every piece of the same shape: a 128 × 128 house is a thousand pieces, and this keeps it to a few draws each
+const MERGE_PIECES = new Set(['rail', 'window', 'stairs', 'gate', 'door', 'pillar']);
+function mergePiece(g, key) {
+  const groups = new Map();
+  for (const c of g.children) if (c.isMesh && c !== g.userData.noShadow) { const a = groups.get(c.material); if (a) a.push(c); else groups.set(c.material, [c]); }
+  let i = 0;
+  for (const [mat, ms] of groups) {
+    const k = `mg:${key}:${i++}`; if (ms.length < 2) continue;
+    const geo = bGeo(k, () => mergeGeometries(ms.map(m => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); })));
+    if (!geo) continue;
+    for (const m of ms) g.remove(m);
+    g.add(new THREE.Mesh(geo, mat));
+  }
 }
 // ---- collision: walls are segments with a height range; floors, roofs, ramps and pads are standable surfaces ----
 function pieceShape(o) {
   const c = Math.cos(o.r || 0), s = Math.sin(o.r || 0), segs = [], surf = [];
   const seg = (a, b, h0, h1) => segs.push([o.x + c * a, o.z - s * a, o.x + c * b, o.z - s * b, o.y + h0, o.y + h1]);
-  if (o.k === 'wall' || o.k === 'door') surf.push({ hx: GS / 2, hz: .3, top: o.y + WH }); // you can stand on top of walls
-  if (o.k === 'wall') seg(-GS / 2, GS / 2, 0, WH);
-  else if (o.k === 'door') { seg(-GS / 2, -.65, 0, WH); seg(.65, GS / 2, 0, WH); seg(-.65, .65, WH - .7, WH); }
+  const L2 = (o.s || 1) * GS / 2;
+  if (o.k === 'wall' || o.k === 'door' || o.k === 'gate' || o.k === 'window') surf.push({ hx: L2, hz: .3, top: o.y + WH }); // you can stand on top of walls
+  if (o.k === 'wall') seg(-L2, L2, 0, WH);
+  else if (o.k === 'door' || o.k === 'gate') { seg(-GS / 2, -.65, 0, WH); seg(.65, GS / 2, 0, WH); seg(-.65, .65, WH - .7, WH); } // (a door's leaf opens for anyone who comes up to it: it never stops you)
+  else if (o.k === 'window') { seg(-GS / 2, -.7, 0, WH); seg(.7, GS / 2, 0, WH); seg(-.7, .7, 0, 1); seg(-.7, .7, 2.1, WH); }
+  else if (o.k === 'rail') seg(-L2, L2, 0, 1.08);
+  else if (o.k === 'pillar') { seg(-.18, .18, 0, WH); surf.push({ hx: .25, hz: .25, top: o.y + WH }); }
+  else if (o.k === 'stairs') { const rs = o.h || WH, hz = (o.len || 1) * GS / 2; if (rs > .9) for (const lx of [-GS / 2 + .05, GS / 2 - .05]) segs.push([o.x + c * lx + s * -hz, o.z - s * lx + c * -hz, o.x + c * lx + s * hz, o.z - s * lx + c * hz, o.y + .6, o.y + rs]); } // (its sides: you go up it from the front, not through it)
   else if (o.k === 'bench') { seg(-.7, .7, 0, 1); surf.push({ hx: .85, hz: .45, top: o.y + .96 }); }
   else if (o.k === 'furnace') { seg(-.6, .6, 0, 1.4); surf.push({ hx: .65, hz: .6, top: o.y + 1.42 }); }
-  else if (o.k === 'floor' || o.k === 'roof') surf.push({ half: GS / 2 + (o.k === 'roof' ? .1 : 0), top: o.y });
+  else if (o.k === 'floor' || o.k === 'roof') { const e = o.k === 'roof' ? .1 : 0; surf.push({ hx: (o.w || 1) * GS / 2 + e, hz: (o.d || 1) * GS / 2 + e, top: o.y, lift: o.fd ? o.fd + .8 : 0 }); } // (on a foundation: you step up onto it from anywhere below, so nobody is ever caught underneath)
   else if (o.k === 'ramp') surf.push({ half: GS / 2, ramp: true, top: o.y });
   else if (o.k === 'tele') surf.push({ half: .9, top: o.y + .25 });
-  return { segs, surf, c, s };
+  if (o.k === 'stairs') surf.push({ hx: GS / 2, hz: (o.len || 1) * GS / 2, stairs: true, rise: o.h || WH, n: Math.max(2, Math.round((o.h || WH) / .3)), top: o.y });
+  if (o.k === 'floor' && o.fd > .45) { const hx = (o.w || 1) * GS / 2, hz = (o.d || 1) * GS / 2; for (const [a, b2, e, f] of [[-hx, -hz, hx, -hz], [hx, -hz, hx, hz], [hx, hz, -hx, hz], [-hx, hz, -hx, -hz]]) segs.push([o.x + a, o.z + b2, o.x + e, o.z + f, o.y - o.fd, o.y - .45]); } // (a foundation is solid: you go in by the door)
+  const rad = Math.max(4, Math.hypot((o.w || o.s || 1) * GS, (o.d || o.len || 1) * GS) / 2 + 1); // how far from its middle it reaches (a slab or a long wall: well past 4 m)
+  return { segs, surf, c, s, rad };
 }
 function surfTop(b, sf, x, z) {
   const dx = x - b.data.x, dz = z - b.data.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
   if (Math.abs(lx) > (sf.hx || sf.half) || Math.abs(lz) > (sf.hz || sf.half)) return null;
+  if (sf.stairs) { const k = clamp((lz + sf.hz) / (2 * sf.hz), 0, .9999); return sf.top + (Math.floor(k * sf.n) + 1) / sf.n * sf.rise; } // step by step
   return sf.ramp ? sf.top + (lz + sf.half) / (2 * sf.half) * WH + .1 : sf.top;
 }
 function segDist(px, pz, a) {
@@ -8603,7 +8681,7 @@ function segDist(px, pz, a) {
 }
 function buildBlocked(x, z, y) {
   for (const b of world.build) {
-    if (Math.abs(b.data.x - x) > 4 || Math.abs(b.data.z - z) > 4) continue;
+    if (Math.abs(b.data.x - x) > b.rad || Math.abs(b.data.z - z) > b.rad) continue;
     for (const sg of b.segs) if (y + 1.7 > sg[4] && y < sg[5] - .45 && segDist(x, z, sg) < .43) return true;
   }
   return false;
@@ -8613,34 +8691,50 @@ function groundAt(x, z, y) {
   if (PRISON.on && PRISON.room && x > PRISON.room.x0 - 1 && x < PRISON.room.x1 + 1 && z > PRISON.room.z0 - 1 && z < PRISON.room.z1 + 1) g = Math.max(g, PRISON.y); // the detention block's floor
   const pt = pierTop(x, z); if (pt != null && pt > g && pt <= y + .6) g = pt;
   for (const b of world.build) {
-    if (Math.abs(b.data.x - x) > 4 || Math.abs(b.data.z - z) > 4) continue;
-    for (const sf of b.surf) { const t = surfTop(b, sf, x, z); if (t != null && t > g && t <= y + .6) g = t; }
+    if (Math.abs(b.data.x - x) > b.rad || Math.abs(b.data.z - z) > b.rad) continue;
+    for (const sf of b.surf) { const t = surfTop(b, sf, x, z); if (t != null && t > g && t <= y + (sf.lift || .6)) g = t; }
   }
   return g;
 }
 function addBuild(o) {
   const m = makePiece(o); m.position.set(o.x, o.y, o.z); m.rotation.y = o.r || 0;
   world.buildGroup.add(m);
-  world.build.push(Object.assign({ data: o, mesh: m }, pieceShape(o)));
+  world.build.push(Object.assign({ data: o, mesh: m }, pieceShape(o))); world.buildV = (world.buildV || 0) + 1;
 }
 function rebuildBuild() {
   for (const b of world.build) world.buildGroup.remove(b.mesh);
-  world.build = [];
+  world.build = []; world.buildV = (world.buildV || 0) + 1;
   for (const o of wsState().build) addBuild(o);
 }
 function dismantle(b) {
-  world.buildGroup.remove(b.mesh); world.build = world.build.filter(x => x !== b);
+  world.buildGroup.remove(b.mesh); world.build = world.build.filter(x => x !== b); world.buildV = (world.buildV || 0) + 1;
   const st = wsState(); st.build = st.build.filter(x => x !== b.data);
-  for (const [r, n] of Object.entries(pieceCost(b.data.k, b.data.m))) giveItem(r, n);
+  for (const [r, n] of Object.entries(pieceCostO(b.data))) giveItem(r, n);
   lootMsg(`Dismantled ${pieceName(b.data)}`, '#e6e9f0'); sfx.click(); stormProgress();
+}
+// ---- doors: they swing open as anyone walks up (you, a companion, a resident) and shut once they've gone through ----
+function doorTick(dt) {
+  if (!world.build || !world.build.length) return;
+  const p = player.position, who = [[p.x, p.z, p.y]];
+  try { for (const id of crewIds()) { const C = CREW[id]; if (C && C.R && C.R.root.parent === wScene) who.push([C.R.root.position.x, C.R.root.position.z, C.R.root.position.y]); } } catch (e) {}
+  if (typeof RES !== 'undefined') for (const B of RES.bots) if (B.ready && B.root.visible) who.push([B.x, B.z, B.y]);
+  for (const b of world.build) {
+    const L = b.mesh.userData.leaf; if (!L) continue; const o = b.data;
+    if (Math.abs(o.x - p.x) > 45 || Math.abs(o.z - p.z) > 45) continue; // (far off: left as it is)
+    let near = null; for (const w of who) if (Math.abs(w[2] - o.y) < 2.2 && (w[0] - o.x) ** 2 + (w[1] - o.z) ** 2 < 4.4) { near = w; break; }
+    const ud = b.mesh.userData;
+    if (near) { const side = (near[0] - o.x) * Math.sin(o.r || 0) + (near[1] - o.z) * Math.cos(o.r || 0); if (!ud.want) { ud.dir = side > 0 ? -1 : 1; if (Math.abs(ud.open) < .05 && Math.hypot(near[0] - p.x, near[1] - p.z) < 12) sfx.click(); } ud.want = 1; } // it swings away from whoever's coming through
+    else ud.want = 0;
+    const tgt = ud.want ? 1.5 * (ud.dir || 1) : 0; ud.open += (tgt - ud.open) * Math.min(1, dt * 6); L.rotation.y = ud.open;
+  }
 }
 const benchNear = () => ex.mode === 'station' || ex.mode === 'ship' || (ex.mode === 'world' && isPl() && Math.hypot(player.position.x, player.position.z - 2) < 16) || (ex.mode === 'world' && world.build.some(b => b.data.k === 'bench' && Math.hypot(b.data.x - player.position.x, b.data.z - player.position.z) < 5));
 // ---- placement: pieces snap to a 3 m grid and to the heights of what you've already built ----
 function levelNear(x, z, y) {
   let best = null, bd = .9;
   for (const b of world.build) {
-    const o = b.data; if (Math.abs(o.x - x) > 7 || Math.abs(o.z - z) > 7 || SPECIALS[o.k]) continue;
-    for (const L of o.k === 'floor' || o.k === 'roof' ? [o.y] : [o.y, o.y + WH]) { const d = Math.abs(L - y); if (d < bd) { bd = d; best = L; } }
+    const o = b.data; if (Math.abs(o.x - x) > b.rad + 3 || Math.abs(o.z - z) > b.rad + 3 || SPECIALS[o.k]) continue;
+    for (const L of o.k === 'floor' || o.k === 'roof' ? [o.y] : o.k === 'rail' ? [o.y] : o.k === 'stairs' ? [o.y, o.y + (o.h || WH)] : [o.y, o.y + WH]) { const d = Math.abs(L - y); if (d < bd) { bd = d; best = L; } }
   }
   return best;
 }
@@ -8649,14 +8743,17 @@ function buildSpot(k) {
   const fx = Math.round(Math.sin(q)), fz = Math.round(Math.cos(q)), foot = p.y;
   let x, z, r = q, y;
   const lvl = levelNear(p.x + fx * 2, p.z + fz * 2, foot);
-  if (k === 'wall' || k === 'door') {
+  if (WALLISH.has(k)) {
     const along = fx ? p.x * fx : p.z * fz, e = (Math.ceil((along + .35) / GS - .5) + .5) * GS;
     if (fx) { x = e * fx; z = Math.round(p.z / GS) * GS; } else { z = e * fz; x = Math.round(p.x / GS) * GS; }
     const ax = Math.cos(q) * GS / 2, az = -Math.sin(q) * GS / 2;
     y = lvl != null ? lvl : Math.min(wHeight(x - ax, z - az), wHeight(x + ax, z + az), wHeight(x, z)) - .05;
-  } else if (k === 'floor' || k === 'roof' || k === 'ramp') {
+  } else if (k === 'pillar') { // on a corner of the grid, just ahead of you
+    x = (Math.round((p.x + fx * 1.6) / GS - .5) + .5) * GS; z = (Math.round((p.z + fz * 1.6) / GS - .5) + .5) * GS; r = 0;
+    y = lvl != null ? lvl : wHeight(x, z) - .05;
+  } else if (k === 'floor' || k === 'roof' || k === 'ramp' || k === 'stairs') {
     x = Math.round((p.x + fx * GS * .9) / GS) * GS; z = Math.round((p.z + fz * GS * .9) / GS) * GS;
-    if (k === 'ramp') y = lvl != null ? lvl : wHeight(x - fx * GS / 2, z - fz * GS / 2);
+    if (k === 'ramp' || k === 'stairs') y = lvl != null ? lvl : wHeight(x - fx * GS / 2, z - fz * GS / 2);
     else if (k === 'roof') y = (lvl != null ? lvl : foot) + WH;
     else {
       let t = -1e9; for (const [ox, oz] of [[0, 0], [-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) t = Math.max(t, wHeight(x + ox, z + oz));
@@ -8667,13 +8764,13 @@ function buildSpot(k) {
   }
   const STP = areaInfo().stationTp; let ok = Math.abs(y - foot) < 4.5 && !(Math.abs(x) < 9.5 && Math.abs(z) < 5.5) && (!STP || Math.hypot(x - STP.x, z - STP.z) > 2.5); // (on a planet there's no station teleporter: building there used to fail with an error, so nothing could be built after Chapter I)
   for (const m of merchantsHere()) if (m.px != null && Math.hypot(x - m.px, z - m.pz) < 4) ok = false;
-  const wallish = t => t === 'wall' || t === 'door';
+  const wallish = t => WALLISH.has(t) && t !== 'rail';
   for (const b of world.build) {
     const o = b.data;
     if (Math.abs(o.x - x) < .15 && Math.abs(o.z - z) < .15 && Math.abs(o.y - y) < .2 && (o.k === k || (wallish(o.k) && wallish(k)))) ok = false;
     if (SPECIALS[k] && Math.hypot(o.x - x, o.z - z) < 1.2 && Math.abs(o.y - y) < 2 && !b.surf.length) ok = false;
   }
-  if (wallish(k)) { const sh = pieceShape({ k, x, z, y, r }); if (sh.segs.some(sg => segDist(p.x, p.z, sg) < .5 && foot < sg[5] - .45)) ok = false; }
+  if (WALLISH.has(k) || k === 'pillar') { const sh = pieceShape({ k, x, z, y, r }); if (sh.segs.some(sg => segDist(p.x, p.z, sg) < .5 && foot < sg[5] - .45)) ok = false; }
   if (k === 'bench' && segDist(p.x, p.z, pieceShape({ k, x, z, y, r }).segs[0]) < .5) ok = false;
   if (SPECIALS[k] && worldBlocked(x, z, false, y)) ok = false;
   return { x, z, y, r, ok };
@@ -9112,6 +9209,7 @@ function updateSurvival(dt) {
   // placement preview, teleporter rings, merchants
   updateBuildGhost(); tickMerchants(dt); giversTick(dt); xoTick(dt); try { bstTick(dt); } catch (e) { console.error(e); } csbTick(dt); cityTick(dt); hallTick(dt); khzTick(dt); nyxTick(dt); tiTick(dt); if (!TIW.area) { orbAuto(); orbTick(dt); } leaderHallTick(); furnaceTick(); compDungeonTick(); // Orion Mascar at his house (East Africa isn't a planet landing) · (these three were stuck behind this comment: dungeon crews never came home, furnaces stopped, leader halls didn't tick)
   for (const b of world.build) if (b.mesh.userData.spin) b.mesh.userData.spin.rotation.z += dt * 1.5;
+  doorTick(dt);
   if (world.stationTp) world.stationTp.userData.spin.rotation.z += dt * 1.5;
   const it = selItem();
   if (!ex.build && it && ITEMS[it].kind === 'place' && have(it) && !ex.invOpen) {
@@ -9393,7 +9491,7 @@ addEventListener('keydown', e => {
   if (state !== 'explore' || MAP.big || (e.target && e.target.tagName === 'INPUT')) return;
   if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); if (ex.modal && ex.modal !== '#inv') closeModals(); else openInv(!ex.invOpen); return; }
   if (e.code === 'KeyL') { e.stopImmediatePropagation(); if (ex.modal === '#alignScr') { closeModals(); sfx.click(); } else openAlign(true); return; }
-  if (e.code === 'KeyK' && ex.mode === 'world' && (!ex.invOpen || ex.modal === '#afkScr')) { e.stopImmediatePropagation(); afkKey(); return; } // AFK mode
+  if (e.code === 'KeyK' && ex.mode === 'world' && (!ex.invOpen || ex.modal === '#afkScr') && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) { e.stopImmediatePropagation(); afkKey(); return; } // AFK mode
   if (e.code === 'KeyU' && ex.mode === 'world' && (!ex.invOpen || ex.modal === '#tradeScr') && partyNow().length) { e.stopImmediatePropagation(); if (ex.modal === '#tradeScr') { closeModals(); sfx.click(); } else openTrade(partySel()); return; } // trade with a companion
   if (ex.invOpen) { if (e.code === 'Escape' || (e.code === 'KeyB' && ex.modal === '#buildMenu')) { closeModals(); sfx.click(); } e.stopImmediatePropagation(); return; }
   if (ex.mode === 'ship' && CSF.on && e.code === 'KeyF') { doAttack(); return; } // aboard the Jewel the world's keys are off, but F still fights
@@ -10367,15 +10465,16 @@ function blackout() {
 const AFK_JOBS = { hunt: ['HUNT', 'Fights the hostile wildlife around where you started it: predators, seals, native species, and skuas if you carry a rifle. It leaves harmless and peaceful animals alone.'],
   gather: ['GATHER', 'Mines, chops and salvages, walking from one node to the next. It only takes what your pickaxe can break.'],
   grind: ['GRIND', 'Hunts, and mines nearby between kills.'],
-  build: ['BUILD', 'Builds you a base near where you started it: a crafting table, a hut (floor, walls, a doorway, a roof) and a teleporter that joins your network. It gathers what each piece needs, makes metal plates at the table, and grinds once the base is done.'] };
+  build: ['BUILD', 'Builds you a house near where you started it, at the size you choose, with a crafting table and a teleporter that joins your network out front. 1 × 1 is a one-room hut; bigger houses get windows, a door that opens as you walk up to it, stairs up to a roof terrace with a railing, and a stone foundation. It clears the ground, gathers what each piece needs, makes metal plates at the table, and grinds once the house is done.'] };
 const AFK_RANGES = { close: ['STAY CLOSE · 40 M', 40], roam: ['ROAM · 110 M', 110] };
 const AFK_SKILLS = { any: ['ANYTHING', null], stone: ['STONE & ORE', ['rock', 'ore', 'vein', 'obsidian']], wood: ['WOOD', ['tree']], ice: ['ICE & CRYSTAL', ['ice', 'crystal']], salvage: ['SALVAGE', ['crate', 'pod']] };
 const AFK_TOGS = { heal: 'Eat and use med kits', cells: 'Use thermal cells', flee: 'Run from danger', rest: 'Rest by a heater', rise: 'Carry on after blacking out', orders: 'Give companions orders and revive them' };
-const AFK = { on: false, opt: Object.assign({ job: 'grind', range: 'close', skill: 'any', mat: 'auto', heal: true, cells: true, flee: true, rest: true, rise: true, orders: true }, store.get('nv_afk', {}) || {}), // (+ mat: what BUILD builds in; orders: companions)
+const AFK_SIZES = [1, 2, 4, 8, 16, 32, 64, 128]; // BUILD: how big a house, in 3 m cells a side (1 × 1 is the one-room hut; 128 × 128 is 384 m across)
+const AFK = { on: false, opt: Object.assign({ job: 'grind', range: 'close', skill: 'any', mat: 'auto', size: 1, heal: true, cells: true, flee: true, rest: true, rise: true, orders: true }, store.get('nv_afk', {}) || {}), // (+ mat: what BUILD builds in; orders: companions)
   sprint: false, block: false, jet: false, anchor: null, last: null, area: null, dgn: false, tgt: null, tgtT: 0, scanT: 0, wander: null, wanderT: 0,
   goal: null, gd: 1e9, gT: 0, stuck: 0, detour: 0, side: 1, skip: new Map(), useT: -9, jetT: -9, t: 0, xp0: 0, bag0: {}, kills: 0, mined: 0, downs: 0, sel0: 0, st: '', uiT: 0, dragT: -9, lock: null,
   bSkip: new Map(), bFail: new Map(), bStep: null, bStepT: 0, placeT: -9, siteT: 0, built: 0, base: '', note: '', orders: 0, orderT: -99, revives: 0 };
-if (!AFK_JOBS[AFK.opt.job]) AFK.opt.job = 'grind'; if (!AFK_RANGES[AFK.opt.range]) AFK.opt.range = 'close'; if (!AFK_SKILLS[AFK.opt.skill]) AFK.opt.skill = 'any'; if (!['auto', 'stone', 'wood', 'ice'].includes(AFK.opt.mat)) AFK.opt.mat = 'auto'; if (AFK.opt.orders == null) AFK.opt.orders = true;
+if (!AFK_JOBS[AFK.opt.job]) AFK.opt.job = 'grind'; if (!AFK_RANGES[AFK.opt.range]) AFK.opt.range = 'close'; if (!AFK_SKILLS[AFK.opt.skill]) AFK.opt.skill = 'any'; if (!['auto', 'stone', 'wood', 'ice'].includes(AFK.opt.mat)) AFK.opt.mat = 'auto'; if (AFK.opt.orders == null) AFK.opt.orders = true; if (!AFK_SIZES.includes(+AFK.opt.size)) AFK.opt.size = 1;
 const afkSaveOpt = () => store.set('nv_afk', AFK.opt);
 const afkNodeName = n => n.type === 'vein' ? (VEINS[n.ore] ? VEINS[n.ore].name.toLowerCase() : 'vein') : ({ rock: 'rock', ice: 'ice', crate: 'supply crate', obsidian: 'obsidian', tree: 'tree', ore: 'ore deposit', crystal: 'crystal', pod: 'crashed pod' }[n.type] || n.type);
 const afkFoeName = c => String((c.D && c.D.name) || c.type || 'creature').toLowerCase();
@@ -10403,12 +10502,52 @@ function afkRender() {
   const sk = O.job === 'gather' || O.job === 'grind'; $('#afkSkH').style.display = $('#afkSkills').style.display = sk ? '' : 'none';
   $('#afkMatH').style.display = $('#afkMats').style.display = O.job === 'build' ? '' : 'none';
   $('#afkMats').innerHTML = Object.entries(AFK_MATS).map(([k, v]) => b(k, v, O.mat === k, 'mat')).join('');
+  $('#afkSzH').style.display = $('#afkSizes').style.display = $('#afkSzD').style.display = O.job === 'build' ? '' : 'none';
+  $('#afkSizes').innerHTML = AFK_SIZES.map(n => b(n, `${n} × ${n}`, +O.size === n, 'size')).join('');
+  if (O.job === 'build') $('#afkSzD').textContent = afkSizeDesc(+O.size);
+  afkResRender();
   $('#afkSkills').innerHTML = Object.entries(AFK_SKILLS).map(([k, v]) => b(k, v[0], O.skill === k, 'skill')).join('');
   $('#afkTogs').innerHTML = Object.entries(AFK_TOGS).map(([k, v]) => b(k, v, !!O[k], 'tog')).join('');
 }
+// ---- AFK mode: residents, commanded from afar (see resOrder) ----
+const afkResSel = new Set(); let afkResQ = '';
+function afkResRender() {
+  const el = $('#afkRes'); if (!el) return;
+  if (!residents.length) { el.innerHTML = '<p class="afk-desc">No residents yet. Send a wanderer into the world (Wanderers → Send into the world) and you can call on them from here.</p>'; return; }
+  for (const id of [...afkResSel]) if (!residents.some(c => c.id === id)) afkResSel.delete(id);
+  const q = afkResQ.trim().toLowerCase(), list = residents.filter(c => !q || String(c.name || '').toLowerCase().includes(q));
+  const H = ex.mode === 'world' ? resHouseHere() : null, n = afkResSel.size, cmdN = residents.filter(c => c.cmd).length;
+  const ords = Object.entries(RES_CMD).map(([k, v]) => `<button class="mini" type="button" data-rord="${k}"${!n || (k === 'room' && !H) ? ' disabled' : ''}>${v}</button>`).join('');
+  const esc = t => String(t).replace(/[<>&"]/g, '');
+  const rows = list.slice(0, 500).map(c => `<button class="afk-rrow ${resAl(c)}${afkResSel.has(c.id) ? ' on' : ''}" type="button" data-rsel="${esc(c.id)}"><b>${esc(c.name || 'Resident')}</b><small>LV ${resLevel(c)} · ${esc(resWhereLabel(c))}</small></button>`).join('');
+  const focus = document.activeElement && document.activeElement.id === 'afkResQ', caret = focus ? document.activeElement.selectionStart : null;
+  el.innerHTML = `<div class="afk-rbar">${residents.length > 8 ? `<input id="afkResQ" type="text" placeholder="Find a resident…" value="${esc(afkResQ)}" autocomplete="off">` : ''}<button class="mini" type="button" data-rall="1">ALL${q ? ' FOUND' : ''}</button><button class="mini" type="button" data-rnone="1">NONE</button></div>
+    <div class="afk-rlist">${rows || '<p class="afk-desc">Nobody by that name.</p>'}</div>
+    <div class="afk-opts afk-ords">${ords}</div>
+    <p class="afk-desc">${n ? `${n} selected · ` : 'Pick who to command · '}${cmdN ? `${cmdN} under your orders · ` : ''}up to ${resMax()} come to you at once. Anyone not here warps in within a few seconds. Mine: they bring you what they dig. ${H ? `Become roommate: they move into your ${H.N} × ${H.N} house here.` : 'Become roommate: once AFK mode has finished a house in this area.'}</p>`;
+  if (focus) { const i = $('#afkResQ'); if (i) { i.focus(); try { i.setSelectionRange(caret, caret); } catch (e) {} } }
+}
+function afkResClick(t) {
+  const d = t.dataset;
+  if (d.rsel != null) { if (afkResSel.has(d.rsel)) afkResSel.delete(d.rsel); else afkResSel.add(d.rsel); sfx.blip(); afkResRender(); return true; }
+  if (d.rall) { const q = afkResQ.trim().toLowerCase(); for (const c of residents) if (!q || String(c.name || '').toLowerCase().includes(q)) afkResSel.add(c.id); sfx.blip(); afkResRender(); return true; }
+  if (d.rnone) { afkResSel.clear(); sfx.blip(); afkResRender(); return true; }
+  if (d.rord) {
+    const o = d.rord, cs = residents.filter(c => afkResSel.has(c.id)); let ok = 0;
+    if (ex.mode !== 'world' && o !== 'free' && o !== 'follow') { lootMsg('Stand somewhere first: they need a place to go', '#ff8f86'); return true; }
+    for (const c of cs) if (resOrder(c, o)) ok++;
+    sfx.chime();
+    const nm = cs.length === 1 ? cs[0].name : `${ok} residents`;
+    lootMsg(ok ? `${nm} · ${o === 'follow' ? 'on their way to follow you' : o === 'stay' ? 'will wait right here' : o === 'explore' ? `off to explore ${resAreaName(curArea())}` : o === 'mine' ? 'mining for you around here' : o === 'room' ? 'moving into your house' : 'back to their own lives'}` : o === 'room' ? 'No finished house here yet' : 'Nobody to change', ok ? '#9fe6b0' : '#ff8f86');
+    afkResRender(); return true;
+  }
+  return false;
+}
+$('#afkScr').addEventListener('input', e => { if (e.target && e.target.id === 'afkResQ') { afkResQ = e.target.value; afkResRender(); } });
 $('#afkScr').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const O = AFK.opt, d = t.dataset;
-  if (d.job) O.job = d.job; else if (d.range) O.range = d.range; else if (d.skill) O.skill = d.skill; else if (d.mat) O.mat = d.mat; else if (d.tog) O[d.tog] = !O[d.tog]; else return;
+  if (afkResClick(t)) return; // a resident, or an order for them
+  if (d.job) O.job = d.job; else if (d.range) O.range = d.range; else if (d.skill) O.skill = d.skill; else if (d.mat) O.mat = d.mat; else if (d.size) O.size = +d.size; else if (d.tog) O[d.tog] = !O[d.tog]; else return;
   sfx.blip(); afkSaveOpt(); afkRender();
 });
 $('#afkGo').addEventListener('click', () => { closeModals(); afkStart(); });
@@ -10472,7 +10611,7 @@ function afkSlot(kind) { // the hotbar slot to hold: 'gun' (the longest reach) o
 function afkHold(i) { const inv = invState(); if (i >= 0 && inv.sel !== i) { inv.sel = i; renderHotbar(); } return i >= 0; }
 const afkTier = () => { const i = afkSlot('hit'), id = i >= 0 ? invState().bar[i] : null; return ({ pick: 1, opick: 2, tpick: 3 })[id] || 0; };
 function afkCanBreak(n) { const t = afkTier(); if (n.type === 'vein') return !!VEINS[n.ore] && t >= VEINS[n.ore].tier; if (n.type === 'obsidian') return t >= 1; return true; }
-const afkLeash = () => AFK_RANGES[AFK.opt.range][1];
+const afkLeash = () => { const b = AFK_RANGES[AFK.opt.range][1], H = AFK.opt.job === 'build' && AFK.on && AFK.anchor ? wsState().afkBase : null; if (!H || (H.N || 1) < 2) return b; return Math.max(b, Math.hypot(H.x - AFK.anchor.x, H.z - AFK.anchor.z) + H.N * GS * .71 + 40); }; // (a big house: as far as it reaches, and a little way past it to gather)
 const afkInLeash = (x, z, pad = 0) => Math.hypot(x - AFK.anchor.x, z - AFK.anchor.z) <= afkLeash() + pad;
 const afkSkipped = k => (AFK.skip.get(k) || 0) > time;
 const afkDanger = c => { const L = levelOf(wanderer), f = faunaLv(c); return lvGapMul(f, L) === Infinity || ((c.sboss || c.boss) && f > L); };
@@ -10521,7 +10660,13 @@ function afkHeater() { // one of your heaters, inside (or just past) the leash
 function afkGo(x, z, arrive, key) {
   const p = player.position, HB = wsState().afkBase;
   if (HB && afkInHut(HB, p.x, p.z) !== afkInHut(HB, x, z) && Math.hypot(x - p.x, z - p.z) > arrive) { // in or out of the AFK hut: by its doorway
-    const D = afkDoorSpot(HB); if (Math.hypot(D.x - p.x, D.z - p.z) > .7) { afkGoDirect(D.x, D.z, .5, key); return false; }
+    if ((HB.N || 1) === 1) { const D = afkDoorSpot(HB); if (Math.hypot(D.x - p.x, D.z - p.z) > .7) { afkGoDirect(D.x, D.z, .5, key); return false; } }
+    else { // a bigger house: to the door from whichever side you're on, through it, and on
+      const [fx, fz] = AFK_DIRS[HB.d], O = afkDoorSpot(HB), I = afkDoorIn(HB), half = HB.N * GS / 2, inP = afkInHut(HB, p.x, p.z), DL = afkDoorLine(HB);
+      const lat = Math.abs((p.x - DL.x) * fz - (p.z - DL.z) * fx), along = (p.x - DL.x) * fx + (p.z - DL.z) * fz;
+      const inDoor = lat < .6 && along > half - 1.7 && along < half + (HB.steps ? afkStepLen(HB.steps) * GS : 0) + 1.3, T = inP ? (inDoor ? O : I) : (inDoor ? I : O);
+      if (Math.hypot(T.x - p.x, T.z - p.z) > .45) { afkGoDirect(T.x, T.z, .4, key); return false; }
+    }
   }
   return afkGoDirect(x, z, arrive, key);
 }
@@ -10656,6 +10801,7 @@ const AFK_RES_NODES = { stone: ['rock', 'obsidian'], wood: ['tree', 'crate'], ic
 const AFK_DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 const AFK_HUT = { floor: 'floor', wall: 'wall', door: 'doorway', roof: 'roof', bench: 'crafting table', tele: 'teleporter' };
 function afkBaseSteps(B) { // the base, in the order it's built
+  if ((B.N || 1) > 1) return afkHouseSteps(B);
   const [dx, dz] = AFK_DIRS[B.d], px = dz, pz = -dx, S = []; // the doorway's direction, and across it
   S.push({ k: 'bench', x: B.x + dx * 3.9 + px * 2, z: B.z + dz * 3.9 + pz * 2, face: [px, pz] }); // out front, to one side of the path
   S.push({ k: 'floor', x: B.x, z: B.z, from: 'door', face: [-dx, -dz] });
@@ -10666,11 +10812,193 @@ function afkBaseSteps(B) { // the base, in the order it's built
   for (const s of S) { s.key = `${s.k}:${s.x.toFixed(1)},${s.z.toFixed(1)}`; const st = s.from === 'in' ? [B.x, B.z] : [s.x - s.face[0] * 2.4, s.z - s.face[1] * 2.4]; s.sx = st[0]; s.sz = st[1]; }
   return S;
 }
-const afkDoorSpot = B => ({ x: B.x + AFK_DIRS[B.d][0] * 2.4, z: B.z + AFK_DIRS[B.d][1] * 2.4 });
-const afkInHut = (B, x, z) => !!B && Math.abs(x - B.x) < 1.25 && Math.abs(z - B.z) < 1.25;
-const afkStepDone = s => world.build.some(b => { const o = b.data;
+const afkDoorOff = B => (B.N || 1) > 1 ? (Math.floor(B.N / 2) - (B.N - 1) / 2) * GS : 0; // the door is in the middle cell of the front: half a cell off the middle of an even-sized house
+const afkDoorLine = B => { const [fx, fz] = AFK_DIRS[B.d], o = afkDoorOff(B); return { x: B.x - fz * o, z: B.z + fx * o }; }; // a point on the line out through the door
+const afkDoorSpot = B => { const o = (B.N || 1) === 1 ? 2.4 : B.N * GS / 2 + (B.steps ? afkStepLen(B.steps) * GS + .7 : .9), L = afkDoorLine(B); return { x: L.x + AFK_DIRS[B.d][0] * o, z: L.z + AFK_DIRS[B.d][1] * o }; }; // just outside the door (past the steps up to it)
+const afkDoorIn = B => { const o = B.N * GS / 2 - 1.3, L = afkDoorLine(B); return { x: L.x + AFK_DIRS[B.d][0] * o, z: L.z + AFK_DIRS[B.d][1] * o }; }; // just inside it
+const afkInHut = (B, x, z) => { if (!B) return false; const h = (B.N || 1) * GS / 2 - .25; return Math.abs(x - B.x) < h && Math.abs(z - B.z) < h; };
+const AFKIX = { v: -1, set: null };
+const afkBuiltKey = (k, x, z, y) => `${k}|${(+x).toFixed(1)}|${(+z).toFixed(1)}|${Math.round(y * 2)}`;
+function afkBuilt() { if (AFKIX.v !== world.buildV || !AFKIX.set) { AFKIX.set = new Set(world.build.map(b => afkBuiltKey(b.data.k, b.data.x, b.data.z, b.data.y))); AFKIX.v = world.buildV; } return AFKIX.set; }
+const afkStepDone = s => s.ix ? afkBuilt().has(s.ix) : world.build.some(b => { const o = b.data;
   if (SPECIALS[s.k]) return o.k === s.k && Math.hypot(o.x - s.x, o.z - s.z) < 1.6;
   const wl = k => k === 'wall' || k === 'door'; return (o.k === s.k || (wl(o.k) && wl(s.k))) && Math.abs(o.x - s.x) < .3 && Math.abs(o.z - s.z) < .3; });
+/* ---- AFK mode: BUILD · a house of 2 × 2 cells and up ----
+   The house sits square on the 3 m grid, its front (and its door) facing where you started it. In the order it's built:
+   a crafting table out front; the floor, in slabs of up to 8 × 8 cells on a stone foundation (so it's level, whatever the
+   slope); steps up to the door if the floor stands above the ground; the walls, with a window every few cells and a door
+   in the middle of the front; stairs in the back corner, up through a gap in the roof; the roof, in slabs; a railing around
+   the roof terrace; and a teleporter out front. Slabs cost a tile's worth for every four cells they cover, and long walls
+   and railings the same as the cells they span, so a 128 × 128 house (384 m across) is a long job but not an endless one.
+   Before it starts, and whenever it finds one, it clears anything it can break off the ground the house covers. */
+const AFK_TOL = n => n <= 2 ? .9 : n <= 4 ? 1.3 : n <= 8 ? 2 : n <= 16 ? 2.6 : n <= 32 ? 3.6 : n <= 64 ? 6 : 11; // how much the ground may fall away under a house of that size (its foundation makes up the rest)
+const afkStepLen = h => Math.max(1, Math.ceil(h / 2.4)); // the steps up to the door: a cell of run for every 2.4 m they climb
+function afkRects(x0, z0, w, d, hole) { // the cells x0…x0+w-1 × z0…z0+d-1 as rectangles, leaving out one cell (the stairwell)
+  if (!hole || hole[0] < x0 || hole[0] >= x0 + w || hole[1] < z0 || hole[1] >= z0 + d) return [[x0, z0, w, d]];
+  const [hx, hz] = hole, out = [];
+  if (hz > z0) out.push([x0, z0, w, hz - z0]);
+  if (hx > x0) out.push([x0, hz, hx - x0, 1]);
+  if (hx < x0 + w - 1) out.push([hx + 1, hz, x0 + w - 1 - hx, 1]);
+  if (hz < z0 + d - 1) out.push([x0, hz + 1, w, z0 + d - 1 - hz]);
+  return out;
+}
+const AFKHC = { k: null, steps: null };
+function afkHouseSteps(B) {
+  const key = `${B.i0},${B.j0},${B.N},${B.d},${B.m},${B.y},${!!B.fake}`; if (AFKHC.k === key) return AFKHC.steps;
+  const N = B.N, [fx, fz] = AFK_DIRS[B.d], rx = fz, rz = -fx, half = N * GS / 2, Y = B.y, m = B.m, S = [];
+  const cellW = (u, v) => [B.x + rx * (u - (N - 1) / 2) * GS + fx * (v - (N - 1) / 2) * GS, B.z + rz * (u - (N - 1) / 2) * GS + fz * (v - (N - 1) / 2) * GS]; // a cell, counted across (u) and from the back (v)
+  const [hx, hz] = cellW(0, 0), hole = [Math.round(hx / GS), Math.round(hz / GS)]; // the stairwell: the back corner on the left as you come in
+  const add = o => { o.m = SPECIALS[o.k] ? null : m; S.push(o); return o; };
+  // a crafting table and a teleporter out front, either side of the way in
+  const out = half + (B.steps ? afkStepLen(B.steps) * GS : 0) + 3.9, DL = afkDoorLine(B);
+  add({ k: 'bench', ph: 0, x: DL.x + fx * out + rx * 2.2, z: DL.z + fz * out + rz * 2.2, face: [rx, rz] });
+  // the floor, in slabs, on its foundation
+  for (let bi = 0; bi < N; bi += 8) for (let bj = 0; bj < N; bj += 8) {
+    const w = Math.min(8, N - bi), d = Math.min(8, N - bj), x = (B.i0 + bi + (w - 1) / 2) * GS, z = (B.j0 + bj + (d - 1) / 2) * GS;
+    let lo = Y; if (!B.fake) for (let a = 0; a <= 4; a++) for (let c = 0; c <= 4; c++) lo = Math.min(lo, wHeight(x + (a / 4 - .5) * w * GS, z + (c / 4 - .5) * d * GS));
+    const o = add({ k: 'floor', ph: 1, x, z, y: Y, r: 0, fd: +Math.min(14, Y - lo + .5).toFixed(2) }); if (w > 1 || d > 1) { o.w = w; o.d = d; }
+  }
+  // steps up to the door, if the floor stands well above the ground in front of it
+  if (B.steps) { const n = afkStepLen(B.steps), o = add({ k: 'stairs', ph: 2, x: DL.x + fx * (half + n * GS / 2), z: DL.z + fz * (half + n * GS / 2), y: +(Y - B.steps).toFixed(2), h: B.steps, r: Math.atan2(-fx, -fz) }); if (n > 1) o.len = n; }
+  // the walls: a door in the middle of the front, windows every few cells, the rest in runs of up to four cells
+  const sides = [[fx, fz], [-fx, -fz], [rx, rz], [-rx, -rz]];
+  for (let si = 0; si < 4; si++) {
+    const [nx, nz] = sides[si], tx = -nz, tz = nx, r = Math.atan2(nx, nz), edge = i => [B.x + nx * half + tx * (i - (N - 1) / 2) * GS, B.z + nz * half + tz * (i - (N - 1) / 2) * GS];
+    const kind = i => si === 0 && i === Math.floor(N / 2) ? 'gate' : (N === 2 ? i === (si === 0 ? Math.floor(N / 2) ^ 1 : 0) : i % 4 === 1) ? 'window' : 'wall';
+    for (let i = 0; i < N;) {
+      const k = kind(i); let n = 1; if (k === 'wall') while (i + n < N && n < 4 && kind(i + n) === 'wall') n++;
+      const a = edge(i), b = edge(i + n - 1), o = add({ k, ph: 3, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, y: Y, r, nrm: [nx, nz] }); if (n > 1) o.s = n;
+      const rl = add({ k: 'rail', ph: 6, x: o.x, z: o.z, y: Y + WH, r, nrm: [nx, nz] }); if (n > 1) rl.s = n; // and a railing along the roof above it
+      i += n;
+    }
+  }
+  // stairs in the stairwell, rising to the back, up to the roof
+  add({ k: 'stairs', ph: 4, x: hx, z: hz, y: Y, h: WH, r: Math.atan2(-fx, -fz), stand: [hx + fx * GS * .9, hz + fz * GS * .9] });
+  // the roof, in slabs, around the stairwell
+  for (let bi = 0; bi < N; bi += 8) for (let bj = 0; bj < N; bj += 8) for (const [x0, z0, w, d] of afkRects(B.i0 + bi, B.j0 + bj, Math.min(8, N - bi), Math.min(8, N - bj), hole)) {
+    const o = add({ k: 'roof', ph: 5, x: (x0 + (w - 1) / 2) * GS, z: (z0 + (d - 1) / 2) * GS, y: Y + WH, r: 0 }); if (w > 1 || d > 1) { o.w = w; o.d = d; }
+  }
+  add({ k: 'tele', ph: 7, x: DL.x + fx * out - rx * 2.2, z: DL.z + fz * out - rz * 2.2, face: [-rx, -rz] });
+  for (const o of S) {
+    for (const f of ['x', 'z', 'y']) if (o[f] != null) o[f] = +(+o[f]).toFixed(2);
+    if (o.r != null) o.r = +o.r.toFixed(3);
+    o.key = `${o.k}:${o.x.toFixed(1)},${o.z.toFixed(1)},${(o.y || 0).toFixed(1)}`;
+    if (SPECIALS[o.k]) { o.sx = o.x - o.face[0] * 2.4; o.sz = o.z - o.face[1] * 2.4; } // (stand back from it, facing it, as for the hut)
+    else o.ix = afkBuiltKey(o.k, o.x, o.z, o.y);
+  }
+  AFKHC.k = key; AFKHC.steps = S; return S;
+}
+function afkSizeDesc(n) { // what a house of this size is, and roughly what it takes
+  const B = { N: n, i0: 0, j0: 0, d: 0, m: 'stone', y: 0, x: (n - 1) / 2 * GS, z: (n - 1) / 2 * GS, fake: true };
+  if (n === 1) return '1 × 1 · 3 m across · a one-room hut: a floor, three walls, a doorway and a roof (about 17 of your material), with a crafting table and a teleporter.';
+  let mat = 0; for (const s of afkHouseSteps(B)) if (!SPECIALS[s.k]) mat += pieceN(s);
+  AFKHC.k = null;
+  const room = n === 2 ? 'a cottage' : n <= 4 ? 'a house' : n <= 8 ? 'a hall' : n <= 16 ? 'a great hall' : n <= 32 ? 'a manor' : n <= 64 ? 'a palace' : 'a citadel';
+  return `${n} × ${n} · ${n * GS} m across · ${room}: about ${mat.toLocaleString()} of your material, plus a crafting table and a teleporter. ${n >= 32 ? 'A long job: set residents to Mine (below) and they bring you what they dig. ' : ''}It finishes the house it has started before it begins another size.`;
+}
+function afkHouseSiteOk(B) { // level enough, open, and clear of everything that's already here. Sets the floor's height and which way the door faces
+  const N = B.N, half = N * GS / 2, st = Math.max(3, N * GS / 14), STP = areaInfo().stationTp;
+  const rd = (x, z) => Math.hypot(Math.max(0, Math.abs(x - B.x) - half), Math.max(0, Math.abs(z - B.z) - half)); // how far a point is from the house
+  if (B.x + half > -16 && B.x - half < 16 && B.z + half > -12 && B.z - half < 12) return false; // the station, or your ship
+  if (STP && rd(STP.x, STP.z) < 6) return false;
+  for (const m of merchantsHere()) if (m.px != null && rd(m.px, m.pz) < 8) return false;
+  for (const b of world.build) if (rd(b.data.x, b.data.z) < 6 + (b.rad > 4 ? b.rad : 0)) return false;
+  for (const o of world.placed) if (rd(o.data.x, o.data.z) < 4) return false;
+  for (const [, rb] of resBasesHere()) if (rd(rb.x, rb.z) < 10) return false;
+  let lo = 1e9, hi = -1e9;
+  for (let x = -half; x <= half + .01; x += st) for (let z = -half; z <= half + .01; z += st) {
+    const wx = B.x + x, wz = B.z + z, h = wHeight(wx, wz); lo = Math.min(lo, h); hi = Math.max(hi, h);
+    if (hi - lo > AFK_TOL(N) || worldBlocked(wx, wz, true)) return false;
+  }
+  B.y = +(hi + .25).toFixed(2); B.slope = +(hi - lo).toFixed(2);
+  const pref = B.d, sides = [pref, ...[0, 1, 2, 3].filter(d => d !== pref)]; let pick = null;
+  for (const d of sides) { // the door: facing you if the steps up to it would be short, else on the side where the ground is highest
+    const [fx, fz] = AFK_DIRS[d], DL = afkDoorLine({ N, d, x: B.x, z: B.z }), dx = DL.x + fx * (half + GS / 2), dz = DL.z + fz * (half + GS / 2), gd = Math.min(wHeight(dx - fz, dz + fx), wHeight(dx + fz, dz - fx), wHeight(dx, dz));
+    const stp = B.y - gd > .45 ? +(B.y - gd).toFixed(2) : 0, out = half + (stp ? afkStepLen(stp) * GS : 0) + 3.9;
+    let ok = true; for (const sd of [2.2, -2.2]) { const x = DL.x + fx * out + fz * sd, z = DL.z + fz * out - fx * sd; if (worldBlocked(x, z, true) || Math.abs(wHeight(x, z) - gd) > 1.8) ok = false; } // room for the table and the teleporter
+    if (!ok) continue; const c = { d, steps: stp }; if (!pick || (pick.steps > 2.4 && c.steps < pick.steps)) pick = c; if (c.steps <= 2.4 && d === pref) break;
+  }
+  if (!pick) return false; B.d = pick.d; B.steps = pick.steps;
+  return true;
+}
+function afkFindHouseSite(N, A = AFK.anchor) { // the nearest place a house this size fits, its door facing back towards you; for the biggest, the flattest of the places it tries
+  const half = N * GS / 2, R0 = half + 8, R1 = half + Math.max(30, Math.min(afkLeash() * .7, 40)) + (N >= 16 ? N * GS * .9 : 0), best = N >= 32;
+  let tries = 0, found = null;
+  for (let r = R0; r <= R1 && tries < 110; r += Math.max(GS, N * GS / 6)) {
+    const k = Math.max(8, Math.min(20, Math.round(r / 6)));
+    for (let a = 0; a < k && tries < 110; a++) {
+      const ang = (a / k) * Math.PI * 2 + r * .37, cx = A.x + Math.cos(ang) * r, cz = A.z + Math.sin(ang) * r;
+      const i0 = Math.round(cx / GS - (N - 1) / 2), j0 = Math.round(cz / GS - (N - 1) / 2), x = (i0 + (N - 1) / 2) * GS, z = (j0 + (N - 1) / 2) * GS;
+      const ax = A.x - x, az = A.z - z, d = [0, 1, 2, 3].sort((p, q) => (AFK_DIRS[q][0] * ax + AFK_DIRS[q][1] * az) - (AFK_DIRS[p][0] * ax + AFK_DIRS[p][1] * az))[0];
+      const B = { N, i0, j0, x, z, d }; tries++;
+      if (afkHouseSiteOk(B)) { if (!best) return B; if (!found || B.slope + B.steps * .5 < found.slope + found.steps * .5) found = B; }
+    }
+  }
+  return found;
+}
+function afkHouseClear(B) { // something on the house's ground it can break: off it comes first
+  const half = B.N * GS / 2 + 1.2;
+  let best = null, bd = 1e9; const p = player.position;
+  for (const g of world.chunks.values()) for (const n of (g.userData && g.userData.nodes) || []) {
+    if (n.dead || Math.abs(n.x - B.x) > half + n.r || Math.abs(n.z - B.z) > half + n.r || afkSkipped(n) || !afkCanBreak(n)) continue;
+    const d = Math.hypot(n.x - p.x, n.z - p.z); if (d < bd) { bd = d; best = n; }
+  }
+  return best;
+}
+function afkHouseDone(B) { // finished: it's a home now (your residents can move in)
+  if (B.done) return; B.done = true;
+  const st = wsState(); st.houses = st.houses || [];
+  if (!st.houses.some(h => Math.abs(h.x - B.x) < .5 && Math.abs(h.z - B.z) < .5)) {
+    let y = B.y; if ((B.N || 1) === 1) { const f = world.build.find(b => b.data.k === 'floor' && Math.abs(b.data.x - B.x) < .3 && Math.abs(b.data.z - B.z) < .3); y = f ? f.data.y : wHeight(B.x, B.z); }
+    st.houses.push({ x: B.x, z: B.z, N: B.N || 1, d: B.d, y, at: resNow() });
+  }
+  saveRoster(); sfx.chime(); notice('Your house is finished', `${B.N || 1} × ${B.N || 1} · ${MATS[B.m] ? MATS[B.m].name.toUpperCase() : ''} · RESIDENTS CAN MOVE IN`, 3600);
+  lootMsg('Residents can move in now · AFK window (K) → Residents → Become roommate', '#9fe6b0');
+}
+function afkNeed(cost, lab) { // short of something for this piece: metal plates at the table, the rest dug up nearby. null when it's all to hand
+  const miss = Object.entries(cost).filter(([r, n]) => have(r) < n); if (!miss.length) return null;
+  const mm = miss.find(([r]) => r === 'metal');
+  if (mm && have('scrap') >= 3) {
+    if (benchNear()) { if (craftItem('metal')) { AFK.st = 'Hammering scrap into a metal plate'; AFK.useT = time; } return true; }
+    const bn = world.build.find(b => b.data.k === 'bench' && afkInLeash(b.data.x, b.data.z, 30));
+    if (bn) { afkGo(bn.data.x, bn.data.z, 3, 'bench'); AFK.st = 'To the crafting table, to make metal plates'; return true; }
+  }
+  const types = new Set(); for (const [r] of miss) for (const t of AFK_RES_NODES[r === 'metal' ? 'scrap' : r] || []) types.add(t);
+  const want = miss.map(([r, n]) => { const k = n - have(r), nm = ITEMS[r].name.toLowerCase(); return `${k} ${nm}${k > 1 && /plate|crystal/.test(nm) ? 's' : ''}`; }).join(', ');
+  const nd = afkNode([...types]);
+  if (nd) return { node: nd, why: `for the ${lab} · needs ${want}` };
+  return { why: `The ${lab} needs ${want} · nothing to gather for it ${AFK.opt.range === 'close' ? 'this close (try Roam, or residents on Mine)' : 'here (residents on Mine can bring it)'}` };
+}
+function afkHouseTick(B) {
+  const p = player.position, steps = afkBaseSteps(B), lab = k => ({ floor: 'floor', roof: 'roof', wall: 'wall', gate: 'door', window: 'window', stairs: 'stairs', rail: 'railing', bench: 'crafting table', tele: 'teleporter' })[k] || k;
+  const nd = afkHouseClear(B); if (nd) return { node: nd, why: `clearing the ground for the ${B.N} × ${B.N} house` };
+  let done = 0, ph = 99; for (const s of steps) { if (afkStepDone(s)) done++; else if (!((AFK.bSkip.get(s.key) || 0) > time) && s.ph < ph) ph = s.ph; }
+  AFK.base = `${done}/${steps.length}`;
+  if (done === steps.length) { afkHouseDone(B); return { why: `${B.N} × ${B.N} house built · grinding` }; }
+  if (ph === 99) return { why: 'Waiting to try the house again' };
+  let s = null, bd = 1e9; for (const x of steps) { if (x.ph !== ph || afkStepDone(x) || (AFK.bSkip.get(x.key) || 0) > time) continue; const d = Math.hypot(x.x - p.x, x.z - p.z); if (d < bd) { bd = d; s = x; } }
+  const L = lab(s.k), need = afkNeed(pieceCostO(s), L); if (need) return need;
+  if (SPECIALS[s.k]) return afkPlaceByHand(s, L, null);
+  // where to stand: on (or under) a slab, inside the wall, in front of the stairs
+  const h = B.N * GS / 2 - 1, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  let tx, tz, arrive = 1;
+  if (s.w || s.d || s.k === 'floor' || s.k === 'roof') { const hw = (s.w || 1) * GS / 2 - .6, hd = (s.d || 1) * GS / 2 - .6; tx = cl(cl(p.x, s.x - hw, s.x + hw), B.x - h, B.x + h); tz = cl(cl(p.z, s.z - hd, s.z + hd), B.z - h, B.z + h); arrive = .7; }
+  else if (s.nrm) { tx = s.x - s.nrm[0] * 1.6; tz = s.z - s.nrm[1] * 1.6; arrive = 1.2; }
+  else if (s.stand) { [tx, tz] = s.stand; }
+  else { const [fx, fz] = AFK_DIRS[B.d]; tx = s.x + fx * ((s.len || 1) * GS / 2 + 1.3); tz = s.z + fz * ((s.len || 1) * GS / 2 + 1.3); } // the steps: from out front
+  if (AFK.bStep !== s.key) { AFK.bStep = s.key; AFK.bStepT = time; }
+  if (time - AFK.bStepT > 60) { AFK.bSkip.set(s.key, time + 120); AFK.bStep = null; lootMsg(`AFK · couldn’t get to the ${L}, trying the rest`, '#ff8f86'); return true; }
+  if (!afkGo(tx, tz, arrive, 'b:' + s.key)) { AFK.sprint = Math.hypot(tx - p.x, tz - p.z) > 16 && ex.sta > 60; AFK.st = `Walking over to build the ${L}`; return true; }
+  vel.set(0, vel.y, 0); AFK.st = `Building the ${L}`; afkFace(s.x, s.z);
+  if (time - (AFK.placeT || -9) < .45) return true; AFK.placeT = time;
+  const o = { k: s.k, x: s.x, z: s.z, y: s.y, r: s.r || 0, m: B.m }; for (const f of ['w', 'd', 's', 'h', 'fd']) if (s[f]) o[f] = s[f];
+  if (WALLISH.has(s.k) && s.k !== 'rail' && pieceShape(o).segs.some(sg => segDist(p.x, p.z, sg) < .55 && p.y < sg[5] - .45 && p.y + 1.7 > sg[4])) { player.position.x -= s.nrm[0] * .6; player.position.z -= s.nrm[1] * .6; return true; } // standing in the way: a step back
+  for (const [r, n] of Object.entries(pieceCostO(o))) takeItem(r, n);
+  wsState().build.push(o); addBuild(o); saveRoster(); stormProgress(); gainXP(o.w || o.s ? 6 : 4); AFK.built++; AFK.st = `Built the ${L}`;
+  if (Math.hypot(s.x - p.x, s.z - p.z) < 30) sfx.thud();
+  if (s.k === 'floor' && Math.abs(p.x - s.x) < (s.w || 1) * GS / 2 && Math.abs(p.z - s.z) < (s.d || 1) * GS / 2 && p.y < s.y) { player.position.y = s.y; vel.y = 0; } // up onto the floor it just laid
+  return true;
+}
 function afkSiteOk(B) { // flat, open, and allowed
   const h = (x, z) => wHeight(x, z), STP = areaInfo().stationTp, merch = merchantsHere();
   const hs = [[0, 0], [-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]].map(([a, b]) => h(B.x + a, B.z + b));
@@ -10703,13 +11031,16 @@ function afkPickMat() { // the material you chose, or what you have (and can fin
   for (const g of world.chunks.values()) for (const nd of (g.userData && g.userData.nodes) || []) if (!nd.dead && T[nd.type] && afkInLeash(nd.x, nd.z)) n[T[nd.type]]++;
   return Object.keys(n).sort((a, b) => (have(b) + n[b] * 3) - (have(a) + n[a] * 3))[0];
 }
-function afkBase() { // this area's AFK base: the one it's already building, or a new one
-  const st = wsState();
-  if (st.afkBase && afkBaseSteps(st.afkBase).some(s => afkStepDone(s))) return st.afkBase; // started: always carries on with it
-  if (st.afkBase && afkSiteOk(st.afkBase)) return st.afkBase;
+function afkBase() { // this area's AFK base: the one it's already building, or a new one (at the size you chose)
+  const st = wsState(), want = +AFK.opt.size || 1; let H = st.afkBase;
+  if (H && !H.done && afkBaseSteps(H).every(s => afkStepDone(s))) afkHouseDone(H); // (finished before sizes, or while you were away)
+  if (H && H.done && (H.N || 1) !== want) { st.afkBase = H = null; } // a house that's finished stays where it is: now the size you asked for, somewhere else
+  else if (H && !H.done && (H.N || 1) !== want && !afkBaseSteps(H).some(s => afkStepDone(s))) { st.afkBase = H = null; } // not begun: start again at the new size
+  if (H && afkBaseSteps(H).some(s => afkStepDone(s))) { if ((H.N || 1) !== want && !H.done) AFK.note = `Finishing the ${H.N || 1} × ${H.N || 1} first`; return H; } // started: always carries on with it
+  if (H && ((H.N || 1) === 1 ? afkSiteOk(H) : afkHouseSiteOk(H))) return H;
   if (time < (AFK.siteT || 0)) return null; AFK.siteT = time + 20; // (looking is costly: not every frame)
-  const B = afkFindSite(); if (!B) return null;
-  B.m = afkPickMat(); st.afkBase = B; saveRoster(); lootMsg(`AFK · building a ${MATS[B.m].name.toLowerCase()} base here`, '#7fe8a0');
+  const B = want === 1 ? afkFindSite() : afkFindHouseSite(want); if (!B) return null;
+  B.m = afkPickMat(); if (want > 1) B.N = want; st.afkBase = B; saveRoster(); lootMsg(want === 1 ? `AFK · building a ${MATS[B.m].name.toLowerCase()} base here` : `AFK · building a ${want} × ${want} ${MATS[B.m].name.toLowerCase()} house here (${want * GS} m across)`, '#7fe8a0');
   return B;
 }
 function craftItem(id) { // crafting, from the inventory screen or AFK mode
@@ -10722,10 +11053,11 @@ function craftItem(id) { // crafting, from the inventory screen or AFK mode
 // returns true when it has this frame in hand, { node, why } for something to mine for the base, or { why } with nothing to build right now
 function afkBuildTick() {
   const p = player.position, B = afkBase();
-  if (!B) return { why: 'No flat, open ground near here for a base' };
+  if (!B) return { why: (+AFK.opt.size || 1) > 1 ? `No open ground near here level enough for a ${AFK.opt.size} × ${AFK.opt.size} house · try a smaller size, or start somewhere flatter` : 'No flat, open ground near here for a base' };
+  if ((B.N || 1) > 1) return afkHouseTick(B);
   const steps = afkBaseSteps(B), done = steps.filter(afkStepDone).length; AFK.base = `${done}/${steps.length}`;
   const s = steps.find(x => !afkStepDone(x) && !((AFK.bSkip.get(x.key) || 0) > time));
-  if (!s) return { why: done === steps.length ? 'Base built · grinding' : 'Waiting to try the base again' };
+  if (!s) { if (done === steps.length) afkHouseDone(B); return { why: done === steps.length ? 'Base built · grinding' : 'Waiting to try the base again' }; }
   const lab = AFK_HUT[s.k], cost = pieceCost(s.k, SPECIALS[s.k] ? null : B.m);
   const miss = Object.entries(cost).filter(([r, n]) => have(r) < n);
   if (miss.length) { // short of something: metal plates from scrap at the table, the rest from the nodes around
@@ -10741,13 +11073,16 @@ function afkBuildTick() {
     if (nd) return { node: nd, why: `for the ${lab} · needs ${want}` };
     return { why: `The ${lab} needs ${want} · nothing to gather for it ${AFK.opt.range === 'close' ? 'this close (try Roam)' : 'here'}` };
   }
-  // everything to hand: walk to where you'd stand to build it (through the doorway, if it's in or out of the hut)
+  return afkPlaceByHand(s, lab, B.m);
+}
+function afkPlaceByHand(s, lab, mat) { // everything to hand: walk to where you'd stand to build it (through the doorway, if it's in or out of the hut), face it, and place it as you would
+  const p = player.position;
   if (AFK.bStep !== s.key) { AFK.bStep = s.key; AFK.bStepT = time; }
   if (time - AFK.bStepT > 45) { AFK.bSkip.set(s.key, time + 120); AFK.bStep = null; lootMsg(`AFK · couldn’t get to the ${lab}, trying the rest`, '#ff8f86'); return true; }
   if (!afkGo(s.sx, s.sz, SPECIALS[s.k] ? .25 : .45, 'b:' + s.key)) { AFK.sprint = Math.hypot(s.sx - p.x, s.sz - p.z) > 16 && ex.sta > 60; AFK.st = `Walking over to build the ${lab}`; return true; }
   player.rotation.y = Math.atan2(s.face[0], s.face[1]); vel.set(0, vel.y, 0); AFK.st = `Building the ${lab}`;
   if (ex.act || time - (AFK.placeT || -9) < .7) return true;
-  ex.build = { k: s.k, m: SPECIALS[s.k] ? null : B.m };
+  ex.build = { k: s.k, m: SPECIALS[s.k] ? null : mat };
   const g = buildSpot(s.k), n0 = world.build.length;
   const tol = SPECIALS[s.k] ? .8 : .35; // (a table or a teleporter goes where you face; pieces snap to the grid)
   if (g.ok && Math.abs(g.x - s.x) < tol && Math.abs(g.z - s.z) < tol) doAttack(); // with the piece selected, attack places it
@@ -35783,7 +36118,7 @@ function resNextBody(c, from, i, t0) {
   if (P.id === from.id) P = bl.length > 1 ? bl[(bl.indexOf(P) + 1) % bl.length] : H;
   return P;
 }
-function resTravel(c, now = resNow()) { if (resGuildBound(c)) resGuildLeash(c, now); return resTravelCore(c, now); }
+function resTravel(c, now = resNow()) { if (c.cmd) { const v = resCmdTravel(c, now); if (v) return v; } if (resGuildBound(c)) resGuildLeash(c, now); return resTravelCore(c, now); }
 function resTravelCore(c, now = resNow()) {
   const A = resAnchor(c), hit = RES_CACHE.tc.get(c.id); if (hit && now - hit.at < 1000 && hit.t0 === A.t0 && hit.b === A.body) return hit.v;
   let v;
@@ -35811,6 +36146,7 @@ function resDie(c) {
 }
 const resTravels = () => effCh() >= 3;
 function resWhereLabel(c) {
+  if (c.cmd) return resCmdLabel(c);
   if (resPartying(c)) return `celebrating at the Low-G Lounge on Archiostal (after ${c.party.lair})`;
   if (resTravels()) { const T = resTravel(c); return T.mode === 'at' ? `on ${T.body.name}` : T.mode === 'warp' ? `warping to ${T.to.name}` : `respawning on ${T.body.name}`; }
   const k = resPlaceKey(c); if (!k) return 'somewhere out there';
@@ -35831,6 +36167,7 @@ const resMax = () => document.body.classList.contains('touch') ? 3 : 6; // phone
 function resPresent(c, A) {
   if (RES_ALL) return true;
   if (sgraLock()) return A === 'pl:carax' && caraxSiege(); // the path of no return: they come with you for the siege of Carax (but not on the road to the bad ending)
+  if (c.cmd) return resNow() >= (c.cmd.arr || 0) && (c.cmd.o === 'follow' || c.cmd.A === A); // your orders (AFK mode): with you, or where you told them to be, once they've got here
   if (GESC.ids.has(c.id)) return true; // your escort goes where you go
   if (resPartying(c)) return A === 'pl:archiostal-gardens'; // celebrating at the Low-G Lounge
   if (resTravels()) { const T = resTravel(c); return T.mode === 'at' && 'pl:' + T.body.id === A; } // they're here if their journey has them here
@@ -35901,6 +36238,7 @@ async function resSpawn(c, near) {
   const sp0 = resSafeSpot(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); B.x = sp0.x; B.z = sp0.z;
   { const Hl = world.hall; if (Hl && isPl() && ((resPartying(c) && Hl.club) || Hl.inside)) { const q = resRoomSpot(Hl.V, resPartying(c) && Hl.club); B.x = q.x; B.z = q.z; } } // a night out: they're already inside
   if (resPartying(c)) B.booze = .3 + Math.random() * .4;
+  { const q = resCmdSpawn(c); if (q) { B.x = q.x; B.z = q.z; } } // where your orders have them
   B.anchor = { x: B.x, z: B.z }; B.y = wHeight(B.x, B.z);
   RES.bots.push(B);
   const md = await resModel(c).catch(e => { console.error(e); return null; });
@@ -35908,6 +36246,7 @@ async function resSpawn(c, near) {
   B.body = md.m; B.L = md.L; B.human = md.human; B.root.add(md.m); wScene.add(B.root); B.ready = true;
   B.root.position.set(B.x, B.y, B.z); B.root.rotation.y = B.ry;
   resAlOutfit(B); resGearDress(B);
+  if (c.cmd && resNow() >= (c.cmd.arr || 0) && c.cmd.said !== c.cmd.at) { c.cmd.said = c.cmd.at; resSay(B, resCmdLine(c.cmd.o, B, 'arrive')); return; } // here, as you asked
   const GM = myGuild(); resSay(B, resPartying(c) && clubHere() ? (resT('party', B, resPartyCtx(B), 'arrive') || 'Who’s ready to celebrate?') : GM && GM.members.includes(B.id) ? (resT('guildHi', B) || `Good to see you, ${wanderer.name}!`) : resLine('arrive', B));
 }
 // villains look the part: their outfit darkens like any wanderer's does
@@ -36025,6 +36364,7 @@ function resSay(B, text) {
 // ---- the AI: every bot weighs what it could do right now, picks one, and sees it through ----
 function resNodes(B, r) { return nodesNear(B.x, B.z).filter(n => !n.dead && Math.hypot(n.x - B.x, n.z - B.z) < r); }
 function resChoose(B) {
+  if (resCmdChoose(B)) return; // your orders, from AFK mode
   if (resEscorting(B)) { resEscortChoose(B); return; } // following you (or leading you down a lair)
   if (resNightChoose(B)) return; // a night out
   if (resNightOut(B)) return; // a crowd: a villain's spree, a hero's kindness, a taunt
@@ -36560,7 +36900,7 @@ function resTick(dt) {
   if (RES.area !== A || RES.chk <= 0) { // a new place, or a few seconds on: who's around now?
     const fresh = RES.area !== A; if (fresh) resClearGround();
     RES.area = A; RES.chk = 5;
-    const want = residents.filter(c => resPresent(c, A) && !(TIW.dep && TIW.dep.rid === c.id)).sort((a, b) => (GESC.ids.has(b.id) || resPartying(b)) - (GESC.ids.has(a.id) || resPartying(a))).slice(0, resMax());
+    const want = residents.filter(c => resPresent(c, A) && !(TIW.dep && TIW.dep.rid === c.id)).sort((a, b) => (GESC.ids.has(b.id) || resPartying(b) || !!b.cmd) - (GESC.ids.has(a.id) || resPartying(a) || !!a.cmd)).slice(0, resMax());
     for (const B of RES.bots) if (!want.includes(B.c) && !B.leaving && RES.talking !== B) { B.leaving = true; B.task = { type: 'leave', t: 0, dur: 4 }; const T = resTravels() ? resTravel(B.c) : null; resSay(B, resLine(T && T.mode === 'warp' ? 'travel' : 'leave', B)); }
     for (const c of want) if (!RES.bots.some(B => B.c === c)) resSpawn(c, !fresh && Math.random() < .5);
   }
@@ -36598,12 +36938,13 @@ const resFace = (B, x, z, dt) => { B.ry = angLerp(B.ry, Math.atan2(x - B.x, z - 
 function resStep(B, dt, p) {
   const dp = Math.hypot(p.x - B.x, p.z - B.z);
   if (B.booze > 0) B.booze = Math.max(0, B.booze - dt * .008);
-  if (dp > 95 && !B.leaving && !(resPartying(B.c) && clubHere())) { // you walked off: they pop back in near you if they're still around, like players streaming in
+  if (dp > 95 && !B.leaving && !(resPartying(B.c) && clubHere()) && !(B.c.cmd && B.c.cmd.o !== 'follow')) { // (not one you told to stay, explore, mine or live here) // you walked off: they pop back in near you if they're still around, like players streaming in
     const a = Math.random() * 6.28; B.x = p.x + Math.cos(a) * 40; B.z = p.z + Math.sin(a) * 40; B.anchor = { x: B.x, z: B.z }; B.task = null; if (B.partner) resEndPair(B);
   }
   if (!B.task) resChoose(B);
   const T = B.task; T.t += dt; B.speed = 0;
   if (B.emT > 0) B.emT -= dt; else B.em = null;
+  if (resCmdStep(B, T, dt, p)) return;
   if (resEscortStep(B, T, dt, p) || resNightStep(B, T, dt, p) || resFightStep(B, T, dt) || resTradeStep(B, T, dt, p) || resLawStep(B, T, dt)) { B.y = groundAt(B.x, B.z, B.y + 1.5); return; }
   switch (T.type) {
     case 'wander': if (resMoveTo(B, T.to, dt, T.run) || T.t > 20) B.task = null; break;
@@ -36611,7 +36952,7 @@ function resStep(B, dt, p) {
     case 'emote': B.em = T.em; B.emT = .1; if (T.t > T.dur) B.task = null; break;
     case 'jet': B.jump = Math.max(0, Math.sin(Math.min(1, T.t / T.dur) * Math.PI)) * 6; if (T.t > T.dur) { B.jump = 0; B.task = null; } break;
     case 'mine': if (!T.at) { if (resMoveTo(B, T.to, dt, T.steal) || T.t > 15) { T.at = true; T.t = 0; if (T.steal) resSay(B, resLine('steal', B)); } }
-      else { resFace(B, T.node.x, T.node.z, dt); B.em = 'mine'; B.emT = .1; if (Math.random() < dt * 3) emit(T.node.x, T.node.y, T.node.z, (Math.random() - .5) * 3, 2 + Math.random() * 2, (Math.random() - .5) * 3, .8, .8, .85, .6); if (T.t > T.dur || T.node.dead) B.task = null; }
+      else { resFace(B, T.node.x, T.node.z, dt); B.em = 'mine'; B.emT = .1; if (Math.random() < dt * 3) emit(T.node.x, T.node.y, T.node.z, (Math.random() - .5) * 3, 2 + Math.random() * 2, (Math.random() - .5) * 3, .8, .8, .85, .6); if (T.t > T.dur || T.node.dead) { if (T.forYou && !T.node.dead) resHaul(B, T.node); B.task = null; } }
       break;
     case 'stall': if (!T.at) { if (resMoveTo(B, T.to, dt) || T.t > 20) { T.at = true; T.t = 0; } } else if (T.t > T.dur) B.task = null; break;
     case 'toPlayer': {
@@ -36689,7 +37030,7 @@ function resSpaceShip(c, warpIn) {
   RES.sp.push(S); if (warpIn) resSpaceSay(S, resPick(['dropped out of warp, hi all', 'arrived in {sys}', 'o/ just warped in']).replace('{sys}', curSys().name));
   return S;
 }
-function resSpaceWant(c) { if (RES_ALL) return true; const T = resTravel(c); return T.mode === 'at' && T.body.sys === SPC.sys; }
+function resSpaceWant(c) { if (RES_ALL) return true; if (c.cmd && c.cmd.o !== 'follow') return false; /* (told to stay on the ground) */ const T = resTravel(c); return T.mode === 'at' && T.body.sys === SPC.sys; }
 function resSpaceTick(dt) {
   if (RES.src !== residents || RES.srcN !== residents.length || RES.who !== activeId) { resClearGround(); resClearSpace(); RES.src = residents; RES.srcN = residents.length; RES.who = activeId; RES.log = []; }
   if (!residents.length || !SPC.scene || (wanderer.chapter | 0) < 3) return;
@@ -39009,6 +39350,121 @@ function resNightStep(B, T, dt, p) { // the night-out tasks (true when handled)
 }
 // ---- after a dungeon: off to the Lounge ----
 function resStartParty(cs, L) { const until = resNow() + 35 * 60e3; for (const c of cs) if (c) c.party = { until, lair: L ? L.name : 'a lair', boss: L ? lairBoss(L).short : 'the boss' }; saveRoster(); }
+// ---- your orders, from AFK mode: residents you call on from wherever they are ----
+// Follow me (they warp in and stay at your side wherever you go), Stay here (they wait on the spot you were standing on),
+// Explore (they roam this world far and wide), Mine (they dig around here and bring you what they get), Become roommate
+// (they move into a house AFK mode finished for you, and live there), or Let them go (back to their own lives). Orders are
+// kept with the resident (c.cmd) and saved with the game. Someone who isn't here already takes a few seconds to warp in.
+const RES_CMD = { follow: 'FOLLOW ME', stay: 'STAY HERE', explore: 'EXPLORE', mine: 'MINE', room: 'BECOME ROOMMATE', free: 'LET THEM GO' };
+const RES_CMD_LINES = {
+  follow: { ok: { hero: ['On my way to you, {you}!', 'Right behind you. Where are we headed?', 'You lead, I follow.'], neutral: ['Sure, I’ll tag along.', 'Coming. Don’t walk too fast.', 'Fine by me. Lead on.'], villain: ['Tch. Fine, I’ll follow. For now.', 'Lead on. Don’t make me regret it.', 'I go where the loot goes. Lead.'] },
+    arrive: { hero: ['Here I am, {you}! Lead the way.', 'Made it! Right beside you.'], neutral: ['Here. Where to?', 'Warped in. What’s the plan?'], villain: ['I’m here. This had better be worth it.', 'You called. I came. Move.'] } },
+  stay: { ok: { hero: ['I’ll hold this spot for you.', 'Waiting right here. Take your time!'], neutral: ['I’ll be here.', 'Staying put.'], villain: ['Fine. I’ll stand here like a statue.', 'Waiting. Don’t keep me long.'] },
+    arrive: { hero: ['Here, holding this spot for you.'], neutral: ['Here. Staying put.'], villain: ['Here. Standing guard, apparently.'] } },
+  explore: { ok: { hero: ['Off to see what’s out there!', 'I’ll scout the whole place for you.'], neutral: ['Going for a look around.', 'Exploring. Shout if you need me.'], villain: ['I’ll find whatever’s worth taking.', 'Exploring. Mostly for treasure.'] },
+    arrive: { hero: ['So much to see here!'], neutral: ['Let’s see what this place has.'], villain: ['Let’s see what’s worth having here.'] },
+    roam: { hero: ['Found a great view over here!', 'This place is amazing.', 'Nothing dangerous this way, {you}.'], neutral: ['Huh. Interesting spot.', 'Still exploring.', 'Nothing much this way.'], villain: ['Nothing worth stealing here.', 'Boring. Moving on.', 'I own this hill now.'] } },
+  mine: { ok: { hero: ['I’ll dig up what you need, {you}!', 'Mining for you. I’ll send it your way.'], neutral: ['Sure, I’ll dig.', 'Mining. You’ll get what I find.'], villain: ['I dig, you pay me back. Someday.', 'Fine. Mining. Don’t get used to it.'] },
+    arrive: { hero: ['Pickaxe ready!'], neutral: ['Right, where’s the rock?'], villain: ['Let’s get this over with.'] } },
+  room: { ok: { hero: ['Your house? I’d love to! Thank you, {you}!', 'Roommates! I’ll keep the place tidy.'], neutral: ['A roof over my head? Sure.', 'Roommates it is. I call the good corner.'], villain: ['Free rent? I accept.', 'Fine. But the biggest room is mine.'] },
+    arrive: { hero: ['Home sweet home!'], neutral: ['Nice place you’ve got.'], villain: ['My new lair. I mean, our house.'] },
+    home: { hero: ['Welcome home, {you}!', 'I made the place cosy.', 'It’s nice to have a home.', 'I swept the floor. Again.'], neutral: ['Home again.', 'Quiet day in.', 'Nice and dry in here.'], villain: ['Don’t touch my stuff.', 'This house needs more spikes.', 'I’ve claimed the stairs.'] } },
+  free: { ok: { hero: ['Call me any time, {you}!', 'Back to my own adventures. See you!'], neutral: ['Back to my own business, then.', 'See you around.'], villain: ['Finally. Later.', 'About time. Bye.'] } }
+};
+function resCmdLine(o, B, kind) { const T = RES_CMD_LINES[o] && RES_CMD_LINES[o][kind]; const l = T && resPick(T[B.al] || T.neutral); return l ? l.replace('{you}', wanderer.name || 'friend') : null; }
+const resAreaName = A => !A ? 'somewhere' : A.startsWith('pl:') ? ((bodyById(A.slice(3)) || {}).name || 'a world') : ((AREA_INFO[A] && AREA_INFO[A].name) || A);
+function resCmdLabel(c) {
+  const m = c.cmd; if (resNow() < (m.arr || 0)) return 'on their way to you';
+  const where = resAreaName(m.A);
+  return m.o === 'follow' ? 'following you' : m.o === 'stay' ? `waiting where you left them, in ${where}` : m.o === 'explore' ? `exploring ${where} for you` : m.o === 'mine' ? `mining on ${where} for you` : m.o === 'room' ? `living in your ${m.h ? `${m.h.N} × ${m.h.N} ` : ''}house in ${where}` : 'somewhere out there';
+}
+function resCmdTravel(c, now) { // where your orders have them, for the galaxy map, space and everything else that asks
+  const m = c.cmd; let b = null;
+  if (m.o === 'follow') { if (ex.mode === 'world') b = isPl() && world.planet ? world.planet.P : bodyById('earth'); else { const l = typeof SPC !== 'undefined' ? resLandIn(SPC.sys) : []; b = l[0] || bodyById('earth'); } }
+  else b = m.A && m.A.startsWith('pl:') ? bodyById(m.A.slice(3)) : bodyById('earth');
+  if (!b) return null;
+  return now < (m.arr || 0) ? { mode: 'warp', from: b, to: b, k: .5, until: m.arr } : { mode: 'at', body: b, since: m.at, until: now + 6e5 };
+}
+function resHousesHere() { const st = wsState(); return (st.houses || []).slice(); }
+function resHouseHere() { const p = player.position; return resHousesHere().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] || null; }
+function resHouseSpot(H) { // somewhere inside the house, out of the stairwell's corner
+  const h = Math.max(.4, H.N * GS / 2 - 1.1);
+  for (let i = 0; i < 10; i++) { const x = H.x + (Math.random() * 2 - 1) * h, z = H.z + (Math.random() * 2 - 1) * h; if (H.N > 1) { const [fx, fz] = AFK_DIRS[H.d || 0], u = (x - H.x) * fz - (z - H.z) * fx, v = (x - H.x) * fx + (z - H.z) * fz; if (u < -H.N * GS / 2 + GS + .3 && v < -H.N * GS / 2 + GS + .3) continue; } return { x, z }; }
+  return { x: H.x, z: H.z };
+}
+const resInHouse = (H, x, z) => Math.abs(x - H.x) < H.N * GS / 2 - .3 && Math.abs(z - H.z) < H.N * GS / 2 - .3;
+function resCmdSpawn(c) {
+  const m = c.cmd; if (!m || resNow() < (m.arr || 0)) return null;
+  if (m.o === 'room' && m.h && m.A === curArea()) return resHouseSpot(m.h);
+  if (m.o === 'stay' && m.A === curArea()) return { x: m.x + (Math.random() - .5) * 2, z: m.z + (Math.random() - .5) * 2 };
+  if ((m.o === 'explore' || m.o === 'mine') && m.A === curArea()) { const a = Math.random() * 6.28, r = 6 + Math.random() * 14; return resSafeSpot(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r); }
+  return null; // following you: they turn up near you, as anyone does
+}
+function resOrder(c, o) { // give one resident an order (from AFK mode). false if it can't be done here
+  const B = RES.bots.find(b => b.c === c), A = curArea(), p = player.position;
+  if (o === 'free') {
+    if (!c.cmd) return false; delete c.cmd; saveRoster(); RES.chk = 0;
+    if (B) { B.task = null; resSay(B, resCmdLine('free', B, 'ok')); } else resCmdChat(c, 'free');
+    return true;
+  }
+  const H = o === 'room' ? resHouseHere() : null; if (o === 'room' && !H) return false;
+  const here = !!(B && B.ready && !B.leaving), cmd = { o, A, x: +p.x.toFixed(2), z: +p.z.toFixed(2), at: resNow(), arr: here ? 0 : resNow() + (6 + Math.random() * 12) * 1000 };
+  if (H) { cmd.h = { x: H.x, z: H.z, N: H.N, d: H.d || 0, y: H.y }; cmd.x = H.x; cmd.z = H.z; }
+  c.cmd = cmd; if (here) cmd.said = cmd.at; saveRoster(); RES.chk = 0;
+  if (B) { if (B.partner) resEndPair(B); B.leaving = false; B.task = null; if (here) resSay(B, resCmdLine(o, B, 'ok')); else resCmdChat(c, o); }
+  else resCmdChat(c, o);
+  return true;
+}
+function resCmdChat(c, o) { const fake = { c, al: resAl(c) }, l = resCmdLine(o, fake, 'ok'); if (!l) return; RES.log.push({ who: c.name, al: fake.al, text: resVoice(c, resNorm(l)) + (o !== 'free' ? ' (warping in)' : ''), t: time }); if (RES.log.length > 30) RES.log.shift(); try { resChatRender(); } catch (e) {} }
+function resCmdChoose(B) {
+  const m = B.c.cmd; if (!m || resNow() < (m.arr || 0)) return false;
+  const p = player.position, r = Math.random();
+  if (m.o === 'follow') { const f = resHuntTarget(B); B.task = f ? { type: 'hunt', f, t: 0, dur: 20 } : { type: 'cmdFollow', t: 0, dur: 3 }; return true; }
+  if (m.o === 'stay') { const d = Math.hypot(m.x - B.x, m.z - B.z); B.task = d > 2.5 ? { type: 'cmdGo', to: { x: m.x, z: m.z }, t: 0, run: d > 10 } : r < .2 ? { type: 'emote', t: 0, em: resPick(['wave', 'cheer', 'dance']), dur: 3 } : { type: 'idle', t: 0, dur: 3 + Math.random() * 4 }; return true; }
+  if (m.o === 'explore') {
+    if (r < .12) { B.task = { type: 'jet', t: 0, dur: 1.6 }; return true; }
+    const a = Math.random() * 6.28, d = 25 + Math.random() * 90; B.task = { type: 'wander', to: resSafeSpot(m.x + Math.cos(a) * d, m.z + Math.sin(a) * d), t: 0, run: Math.random() < .55 };
+    if (Math.random() < .25) resSay(B, resCmdLine('explore', B, 'roam')); return true;
+  }
+  if (m.o === 'mine') {
+    const ns = nodesNear(m.x, m.z).concat(nodesNear(B.x, B.z)).filter(n => !n.dead && Math.hypot(n.x - m.x, n.z - m.z) < 60);
+    if (!ns.length) { const a = Math.random() * 6.28, d = 8 + Math.random() * 30; B.task = { type: 'wander', to: resSafeSpot(m.x + Math.cos(a) * d, m.z + Math.sin(a) * d), t: 0 }; return true; }
+    const n = ns.sort((u, v) => Math.hypot(u.x - B.x, u.z - B.z) - Math.hypot(v.x - B.x, v.z - B.z))[Math.floor(Math.random() * Math.min(3, ns.length))], dd = Math.max(1, Math.hypot(B.x - n.x, B.z - n.z));
+    B.task = { type: 'mine', node: n, to: { x: n.x + (B.x - n.x) / dd * (n.r + .8), z: n.z + (B.z - n.z) / dd * (n.r + .8) }, t: 0, dur: 6 + Math.random() * 5, forYou: true }; return true;
+  }
+  if (m.o === 'room' && m.h) {
+    const H = m.h; if (!resInHouse(H, B.x, B.z)) { const q = resHouseSpot(H); B.x = q.x; B.z = q.z; } // (home: always inside)
+    const youIn = resInHouse(H, p.x, p.z), dp = Math.hypot(p.x - B.x, p.z - B.z);
+    if (youIn && dp > 3 && r < .25) { B.task = { type: 'cmdGo', to: { x: p.x + (B.x - p.x) / Math.max(1, dp) * 2, z: p.z + (B.z - p.z) / Math.max(1, dp) * 2 }, t: 0, home: H, hi: true }; return true; }
+    if (r < .55) B.task = { type: 'cmdGo', to: resHouseSpot(H), t: 0, home: H };
+    else if (r < .75) B.task = { type: 'idle', t: 0, dur: 3 + Math.random() * 5 };
+    else if (r < .87) B.task = { type: 'emote', t: 0, em: resPick(['dance', 'cheer', 'wave']), dur: 3 };
+    else B.task = { type: 'craft', t: 0, dur: 4 + Math.random() * 4 };
+    if (Math.random() < .12) resSay(B, resCmdLine('room', B, 'home'));
+    return true;
+  }
+  return false;
+}
+function resCmdStep(B, T, dt, p) {
+  if (T.type === 'cmdFollow') {
+    const fol = RES.bots.filter(o => o.c.cmd && o.c.cmd.o === 'follow'), i = Math.max(0, fol.indexOf(B)), a = player.rotation.y + Math.PI + (i - (fol.length - 1) / 2) * .55, rr = 2.6 + (i % 2) * 1.3;
+    const to = { x: p.x + Math.sin(a) * rr, z: p.z + Math.cos(a) * rr }, dp = Math.hypot(p.x - B.x, p.z - B.z);
+    if (dp > 60) { B.x = to.x; B.z = to.z; } else if (dp > 1.8) resMoveTo(B, to, dt, dp > 5); else resFace(B, p.x + Math.sin(player.rotation.y) * 6, p.z + Math.cos(player.rotation.y) * 6, dt);
+    if (T.t > T.dur) B.task = null; B.y = groundAt(B.x, B.z, B.y + 1.5); return true;
+  }
+  if (T.type === 'cmdGo') {
+    if (resMoveTo(B, T.to, dt, T.run) || T.t > 25) { if (T.hi) { B.em = 'wave'; B.emT = 2; resSay(B, resCmdLine('room', B, 'home')); B.task = { type: 'face', t: 0, dur: 4 }; } else B.task = null; }
+    B.y = T.home ? groundAt(B.x, B.z, T.home.y + .5) : groundAt(B.x, B.z, B.y + 1.5); return true; // (at home: on the floor, not up on the roof)
+  }
+  return false;
+}
+function resHaul(B, n) { // a resident mining on your orders sends you what they dig
+  let drops; try { drops = nodeLoot(n).filter(Boolean); } catch (e) { return; }
+  const H = B.haul || (B.haul = { got: {}, t: 0 });
+  for (const [id, k] of drops) if (ITEMS[id]) { giveItem(id, k); H.got[id] = (H.got[id] || 0) + k; }
+  if (time - H.t > 15) { const txt = Object.entries(H.got).map(([id, k]) => `${k} ${ITEMS[id].name}`).join(', '); if (txt) lootMsg(`${B.c.name} mined you ${txt}`, '#9fe6b0'); H.got = {}; H.t = time; }
+  if (AFK.on) AFK.mined++;
+}
 // ---- guild escorts: they follow you (as your guild's leader) or lead you (as a member, on their own run) ----
 const GESC = { ids: new Set(), stay: false, theirs: null, askT: 50, adv: 0 };
 const resEscorting = B => GESC.ids.has(B.id);
