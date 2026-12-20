@@ -4266,6 +4266,8 @@ if (!Array.isArray(slots)) {
 }
 while (slots.length < SLOT_COUNT) slots.push(null);
 let roster = [], activeId = null, resumePlace = null, dirty = false, lastSlot = -1, residents = [], resEmp = { emp: {}, wars: [], cool: {}, log: [] }, resGuild = { g: {}, log: [] }; // residents: wanderers sent into the world (never playable again)
+const HOME = { on: false, G: null, room: null, cols: [], house: null, inside: [], y: 0, exit: null, mats: [] }; // inside someone's home (see 'A thousand lives')
+const NPCC = { key: null, genKey: null, gen: [], list: [], by: new Map(), dests: null, X: null, nox: {} }; // this playthrough's people, cached
 let npcWorld = null, NPC_LIVE = null; // the named people (see 'NPCs: named people'): declared up here, as saves load before that code runs
 function loadSlotData(sl) {
   roster = (sl && Array.isArray(sl.roster) ? sl.roster : []).filter(c => c && c.id).map(c => Object.assign({}, DEFAULT_W, JSON.parse(JSON.stringify(c))));
@@ -5153,6 +5155,8 @@ function resetWorld() {
 }
 function toTitle() {
   state = 'title';
+  try { if (HOME.on) { homeTeardown(); HOME.house = null; } } catch (e) {}
+  try { if (NPC_LIVE) { npcClear(); if (NPC_LIVE.tags) NPC_LIVE.tags.innerHTML = ''; NPC_LIVE.talking = null; } } catch (e) {} // the named people stay in the world: no name tags over the main menu
   player.position.set(0, height(0, 0), 0); vel.set(0, 0, 0); wander.wait = 2; wander.tx = wander.tz = 0;
   show(ui.intro, false); show(ui.create, false); show(ui.cine, false); show(ui.tbc, false); show(ui.xhud, false); show(ui.xpause, false); show(ui.title, true);
   pedestal.visible = false;
@@ -7687,6 +7691,8 @@ async function interact() {
   } else if (n.id === 'lonsight') { openDialog(n.ref.label.toUpperCase(), n.ref.text, true);
   } else if (n.id === 'brawl') { brawlMenu(n.ref);
   } else if (n.id === 'homeless') { donateMenu(n.ref);
+  } else if (n.id === 'npcHome') { homeKnock(n.ref);
+  } else if (n.id === 'homeExit') { homeLeave();
   } else if (n.id === 'prisonSleep' || n.id === 'prisonPick' || n.id === 'prisonExit') { prisonUse(n.id);
   } else if (n.id === 'bartender') { barDrink(n.ref);
   } else if (n.id === 'raceathon') { raceMenu();
@@ -8703,6 +8709,7 @@ function buildBlocked(x, z, y) {
   return false;
 }
 function groundAt(x, z, y) {
+  if (HOME.on && homeIn(x, z)) return HOME.y; // someone's floor
   let g = wHeight(x, z);
   if (PRISON.on && PRISON.room && x > PRISON.room.x0 - 1 && x < PRISON.room.x1 + 1 && z > PRISON.room.z0 - 1 && z < PRISON.room.z1 + 1) g = Math.max(g, PRISON.y); // the detention block's floor
   const pt = pierTop(x, z); if (pt != null && pt > g && pt <= y + .6) g = pt;
@@ -8956,6 +8963,7 @@ function makeCathFigure() { // a tall robed shape with violet eyes and a hood of
 }
 function setupMerchants() {
   for (const m of merchantsHere()) {
+    try { npcNameMerchant(m); } catch (e) { console.error(e); } // a trader with a name, from this playthrough's people
     if (m.seed !== world.seed) {
       m.seed = world.seed; m.px = m.x; m.pz = m.z;
       const wet = (x, z) => lakeAmt(x, z) > .15 || (isPl() && plSeaY() != null && wHeight(x, z) < plSeaY() + .8);
@@ -12282,6 +12290,7 @@ function worldUnstickIn() {
 }
 function worldBlocked(x, z, stationOnly, y = player.position.y) {
   if (DGN.on) return dgnBlocked(x, z);
+  if (HOME.on) return homeBlocked(x, z); // inside someone's home: its walls and furniture, nothing else
   if (PRISON.on && prisonBlocked(x, z)) return true; // inside Olympus Mons: its walls
   if (isPl()) { if (nostraBlocked(x, z)) return true; if (taroHouseBlocked(x, z)) return true; if (xoBlocked(x, z)) return true; if (bstBlocked(x, z)) return true; if (raceHouseBlocked(x, z)) return true; const sy = plSeaY(); if (sy != null && wHeight(x, z) < sy - 1.2 && (world.planet.P.seaGlow || !WB_SWIM)) return true; if (cityBlocked(x, z)) return true; if (earthBlocked(x, z)) return true; if (stInBlocked(x, z)) return true; if (csbBlocked(x, z)) return true; } // your ship, deep water, the towers of a capital, Earth's landmarks and the Catharsis base on Tallax IV
   else if (curArea() !== 'europe' && Math.abs(x) < 7.5 && Math.abs(z) < 3.5) return true; // the station / Orion's house
@@ -14080,6 +14089,7 @@ function hallTick(dt) {
 const hallBlocked = (x, z) => { const Hl = world.hall; if (!Hl || !isPl() || Math.abs(x - Hl.x) > 12 || Math.abs(z - Hl.z) > 10) return false; for (const c of Hl.cols) if (x > c[0] - .25 && x < c[1] + .25 && z > c[2] - .25 && z < c[3] + .25) return true; return false; };
 // indoors, the camera stays inside the room
 function roomAround(p) {
+  if (HOME.on && HOME.room) return HOME.room;
   if (PRISON.on && PRISON.room && p.x > PRISON.room.x0 - .5 && p.x < PRISON.room.x1 + .5 && p.z > PRISON.room.z0 - .5 && p.z < PRISON.room.z1 + .5) return PRISON.room;
   if (isPl() && world.hall && world.hall.inside) { const R = world.hall.V.room; return { x0: R.x0, x1: R.x1, z0: R.z0, z1: R.z1, top: world.hall.y + HALL.h - .35 }; }
   if (curArea() === 'africa' && inCantina(p.x, p.z)) { const R = TOWN.rooms.cantina; return { x0: R.x0 + .1, x1: R.x1 - .1, z0: R.z0 + .1, z1: R.z1 - .1, top: 2.85 }; }
@@ -33322,6 +33332,7 @@ function updateWorldMode(dt) {
   if (!ex.near && isPl()) { const G = giverNear(p); if (G) ex.near = { id: 'qgiver', ref: G, label: titleName(G.name) }; } // quest givers
   if (!ex.near && RES.bots.length) { const B = resNear(p); if (B) ex.near = { id: 'bot', ref: B, label: B.c.name }; } // residents (wanderers you sent into the world)
   if (!ex.near && NPC.bots.length) { const B = npcNear(p); if (B) ex.near = { id: 'npc', ref: B, label: B.c.name }; } // the people who live here
+  if (!ex.near && !HOME.on) { const H = homeDoorNear(p); if (H) ex.near = { id: 'npcHome', ref: H, label: npcHouseLabel(H) }; } // their front doors
   if (!ex.near) for (const m of merchantsHere()) if (m.px != null && Math.hypot(m.px - p.x, m.pz - p.z) < 3) ex.near = { id: 'merchant', ref: m, label: m.who };
   if (!ex.near) {
     const net = tpNetwork().filter(t => t.area === curArea());
@@ -33352,11 +33363,12 @@ function updateWorldMode(dt) {
     let bd = 2;
     for (const o of world.placed) { const dd = Math.hypot(o.data.x - p.x, o.data.z - p.z); if (dd < bd) { bd = dd; ex.near = { id: 'placed', ref: o, label: ITEMS[o.data.t].name }; } }
   }
+  if (HOME.on) ex.near = homeNear(p); // indoors: only the way out, and whoever lives here
   const showP = !!ex.near && !d && !ex.invOpen;
   xUI.prompt.classList.toggle('on', showP); xUI.act.classList.toggle('on', showP);
   if (ex.near) {
     const ord = ex.near.id === 'james2' && companionOn();
-    const PR = { obraGate: [ex.near.label, 'STORM'], bstArch: [ex.near.label, 'TALK'], bstUp: [ex.near.label, 'CLIMB'], bstDown: [ex.near.label, 'DOWN'], bstThrone: [ex.near.label, 'ENTER'], revive: [ex.near.label, 'REVIVE'], xoDgn: [ex.near.label, 'GO THROUGH'], taroBed: [ex.near.label + ' · sleep', 'SLEEP'], homeless: [ex.near.label, 'GIVE'], prisonSleep: [ex.near.label, 'SLEEP'], prisonPick: [ex.near.label, 'PICK'], prisonExit: [ex.near.label, 'ESCAPE'], bot: [`Wave · ${ex.near.label}`, 'WAVE'], npc: [`Talk · ${ex.near.label}`, 'TALK'], stray: [`Tame · ${ex.near.label}`, 'TAME'], ship: [podMode() ? 'Board the pod' : jewelOn() ? (tiPhone() ? 'Board · the Jewel of Archamus' : 'Board the Jewel of Archamus') : 'Board the Nostra', 'BOARD'], brawl: [`Talk · ${ex.near.label}`, 'FIGHT'], lonsight: [`Look · ${ex.near.label}`, 'LOOK'], bartender: ['Talk · Bartender', 'TALK'], parliament: ['Report · Houses of Parliament', 'ENTER'], ferry: [`Board the ferry · ${ex.near.label}`, 'BOARD'], townsfolk: [`Talk · ${ex.near.label}`, 'TALK'], farmDoor: ['Call through the door', 'TALK'], nicoHouse: [tiPhone() ? 'Enter · Nico’s house' : 'Enter Nico’s house', 'ENTER'], orion: ['Talk to Orion', 'TALK'], comp: [`Give ${ex.near.label} orders`, 'ORDER'], push: ['Push James Brown into the water', 'PUSH'], rover: ['Drive James’s rover', 'DRIVE'], srover: ['Drive the Chompy rover', 'DRIVE'], roverOut: ['Leave the rover', 'EXIT'], bed: ['Sleep', 'SLEEP'], door: ['Enter the station', 'ENTER'], merchant: [`Trade · ${ex.near.label}`, 'TRADE'], qgiver: [`Talk · ${ex.near.label}`, 'TALK'], tele: [`Teleporter · ${ex.near.label}`, 'WARP'], bench: ['Use the crafting table', 'CRAFT'], dismantle: [ex.near.label, ex.near.undo ? 'UNDO' : 'TAKE'], lairGate: [`Enter · ${ex.near.label}`, 'ENTER'], furnace: ['Use the furnace', 'SMELT'], bench: ['Use the crafting table', 'CRAFT'], dgnGate: [ex.near.label, 'ENTER'], dgnUp: [ex.near.label, 'GO'], dgnDown: [ex.near.label, 'GO'], dgnWell: [ex.near.label, 'DRINK'], nyx: ['Talk · Nyrexia Erisconos', 'TALK'], chn: ['Talk · Charon and Kizna', 'TALK'], cygKneel: [tiPhone() ? `Anoint · ${ex.near.label}` : `Anoint or finish · ${ex.near.label}`, 'ANOINT'], hak: [tiPhone() ? 'Talk · Hak Chompjak' : 'Talk · Hak Chompjak V, Emperor of the Chompy Empire', 'TALK'], cygShuttle: [tiPhone() ? 'Board · the Cygnus shuttle' : 'Board the supply shuttle · infiltrate the Cygnus', 'BOARD'], tiStation: [`Enter · ${ex.near.label}`, 'ENTER'], tiPatrol: [`Challenge · ${ex.near.label}`, 'FIGHT'], tiGov: [`Challenge · ${ex.near.label}`, 'FIGHT'], edDep: [`Challenge · ${ex.near.label}`, 'FIGHT'], pontHunt: [`Face · ${ex.near.label}`, 'FIGHT'], alx: [tiPhone() ? 'Talk · Alexia Erisconos' : 'Talk · Alexia Erisconos, usurper of Eris', 'TALK'], hawm: [tiPhone() ? 'Talk · Thomas Hawthorne' : 'Talk · Thomas Hawthorne, Grand Imperarch', 'TALK'], leadGate: [`Enter · ${ex.near.label}`, 'ENTER'] }[ex.near.id];
+    const PR = { npcHome: [ex.near.label, 'KNOCK'], homeExit: [ex.near.label, 'LEAVE'], obraGate: [ex.near.label, 'STORM'], bstArch: [ex.near.label, 'TALK'], bstUp: [ex.near.label, 'CLIMB'], bstDown: [ex.near.label, 'DOWN'], bstThrone: [ex.near.label, 'ENTER'], revive: [ex.near.label, 'REVIVE'], xoDgn: [ex.near.label, 'GO THROUGH'], taroBed: [ex.near.label + ' · sleep', 'SLEEP'], homeless: [ex.near.label, 'GIVE'], prisonSleep: [ex.near.label, 'SLEEP'], prisonPick: [ex.near.label, 'PICK'], prisonExit: [ex.near.label, 'ESCAPE'], bot: [`Wave · ${ex.near.label}`, 'WAVE'], npc: [`Talk · ${ex.near.label}`, 'TALK'], stray: [`Tame · ${ex.near.label}`, 'TAME'], ship: [podMode() ? 'Board the pod' : jewelOn() ? (tiPhone() ? 'Board · the Jewel of Archamus' : 'Board the Jewel of Archamus') : 'Board the Nostra', 'BOARD'], brawl: [`Talk · ${ex.near.label}`, 'FIGHT'], lonsight: [`Look · ${ex.near.label}`, 'LOOK'], bartender: ['Talk · Bartender', 'TALK'], parliament: ['Report · Houses of Parliament', 'ENTER'], ferry: [`Board the ferry · ${ex.near.label}`, 'BOARD'], townsfolk: [`Talk · ${ex.near.label}`, 'TALK'], farmDoor: ['Call through the door', 'TALK'], nicoHouse: [tiPhone() ? 'Enter · Nico’s house' : 'Enter Nico’s house', 'ENTER'], orion: ['Talk to Orion', 'TALK'], comp: [`Give ${ex.near.label} orders`, 'ORDER'], push: ['Push James Brown into the water', 'PUSH'], rover: ['Drive James’s rover', 'DRIVE'], srover: ['Drive the Chompy rover', 'DRIVE'], roverOut: ['Leave the rover', 'EXIT'], bed: ['Sleep', 'SLEEP'], door: ['Enter the station', 'ENTER'], merchant: [`Trade · ${ex.near.label}`, 'TRADE'], qgiver: [`Talk · ${ex.near.label}`, 'TALK'], tele: [`Teleporter · ${ex.near.label}`, 'WARP'], bench: ['Use the crafting table', 'CRAFT'], dismantle: [ex.near.label, ex.near.undo ? 'UNDO' : 'TAKE'], lairGate: [`Enter · ${ex.near.label}`, 'ENTER'], furnace: ['Use the furnace', 'SMELT'], bench: ['Use the crafting table', 'CRAFT'], dgnGate: [ex.near.label, 'ENTER'], dgnUp: [ex.near.label, 'GO'], dgnDown: [ex.near.label, 'GO'], dgnWell: [ex.near.label, 'DRINK'], nyx: ['Talk · Nyrexia Erisconos', 'TALK'], chn: ['Talk · Charon and Kizna', 'TALK'], cygKneel: [tiPhone() ? `Anoint · ${ex.near.label}` : `Anoint or finish · ${ex.near.label}`, 'ANOINT'], hak: [tiPhone() ? 'Talk · Hak Chompjak' : 'Talk · Hak Chompjak V, Emperor of the Chompy Empire', 'TALK'], cygShuttle: [tiPhone() ? 'Board · the Cygnus shuttle' : 'Board the supply shuttle · infiltrate the Cygnus', 'BOARD'], tiStation: [`Enter · ${ex.near.label}`, 'ENTER'], tiPatrol: [`Challenge · ${ex.near.label}`, 'FIGHT'], tiGov: [`Challenge · ${ex.near.label}`, 'FIGHT'], edDep: [`Challenge · ${ex.near.label}`, 'FIGHT'], pontHunt: [`Face · ${ex.near.label}`, 'FIGHT'], alx: [tiPhone() ? 'Talk · Alexia Erisconos' : 'Talk · Alexia Erisconos, usurper of Eris', 'TALK'], hawm: [tiPhone() ? 'Talk · Thomas Hawthorne' : 'Talk · Thomas Hawthorne, Grand Imperarch', 'TALK'], leadGate: [`Enter · ${ex.near.label}`, 'ENTER'] }[ex.near.id];
     xUI.promptT.textContent = PR ? PR[0] : ord ? (ch1().campDone && !ch1().stormTalk ? 'Talk to James Brown' : 'Give James orders') : ex.near.id === 'james2' ? 'Talk to James Brown' : `Pick up · ${ex.near.label}`;
     xUI.act.textContent = PR ? PR[1] : ord ? (ch1().campDone && !ch1().stormTalk ? 'TALK' : 'ORDER') : ex.near.id === 'james2' ? 'TALK' : 'TAKE';
   }
@@ -40041,6 +40053,7 @@ function lawCrime(heat, why, at) {
 const PEOPLE = { places: [], dummy: new THREE.Object3D() };
 const CROWD_NAMES = { human: ['Amara', 'Kofi', 'Leila', 'Marcus', 'Yuki', 'Hiro', 'Mei', 'Jamal', 'Sofia', 'Andre', 'Nia', 'Tariq', 'Rosa', 'Kenji', 'Aaliyah', 'Omar', 'Chen', 'Imani', 'Lucas', 'Zara'], chompy: ['Grubba', 'Teska', 'Morv', 'Kallik', 'Bruma', 'Zesk'], grek: ['Oska', 'Brann', 'Tuva', 'Holm', 'Rask', 'Ylva'], erisian: ['Selis', 'Ovara', 'Nyth'], taredesiban: ['Aeren', 'Toviel', 'Saryn'] };
 function crowdBuild(spec) { // a place full of people: spec { key, kind, n, mix: [[sp, w, cols]], skins, spot(), y(x,z), blocked(x,z), faction, homeless }
+  if (spec.people) return crowdBuildPeople(spec); // the named people who live there (see 'A thousand lives')
   const phone = lawPhone(), V = phone ? 5 : 8, looks = [], g = new THREE.Group(); wScene.add(g);
   const pickW = (arr, r) => { let s = 0; for (const a of arr) s += a[1]; let k = r * s; for (const a of arr) { if ((k -= a[1]) <= 0) return a; } return arr[0]; };
   for (let v = 0; v < V; v++) { const m = pickW(spec.mix, Math.random()), sp = m[0], cs = m[2] || [[0x3a4a6a, 0xe8dcc6]], c = cs[v % cs.length]; looks.push({ sp, c: [new THREE.Color(c[0]).offsetHSL((Math.random() - .5) * .1, 0, (Math.random() - .5) * .2).getHex(), c[1]], skin: sp === 'human' ? spec.skins[Math.floor(Math.random() * spec.skins.length)] : 2, female: sp === 'human' && v % 2 === 1, h: sp === 'human' ? (v % 2 ? 1.68 : 1.8) : ((SPECIES[sp] && SPECIES[sp].height) || 1.96), rigs: [], loading: false }); }
@@ -40052,7 +40065,7 @@ function crowdBuild(spec) { // a place full of people: spec { key, kind, n, mix:
   sil.instanceColor.needsUpdate = true; sil.visible = false; // the stand-in capsules looked like coloured cylinders sliding about: only real bodies are drawn now
   const P = Object.assign({ g, sil, agents, looks, poolCap: Math.max(1, Math.ceil((phone ? 10 : 28) / V)), assignT: 0 }, spec); PEOPLE.places.push(P); return P;
 }
-function crowdDestroy(P) { for (const a of P.agents) if (a.px) { const i = fauna.list.indexOf(a.px); if (i >= 0) fauna.list.splice(i, 1); a.px = null; } if (P.g.parent) P.g.parent.remove(P.g); P.sil.geometry.dispose(); PEOPLE.places = PEOPLE.places.filter(o => o !== P); }
+function crowdDestroy(P) { for (const a of P.agents) { const B = a.prom || a.promo; if (B) try { npcDespawn(B); } catch (e) {} } if (P.doorMats) { for (const m of P.doorMats) m.dispose(); P.g.traverse(o => { if (o.isInstancedMesh && o !== P.sil) o.geometry.dispose(); }); } for (const a of P.agents) if (a.px) { const i = fauna.list.indexOf(a.px); if (i >= 0) fauna.list.splice(i, 1); a.px = null; } if (P.g.parent) P.g.parent.remove(P.g); P.sil.geometry.dispose(); PEOPLE.places = PEOPLE.places.filter(o => o !== P); }
 function crowdClear(kind) { for (const P of [...PEOPLE.places]) if (!kind || P.kind === kind) crowdDestroy(P); }
 async function crowdRig(P, L) { // a full body for a look, from the pool (built the first time it's needed)
   if (L.loading) return; L.loading = true;
@@ -40063,6 +40076,7 @@ async function crowdRig(P, L) { // a full body for a look, from the pool (built 
 }
 function crowdPanic(x, z, r) { for (const P of PEOPLE.places) for (const a of P.agents) if (!a.dead && !a.homeless && Math.hypot(a.x - x, a.z - z) < r) { a.flee = 6 + Math.random() * 4; a.fx = x; a.fz = z; } }
 function crowdKill(P, a, by) { // a citizen dies: by 'player', a resident (B), or the law
+  if (a.n) try { npcHurt(a.n, by); } catch (e) {} // (someone with a name is only laid up)
   a.dead = true; a.deadT = 0; a.angry = 0; if (a.px) { a.px.dead = 1; const i = fauna.list.indexOf(a.px); if (i >= 0) fauna.list.splice(i, 1); a.px = null; }
   crowdPanic(a.x, a.z, 30); burst(a.x, P.y(a.x, a.z) + .8, a.z, 16, 3, .7, .1, .1, .6, .9, 1);
   if (by === 'player') { alignAct(a.homeless ? -5 : -3, a.homeless ? 'Killed someone with nothing' : 'Killed an innocent'); lawCrime(22, 'murder', a); lawSpree(); }
@@ -40077,14 +40091,15 @@ function peopleTick(dt) {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Yax = new THREE.Vector3(0, 1, 0), Xax = new THREE.Vector3(1, 0, 0), S = new THREE.Vector3(), Vp = new THREE.Vector3(), Z0 = new THREE.Vector3(0, 0, 0);
     // who gets a full body: the nearest, a few times a second
     if ((P.assignT -= dt) <= 0) { P.assignT = .25;
-      const near = P.agents.filter(a => !(a.dead && a.deadT > 12) && Math.hypot(a.x - p.x, a.z - p.z) < rigR).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      const near = P.agents.filter(a => !a.indoor && !a.prom && !(a.dead && a.deadT > 12) && Math.hypot(a.x - p.x, a.z - p.z) < rigR).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
       for (const a of P.agents) if (a.rig && !near.includes(a)) { a.rig.a = null; a.rig.R.root.visible = false; a.rig = null; }
       for (const a of near) { if (a.rig) continue; const L = P.looks[a.lk]; let s = L.rigs.find(r => !r.a); if (!s) { if (L.rigs.length < P.poolCap && !L.loading) crowdRig(P, L); continue; } s.a = a; a.rig = s; s.R.root.visible = true; } }
     for (const a of P.agents) {
+      if (a.indoor) { if (a.rig) { a.rig.a = null; a.rig.R.root.visible = false; a.rig = null; } if (a.px) { const i = fauna.list.indexOf(a.px); if (i >= 0) fauna.list.splice(i, 1); a.px = null; } P.sil.setMatrixAt(a.i, M.compose(Z0, Q.identity(), S.set(0, 0, 0))); continue; } // at home, or away
       const d = Math.hypot(a.x - p.x, a.z - p.z);
       if (d > 220 && (a.far = (a.far || 0) - dt) > 0) { P.sil.setMatrixAt(a.i, M.compose(Z0, Q.identity(), S.set(0, 0, 0))); continue; } // far away: barely update
       const k = d > 220 ? .5 : dt; if (d > 220) a.far = .5;
-      if (a.dead) { a.deadT += k; if (a.deadT > 20 && d > 40) { const s = P.spot(); if (s && Math.hypot(s.x - p.x, s.z - p.z) > 40) { a.x = a.tx = s.x; a.z = a.tz = s.z; a.dead = false; a.hp = 40; a.flee = 0; } } }
+      if (a.dead) { a.deadT += k; if (a.deadT > 20 && d > 40 && !a.n) { const s = P.spot(); if (s && Math.hypot(s.x - p.x, s.z - p.z) > 40) { a.x = a.tx = s.x; a.z = a.tz = s.z; a.dead = false; a.hp = 40; a.flee = 0; } } }
       else if (a.homeless) { /* sits where they are */ }
       else if (a.angry > 0) { a.angry -= k; const dd = Math.max(.1, d); if (d > 1.5) { const nx = a.x + (p.x - a.x) / dd * 4 * k, nz = a.z + (p.z - a.z) / dd * 4 * k; if (!P.blocked(nx, nz)) { a.x = nx; a.z = nz; } } else if ((a.hitT -= k) <= 0) { a.hitT = 1.2; hurtPlayer(Math.round(4 + levelOf(wanderer) * .12), { x: a.x, z: a.z, lv: Math.max(1, levelOf(wanderer) - 5) }); } a.ry = Math.atan2(p.x - a.x, p.z - a.z); }
       else { const sp = a.flee > 0 ? 4.6 : a.sp; let gx, gz; if (a.flee > 0) { a.flee -= k; const dd = Math.max(.1, Math.hypot(a.x - a.fx, a.z - a.fz)); gx = a.x + (a.x - a.fx) / dd * 5; gz = a.z + (a.z - a.fz) / dd * 5; } else { gx = a.tx; gz = a.tz; }
@@ -40322,14 +40337,14 @@ function prisonEscape() { // out, and the hunt picks up where it left off (and t
 // ---- where the crowds are ----
 const HUMCOLS = [[0x3a4a6a, 0xe8dcc6], [0x6a3a2a, 0xf0e0c0], [0x2a5a4a, 0xd8d0c0], [0x5a5a62, 0xffd08a], [0x8a2a3a, 0xe8dcc6], [0x2b2f36, 0x6fe2ff], [0xc9a24a, 0x2b2f36], [0x7a5a9a, 0xf0e0c0]];
 function crowdCity(C, g, aw) { // the capitals named for it get a real crowd (humans among the locals); the rest keep their strollers
-  const K = C.K, id = world.planet.P.id; if (!(['aridaxx', 'janira', 'malana', 'archiostal-gardens'].includes(id) || (id === 'carax' && FAC_CH !== 4))) return false;
+  const K = C.K, id = world.planet.P.id, ppl = npcPeopleAt('pl:' + id); if (!ppl.length) return false; // everyone who lives here, or is visiting (Carax's Grek live in Malana from Chapter IV)
   const F = CITY_FOLK[K.style]; if (!F) return false; const phone = lawPhone(), big = K.R > 200, sx = C.cx, sz = C.cz, canal = K.style === 'imperial' ? 5.5 : 0;
   const spot = () => { for (let i = 0; i < 8; i++) { const r = Math.random(); let x, z;
     if (r < .45) { const a = Math.random() * 6.28, rr = K.plaza + 1.5 + Math.random() * 5; x = sx + Math.cos(a) * rr; z = sz + Math.sin(a) * rr; }
     else if (r < .8) { x = sx + (Math.random() < .5 ? -1 : 1) * (canal + 1 + Math.random() * Math.max(1, aw / 2 - canal - 6)); z = sz + K.plaza + 6 + Math.random() * (K.R - K.plaza - 14); }
     else { const a = Math.random() * 6.28, rr = Math.random() * K.plaza * .85; x = sx + Math.cos(a) * rr; z = sz + Math.sin(a) * rr; }
     if (!worldBlocked(x, z, true)) return { x, z }; } return null; };
-  crowdBuild({ key: 'city:' + id, kind: 'city', C, n: phone ? (big ? 30 : 20) : (big ? 90 : 60), mix: [[F[0], 7, [F[2]]], ['human', 3, HUMCOLS]], skins: [0, 1, 2, 3, 4, 5], spot, y: () => C.y, blocked: (x, z) => worldBlocked(x, z, true), alive: () => !!(isPl() && world.planet && world.planet.city === C && world.cityG === g) });
+  void big; crowdBuild({ key: 'city:' + id, kind: 'city', C, place: 'pl:' + id, people: ppl, spot, y: () => C.y, blocked: (x, z) => worldBlocked(x, z, true), alive: () => !!(isPl() && world.planet && world.planet.city === C && world.cityG === g) });
   return true;
 }
 const EARTH_CROWD = { newyork: [[0, 1, 2, 3, 4, 5, 3, 4], 70], kingston: [[4, 5, 5, 4, 5, 3], 55], tokyo: [[0, 1, 1, 2, 1], 70], beijing: [[0, 1, 1, 2, 1], 60], paris: [[0, 1, 2, 3, 4, 5, 1], 60], cairo: [[2, 3, 3, 4, 2], 55] }; // skin tones that fit each city
@@ -40337,15 +40352,21 @@ function crowdEarth(W) {
   crowdClear('earth'); if (!W || !W.epoi || !W.P || W.P.id !== 'earth' || (wanderer.chapter | 0) < 2) return; const phone = lawPhone(), p = player.position;
   for (const E of W.epoi) { const Q = E.Q, cfg = Q && EARTH_CROWD[Q.id]; if (!cfg || E.line || Math.hypot(E.gx - p.x, E.gz - p.z) > Q.R + 900) continue;
     const sy = plSeaY(), spot = () => { for (let i = 0; i < 10; i++) { const lx = (Math.random() - .5) * Q.R * 1.1, lz = (Math.random() - .5) * Q.R * 1.1, x = E.gx + lx * E.ux - lz * E.uz, z = E.gz + lx * E.uz + lz * E.ux; if (!worldBlocked(x, z, true) && (sy == null || wHeight(x, z) > sy + .6)) return { x, z }; } return null; };
-    crowdBuild({ key: 'earth:' + Q.id, kind: 'earth', n: phone ? Math.round(cfg[1] * .35) : cfg[1], mix: [['human', 1, HUMCOLS]], skins: cfg[0], spot, y: (x, z) => wHeight(x, z), blocked: (x, z) => worldBlocked(x, z, true), alive: () => !!(isPl() && world.planet === W) });
+    const ppl = npcPeopleAt('earth:' + Q.id); if (!ppl.length) continue;
+    crowdBuild({ key: 'earth:' + Q.id, kind: 'earth', place: 'earth:' + Q.id, E, people: ppl, spot, y: (x, z) => wHeight(x, z), blocked: (x, z) => worldBlocked(x, z, true), alive: () => !!(isPl() && world.planet === W) });
   }
 }
 function crowdAfrica() { // Ad-Nostra's streets
   if (typeof TOWN === 'undefined' || !world.town) return;
   const spot = () => { for (let i = 0; i < 10; i++) { const x = TOWN.x0 + 10 + Math.random() * (TOWN.x1 - TOWN.x0 - 14), z = TOWN.z0 + 4 + Math.random() * (TOWN.z1 - TOWN.z0 - 8); if (!worldBlocked(x, z, true) && wHeight(x, z) > TOWN.sea + .3 && !inCantina(x, z)) return { x, z }; } return null; };
-  crowdBuild({ key: 'africa', kind: 'africa', n: lawPhone() ? 16 : 40, mix: [['human', 1, HUMCOLS]], skins: [3, 4, 4, 5, 5, 2], spot, y: (x, z) => wHeight(x, z), blocked: (x, z) => worldBlocked(x, z, true) || inCantina(x, z), alive: () => curArea() === 'africa' && !!world.town && !isPl() });
+  const ppl = npcPeopleAt('africa'); if (!ppl.length) return;
+  crowdBuild({ key: 'africa', kind: 'africa', place: 'africa', people: ppl, spot, y: (x, z) => wHeight(x, z), blocked: (x, z) => worldBlocked(x, z, true) || inCantina(x, z), alive: () => curArea() === 'africa' && !!world.town && !isPl() });
 }
-function peopleSpawnTick() { if ((wanderer.chapter | 0) >= 2 && curArea() === 'africa' && !isPl() && world.town && !PEOPLE.places.some(P => P.kind === 'africa')) crowdAfrica(); }
+function peopleSpawnTick() {
+  const t = performance.now(); if (t - (PEOPLE.chkAt || 0) < 500) return; PEOPLE.chkAt = t; // (twice a second)
+  if ((wanderer.chapter | 0) >= 2 && curArea() === 'africa' && !isPl() && world.town && !PEOPLE.places.some(P => P.kind === 'africa')) crowdAfrica();
+  if (curArea() === 'europe' && !isPl() && LON.cols.length && npcLondonOk() && !PEOPLE.places.some(P => P.kind === 'london')) crowdLondon(); // New London's people
+}
 function prisonRecapture() { // they caught you mid-breakout: back in the cell, with time added
   ex.hp = Math.round(maxHP() * .6); invState().hp = ex.hp; PRISON.open = false; for (const b of PRISON.doorBars || []) b.visible = true; for (const w of PRISON.wardens || []) w.hostile = false;
   PRISON.t += 30; const p = player.position; p.set(PRISON.bunk.x + 2, PRISON.y, PRISON.bunk.z - 1); ex.snap = true; vel.set(0, 0, 0); notice('Caught', `BACK IN THE CELL · +30 S · ${prisonClock()} LEFT`, 2800);
@@ -40613,7 +40634,7 @@ function bioOpen(c) {
   act.innerHTML = '<button data-save>Save</button>' + (res ? '<button data-per>Personality…</button>' : '') + '<button data-x>Close</button>';
   act.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; sfx.click();
-    if (b.hasAttribute('data-save')) { const t = ta.value.trim().slice(0, 1200), tgt = [c]; if (c.id === activeId) tgt.push(roster.find(x => x.id === activeId), wanderer); for (const o of tgt) if (o) { if (t) o.bio = { text: t, at: Date.now() }; else delete o.bio; } saveRoster(); /* (the one you're playing: its roster entry too) */ b.textContent = 'Saved'; setTimeout(() => { b.textContent = 'Save'; }, 1400); return; }
+    if (b.hasAttribute('data-save')) { const t = ta.value.trim().slice(0, 1200), tgt = [c]; if (c.id === activeId) tgt.push(roster.find(x => x.id === activeId), wanderer); for (const o of tgt) if (o) { if (t) o.bio = { text: t, at: Date.now() }; else delete o.bio; } if (c.npc && c.gen) { const x = npcX(c.id); if (c.bio) x.bio = c.bio; else delete x.bio; } saveRoster(); /* (the one you're playing: its roster entry too) */ b.textContent = 'Saved'; setTimeout(() => { b.textContent = 'Save'; }, 1400); return; }
     el.classList.add('hidden');
     if (b.hasAttribute('data-per')) resPersonaOpen(c);
   };
@@ -40674,14 +40695,19 @@ function npcGen(seed) {
   for (const n of list) if (!n.ties.rival && r() < .6) { const o = pk(list.filter(o => o !== n && o.id !== n.ties.partner && !n.ties.friends.includes(o.id) && (o.home === n.home || r() < .1))); if (o) { n.ties.rival = o.id; if (!o.ties.rival) o.ties.rival = n.id; } }
   return list;
 }
-function npcAll() {
-  if (!npcWorld || !Array.isArray(npcWorld.list)) { const s = Math.floor(resHash(String((roster[0] && roster[0].id) || 'nostravector')) * 4294967295); npcWorld = { v: 1, seed: s, list: npcGen(s) }; }
-  return npcWorld.list;
+function npcAll() { // this playthrough's people: the save's old cast (if it has one) and the rest, made from the playthrough's own seed (its terrain's)
+  const legacy = npcWorld && Array.isArray(npcWorld.list) ? npcWorld.list : null, nl = legacy ? legacy.length : 0, seed = worldSeedOf(wanderer) >>> 0, gk = `${seed}|${nl}`;
+  if (NPCC.genKey !== gk) { NPCC.gen = npcGenCast(seed, Math.max(0, NPC_TOTAL - nl), legacy ? legacy.map(n => n.name) : []); NPCC.genKey = gk; NPCC.key = null; NPCC.dests = null; }
+  const X = wanderer.npcX || NPCC.nox, key = `${gk}|${wanderer.id}|${Object.keys(X).length}`;
+  if (NPCC.key === key && NPCC.X === X) return NPCC.list;
+  for (const n of NPCC.gen) { const x = X[n.id]; n.gone = !!(x && x.gone); if (x && x.bio) n.bio = x.bio; else delete n.bio; }
+  NPCC.list = [...(legacy || []), ...NPCC.gen.filter(n => !n.gone)]; NPCC.by = new Map(NPCC.list.map(n => [n.id, n])); NPCC.key = key; NPCC.X = X;
+  return NPCC.list;
 }
-const npcById = id => npcAll().find(n => n.id === id) || null;
+const npcById = id => (npcAll(), NPCC.by.get(id)) || null;
 const npcSpName = n => SPECIES[n.species] ? SPECIES[n.species].label : 'Human';
-const npcAreaName = A => A === 'africa' ? 'Africa' : A === 'antarctica' ? 'Antarctica' : resAreaName(A);
-const npcWhere = A => (A === 'africa' || A === 'antarctica' ? 'in ' : 'on ') + npcAreaName(A); // in Africa, on The Moon
+const npcAreaName = A => npcCityKey(A) || A === 'antarctica' ? npcPlaceName(A) : resAreaName(A);
+const npcWhere = A => (npcCityKey(A) || A === 'antarctica' ? 'in ' : 'on ') + npcAreaName(A); // in Africa, on The Moon
 // ---- you and them ----
 const NPC_RO = ['', 'a crush', 'dating', 'partners']; // romance: 1 they like you back, 2 dating, 3 partners (4+: engaged, married, later)
 function npcRel(n, make) {
@@ -40729,30 +40755,32 @@ function npcSayTo(B, lines, then) { openDialog(String(B.c.name).toUpperCase(), l
 function npcGroundOk() {
   if (typeof xoResBlock === 'function' && xoResBlock()) return false;
   if (ex.mode !== 'world' || !(state === 'explore' || state === 'xpaused') || DGN.on || PRISON.on) return false;
-  const A = curArea(); if (A === 'europe' || (wanderer.chapter | 0) < 1 || (A === 'antarctica' && (wanderer.chapter | 0) < 2)) return false; // Chapter I's ice stays lonely
+  const A = curArea(); if ((A === 'europe' && !npcLondonOk()) || (wanderer.chapter | 0) < 1 || (A === 'antarctica' && (wanderer.chapter | 0) < 2)) return false; // Chapter I's ice stays lonely
   const cl = ui.xhud.classList; if (cl.contains('cutting') || cl.contains('cine') || cl.contains('dreaming')) return false;
   if (world.betrayal || world.boss || (typeof meet !== 'undefined' && meet.active) || ex.vehicle) return false;
   return true;
 }
 const npcMax = () => document.body.classList.contains('touch') ? 3 : 5;
-function npcHere(A) { // the people out and about here now: some who live here (who's out changes every quarter hour), and a few visitors
-  const L = npcAll(), slot = Math.floor(resNow() / 9e5), R = wanderer.rel || {};
-  const home = L.filter(n => n.home === A).sort((a, b) => resHash(`${a.id}|${slot}`) - resHash(`${b.id}|${slot}`));
-  const vis = L.filter(n => n.home !== A && resHash(`${n.id}|${slot}|${A}`) < ((R[n.id] && R[n.id].ro >= 2) ? .4 : .012)); // (whoever you're seeing turns up more often)
-  vis.sort((a, b) => ((R[b.id] && R[b.id].ro) || 0) - ((R[a.id] && R[a.id].ro) || 0));
-  const out = [...vis.filter(n => R[n.id] && R[n.id].ro >= 2), ...home, ...vis.filter(n => !(R[n.id] && R[n.id].ro >= 2))];
-  return [...new Set(out)].slice(0, npcMax());
+function npcHere(A) { // outside the cities: whoever lives here or is visiting and is up and about (and whoever you're seeing turns up more often)
+  const L = npcAll(), hr = npcHour(), R = wanderer.rel || {}, slot = Math.floor(resNow() / 9e5);
+  const here = npcCityKey(A) ? [] : L.filter(n => npcLoc(n) === A && ['out', 'work'].includes(npcState(n, hr))); // (in a city, its crowd brings them)
+  here.sort((a, b) => resHash(`${a.id}|${slot}`) - resHash(`${b.id}|${slot}`));
+  const dear = L.filter(n => R[n.id] && R[n.id].ro >= 2 && !here.includes(n) && !npcDown(n) && !npcCityKey(npcLoc(n)) && resHash(`${n.id}|${slot}|${A}`) < .4);
+  return [...new Set([...dear, ...here])].slice(0, npcMax());
 }
-async function npcSpawn(n, near) {
-  const B = { c: n, id: n.id, al: resAl(n), sp: spOf(n), npc: true, root: new THREE.Group(), body: null, L: null, ready: false, task: null, say: null, sayT: 0, x: 0, z: 0, y: 0, ry: Math.random() * 6.28, speed: 0, walk: 0, jump: 0, anchor: null, em: null, emT: 0 };
-  const a = Math.random() * Math.PI * 2, r = near ? 10 + Math.random() * 8 : 14 + Math.random() * 18, p = player.position, s0 = resSafeSpot(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r);
-  B.x = s0.x; B.z = s0.z; B.anchor = { x: B.x, z: B.z }; B.y = groundAt(B.x, B.z, wHeight(B.x, B.z) + 1);
-  NPC.bots.push(B);
+async function npcSpawn(n, near, at, a) { // never right next to you: out of sight behind the camera, or (in a crowd) where they already are, or (at home) in their room
+  const B = { c: n, id: n.id, al: resAl(n), sp: spOf(n), npc: true, root: new THREE.Group(), body: null, L: null, ready: false, task: null, say: null, sayT: 0, x: 0, z: 0, y: 0, ry: Math.random() * 6.28, speed: 0, walk: 0, jump: 0, anchor: null, em: null, emT: 0, crowdA: a || null, indoor: !!(at && at.indoor) };
+  const p = player.position, s0 = at || npcFarSpot(45, 75) || resSafeSpot(p.x + Math.cos(B.ry) * 60, p.z + Math.sin(B.ry) * 60);
+  B.x = s0.x; B.z = s0.z; B.anchor = { x: B.x, z: B.z }; B.y = groundAt(B.x, B.z, (B.indoor && HOME.on ? HOME.y : wHeight(B.x, B.z)) + 1);
+  if (a) a.promo = B; NPC.bots.push(B); void near;
   const md = await resModel(n).catch(e => { console.error(e); return null; });
-  if (!md || !NPC.bots.includes(B)) return;
+  if (!NPC.bots.includes(B)) { if (a && a.promo === B) a.promo = null; return; }
+  if (!md) { npcDespawn(B); return; }
+  if (a) { if (a.dead || a.indoor || a.goHome) { npcDespawn(B); return; } B.x = a.x; B.z = a.z; B.ry = a.ry; B.anchor = { x: B.x, z: B.z }; B.y = groundAt(B.x, B.z, wHeight(B.x, B.z) + 1); a.prom = B; a.promo = null; }
   B.body = md.m; B.L = md.L; B.human = md.human; B.root.add(md.m); wScene.add(B.root); B.ready = true; B.root.position.set(B.x, B.y, B.z);
 }
-function npcDespawn(B) { if (B.root.parent) B.root.parent.remove(B.root); NPC.bots = NPC.bots.filter(o => o !== B); if (B.mate) { B.mate.mate = null; B.mate.task = null; } }
+function npcDespawn(B) { if (B.root.parent) B.root.parent.remove(B.root); NPC.bots = NPC.bots.filter(o => o !== B); if (B.mate) { B.mate.mate = null; B.mate.task = null; }
+  const a = B.crowdA; if (a) { if (a.promo === B) a.promo = null; if (a.prom === B) { a.prom = null; if (B.ready) { a.x = a.tx = B.x; a.z = a.tz = B.z; a.ry = B.ry; } } if (B.goneHome) { a.indoor = true; a.goHome = false; a.go = null; } } } // back into the crowd, where they were
 function npcClear() { for (const B of [...NPC.bots]) npcDespawn(B); NPC.area = null; }
 function npcNear(p) { let best = null, bd = 2.8; for (const B of NPC.bots) { if (!B.ready || !B.root.visible) continue; const d = Math.hypot(B.x - p.x, B.z - p.z); if (d < bd) { bd = d; best = B; } } return best; }
 // ---- what they do ----
@@ -40760,6 +40788,7 @@ function npcChoose(B) {
   const p = player.position, dp = Math.hypot(p.x - B.x, p.z - B.z), st = npcStatus(B.c).k, r = Math.random();
   const warm = st === 'friend' || st === 'close' || st === 'crush' || st === 'dating' || st === 'partner';
   if (dp < 40 && (warm ? r < .35 : st === 'enemy' || st === 'rival' ? r < .15 : r < .08) && (time - (NPC.greetT[B.id] || -99)) > 40) { B.task = { type: 'toPlayer', t: 0, dur: 6 }; return; }
+  if (B.indoor && HOME.on && HOME.room) { const r3 = Math.random(); B.task = r3 < .45 ? { type: 'wander', to: homeSpot(), t: 0 } : r3 < .88 ? { type: 'idle', t: 0, dur: 3 + Math.random() * 6 } : { type: 'emote', t: 0, em: resPick(['wave', 'dance']), dur: 2.4 }; return; } // at home: about the room
   const r2 = Math.random();
   if (r2 < .5) { const a = Math.random() * 6.28, d = 4 + Math.random() * 16; B.task = { type: 'wander', to: resSafeSpot(B.anchor.x + Math.cos(a) * d, B.anchor.z + Math.sin(a) * d), t: 0 }; }
   else if (r2 < .8) B.task = { type: 'idle', t: 0, dur: 3 + Math.random() * 5 };
@@ -40767,7 +40796,7 @@ function npcChoose(B) {
 }
 function npcStep(B, dt) {
   const p = player.position, dp = Math.hypot(p.x - B.x, p.z - B.z);
-  if (dp > 110 && !(B.task && (B.task.type === 'date' || B.task.type === 'walk'))) { const a = Math.random() * 6.28; B.x = p.x + Math.cos(a) * 35; B.z = p.z + Math.sin(a) * 35; B.anchor = { x: B.x, z: B.z }; B.task = null; } // you walked off: they're around wherever you are
+  if (dp > 110 && !B.crowdA && !B.indoor && !(B.task && (B.task.type === 'date' || B.task.type === 'walk'))) { const s = npcFarSpot(55, 85); if (s) { B.x = s.x; B.z = s.z; B.anchor = { x: B.x, z: B.z }; B.task = null; } } // you walked off: they're around wherever you are (out of sight, never at your elbow)
   if (NPC.talking === B) { B.speed = 0; resFace(B, p.x, p.z, dt); B.y = groundAt(B.x, B.z, B.y + 1.5); return; }
   if (!B.task) npcChoose(B);
   const T = B.task; T.t += dt; B.speed = 0; if (B.emT > 0) B.emT -= dt; else B.em = null;
@@ -40797,6 +40826,7 @@ function npcStep(B, dt) {
       else { resFace(B, O.x, O.z, dt); if (T.lines && T.say < T.lines.length && T.t > T.say * 2.6) { npcSay(T.say % 2 ? O : B, T.lines[T.say]); T.say++; if (T.kind === 'partner' && T.say === 1) { B.em = 'cheer'; B.emT = 2; } } if (T.t > 9) { B.task = null; if (O.task && O.task.o === B) O.task = null; } }
       break;
     }
+    case 'goHome': if (resMoveTo(B, T.to, dt, false) || T.t > 40) B.goneHome = true; break; // off home (or off on a trip): in through their door
     default: B.task = null;
   }
   B.y = groundAt(B.x, B.z, B.y + 1.5);
@@ -40812,23 +40842,43 @@ function npcSocial() { // two who know each other, both here: they go and see ea
 }
 function npcTick(dt) {
   if (!npcGroundOk()) { for (const B of NPC.bots) B.root.visible = false; if (NPC.tags && NPC.tags.innerHTML) NPC.tags.innerHTML = ''; if (ex.mode !== 'world' && NPC.bots.length) npcClear(); return; }
-  const A = curArea(), paused = state !== 'explore';
+  const p = player.position, phone = lawPhone(), crowd = !HOME.on && npcCrowdHere(), A = HOME.on && HOME.house ? 'home:' + HOME.house.key : curArea(), paused = state !== 'explore';
   if (NPC.talking && !ex.dlg) NPC.talking = null;
+  try { npcCrowdTick(dt); } catch (e) { console.error(e); }
   NPC.chk -= dt;
-  if (NPC.area !== A || NPC.chk <= 0) {
-    const fresh = NPC.area !== A; if (fresh) npcClear(); NPC.area = A; NPC.chk = 8;
-    const want = npcHere(A);
-    for (const B of [...NPC.bots]) if (!want.includes(B.c) && NPC.talking !== B && !(B.task && (B.task.type === 'date' || B.task.type === 'walk'))) npcDespawn(B);
-    for (const n of want) if (!NPC.bots.some(B => B.c === n)) npcSpawn(n, !fresh);
+  if (NPC.area !== A || NPC.chk <= 0 || NPC.crowd !== crowd) {
+    const fresh = NPC.area !== A; if (fresh) npcClear(); NPC.area = A; NPC.crowd = crowd; NPC.chk = crowd ? .4 : HOME.on ? 3 : 8;
+    const busy = B => NPC.talking === B || !!(B.task && (B.task.type === 'date' || B.task.type === 'walk'));
+    if (HOME.on) { // at home: whoever let you in
+      const want = HOME.inside.filter(n => npcById(n.id));
+      for (const B of [...NPC.bots]) if (!want.includes(B.c) && !busy(B)) npcDespawn(B);
+      for (const n of want) if (!NPC.bots.some(B => B.c === n)) { const s = homeSpot(); npcSpawn(n, false, { x: s.x, z: s.z, indoor: true }); }
+    } else if (crowd) { // in a city: the nearest few of the crowd wear their own faces (and can be talked to)
+      const wantA = npcPromoWant(), keepR = phone ? 20 : 30;
+      for (const B of [...NPC.bots]) { const a = B.crowdA, d = Math.hypot(B.x - p.x, B.z - p.z); if (busy(B)) continue;
+        if (!a) { if (d > 25 || !npcSeen(B.x, B.z)) npcDespawn(B); continue; }
+        if (!(wantA.includes(a) || (B.task && B.task.type === 'goHome') || (!a.indoor && !a.dead && d < keepR))) npcDespawn(B); }
+      for (const a of wantA) { if (a.prom || a.promo || NPC.bots.length >= (phone ? 5 : 10) || NPC.bots.some(B => B.c === a.n)) continue; npcSpawn(a.n, true, { x: a.x, z: a.z }, a); break; } // one at a time
+    } else {
+      const want = npcHere(A);
+      for (const B of [...NPC.bots]) if (!want.includes(B.c) && !busy(B)) npcDespawn(B);
+      for (const n of want) if (!NPC.bots.some(B => B.c === n)) npcSpawn(n, !fresh);
+    }
   }
   if (!paused) { NPC.social -= dt; if (NPC.social <= 0) { NPC.social = 6 + Math.random() * 6; npcSocial(); } }
-  for (const B of NPC.bots) {
+  for (const B of [...NPC.bots]) {
     if (!B.ready) continue; B.root.visible = true;
     if (!paused) npcStep(B, dt);
+    const a = B.crowdA; if (a) { if (a.dead || a.angry > 0 || a.flee > 0) { npcDespawn(B); continue; } a.x = B.x; a.z = B.z; a.ry = B.ry; } // hurt or frightened: the crowd takes over
+    if (B.goneHome) { npcDespawn(B); continue; }
     resAnim(B, dt); B.root.position.set(B.x, B.y + B.jump, B.z); B.root.rotation.y = B.ry;
     if (B.sayT > 0) B.sayT -= dt;
   }
   npcTags();
+}
+function npcUiGuard() { // every frame, whatever is on screen: npcTick only runs while the world is drawn, so off it (the main menu, space, cutscenes) the name tags must still go
+  if (!NPC.tags || !NPC.tags.innerHTML) return;
+  if (state === 'title' || !npcGroundOk()) { NPC.tags.innerHTML = ''; for (const B of NPC.bots) B.root.visible = false; }
 }
 function npcTags() {
   if (!NPC.tags) { NPC.tags = document.createElement('div'); NPC.tags.id = 'npcTags'; document.body.appendChild(NPC.tags); }
@@ -40838,7 +40888,7 @@ function npcTags() {
     NPC_V.set(B.x, B.y + B.jump + (B.sp === 'oilkoumene' ? 2.7 : B.sp === 'grek' ? 2.45 : B.sp === 'human' ? 2.05 : 2.3), B.z).project(camera); if (NPC_V.z > 1) continue;
     const x = (NPC_V.x * .5 + .5) * W, y = (-NPC_V.y * .5 + .5) * H; if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue;
     const st = npcStatus(B.c), sc = clamp(1.25 - d / 44, .6, 1), heart = st.k === 'partner' ? ' ♥' : st.k === 'dating' || st.k === 'crush' ? ' ♡' : '';
-    h += `<div class="res-tag npc ${st.k}" style="left:${x | 0}px;top:${y | 0}px;--s:${sc.toFixed(2)}">${B.sayT > 0 && d < 28 ? `<p>${bioEsc(B.say)}</p>` : ''}<b>${bioEsc(B.c.name)}${heart}</b><small>${npcSpName(B.c)} · ${st.k === 'stranger' ? bioEsc(B.c.job.replace(/^an? /, '')) : st.label}</small></div>`;
+    h += `<div class="res-tag npc ${st.k}" style="left:${x | 0}px;top:${y | 0}px;--s:${sc.toFixed(2)}">${B.sayT > 0 && d < 28 ? `<p>${bioEsc(B.say)}</p>` : ''}<b>${bioEsc(B.c.name)}${heart}</b><small>${npcSpName(B.c)}${npcFacOf(B.c) !== 'ind' ? ' · ' + NPC_FAC[npcFacOf(B.c)].short : ''} · ${st.k === 'stranger' ? bioEsc(B.c.job.replace(/^an? /, '')) : st.label}</small></div>`;
   }
   if (NPC.tags.innerHTML !== h) NPC.tags.innerHTML = h;
 }
@@ -40876,6 +40926,7 @@ function npcTalk(B) {
     if (R.ro >= 1) opts.push({ text: 'Hold them close', onPick: () => { npcGain(n, 'hug', 2); B.em = 'cheer'; B.emT = 2; npcSayTo(B, [NPC_L.hug[Math.floor(Math.random() * NPC_L.hug.length)]], back); } });
     if (R.ro === 2) opts.push({ text: 'Will you be my partner?', onPick: () => { if (R.v >= 75 && (R.dates || 0) >= 2) { R.ro = 3; npcGain(n, 'partner', 6); sfx.chime(); notice(`${n.name}`, 'YOUR PARTNER', 3600); npcSayTo(B, [npcLine(n, NPC_L.partner.yes)], back); } else { npcSayTo(B, [npcLine(n, NPC_L.partner.no)], back); } } });
     if (R.ro >= 2) opts.push({ text: 'It’s over between us', onPick: () => openChoice(String(n.name).toUpperCase(), [{ text: 'Yes, I’m sure', onPick: () => { R.ro = 0; npcGain(n, 'breakup', -30); npcSayTo(B, [npcLine(n, NPC_L.breakup)], back); } }, { text: 'No, never mind', onPick: back }], 'END IT?') });
+    if (R.v >= 70 || R.ro >= 2) opts.push({ text: 'Would you come with me? (become a resident)', onPick: () => npcAppoint(B) }); // close friends and partners
     opts.push({ text: 'Insult them', onPick: () => { const tough = npcTrait(n, 'bold') || B.al === 'villain'; npcGain(n, 'insult', tough ? -10 : -8); npcSayTo(B, [npcLine(n, tough ? NPC_L.insult.back : NPC_L.insult.hurt)], back); } });
     if (st === 'rival') opts.push({ text: 'Let’s bury the hatchet', onPick: () => { const ok = Math.random() < .55; npcGain(n, 'sorry', ok ? 8 : 1); npcSayTo(B, [npcLine(n, ok ? NPC_L.sorry.yes : NPC_L.sorry.no)], back); } });
   }
@@ -40884,7 +40935,7 @@ function npcTalk(B) {
 }
 function npcAbout(n) {
   const t = n.ties, P = npcById(t.partner), F = t.friends.map(npcById).filter(Boolean), Rv = npcById(t.rival), first = o => o.name.split(' ')[0];
-  const out = [`I’m ${n.name}. I’m ${n.job.replace(/^an? /, m => m)}, and I live ${npcWhere(n.home)}.`];
+  const out = [n.rough ? `I’m ${n.name}. I sleep rough ${npcWhere(npcHomeNow(n))}. Spare a few units?` : `I’m ${n.name}. I’m ${n.job.replace(/^an? /, m => m)}, and I live ${npcWhere(npcHomeNow(n))}.`]; npcAboutMore(n, out);
   out.push(n.species === 'oilkoumene' ? `I am ${n.age.toLocaleString()} years old. Young, by some reckonings.` : n.species === 'chompy' && n.age > 300 ? `I’m ${n.age}. Old enough to remember the bad years.` : `I’m ${n.age}.`);
   if (P) out.push(`I’m with ${P.name}. ${resPick(['They’re my whole world.', 'We’ve been together a long time.', 'Don’t tell them I said so, but I’m lucky.'])}`);
   if (F.length) out.push(`My best friend${F.length > 1 ? 's are' : ' is'} ${bioList(F.map(first))}.`);
@@ -40895,7 +40946,7 @@ function npcAbout(n) {
 function npcBioSections(n) {
   const L = LORE[n.species] || LORE.human, home = String(L.home || '').replace(/^Homeworlds? · |^Home · /, ''), out = [], pr = bioPro(n), R = npcRel(n), first = o => o.name;
   out.push(['Origins', [`${n.name} is ${/^[AEIOU]/i.test(npcSpName(n)) ? 'an' : 'a'} ${npcSpName(n)}${home ? `, of ${home}` : ''}, ${n.age.toLocaleString()} years old.`, L.paras[0]]]);
-  const life = [`${n.name} works as ${n.job} and lives ${npcWhere(n.home)}.`];
+  const life = [n.rough ? `${n.name} has nowhere to live, and sleeps rough ${npcWhere(npcHomeNow(n))}.` : `${n.name} works as ${n.job} and lives ${npcWhere(npcHomeNow(n))}.`]; npcBioMore(n, life);
   const al = resAl(n); life.push(al === 'hero' ? `${pr.S} ${pr.pl ? 'have' : 'has'} a good heart, and everyone knows it.` : al === 'villain' ? `${pr.S} ${pr.pl ? 'have' : 'has'} a cruel streak, and not many trust ${pr.o}.` : `${pr.S} ${pr.pl ? 'keep' : 'keeps'} to ${pr.p} own business, mostly.`);
   out.push(['Life', life]);
   const t = n.ties, ppl = [], P = npcById(t.partner), F = t.friends.map(npcById).filter(Boolean), Rv = npcById(t.rival);
@@ -40932,6 +40983,468 @@ function npcPeopleOpen(tab) {
   const rows = met.filter(f).sort((a, b) => (R[b.id].ro - R[a.id].ro) || (R[b.id].v - R[a.id].v)).map(n => { const s = npcStatus(n), v = R[n.id].v; return `<button class="pp-row ${s.k}" data-pp="${n.id}"><b>${bioEsc(n.name)}${s.k === 'partner' ? ' ♥' : R[n.id].ro ? ' ♡' : ''}</b><small>${npcSpName(n)} · ${bioEsc(n.job)} · ${npcAreaName(n.home)}</small><em>${s.label}</em><i style="--v:${((v + 100) / 2).toFixed(0)}%"></i></button>`; }).join('');
   el.querySelector('.pp-list').innerHTML = rows || `<p class="afk-desc">${met.length ? 'Nobody here yet.' : 'You haven’t met anyone yet. People of every species live out in the world: walk up to one and talk.'}</p>`;
   el.classList.remove('hidden');
+}
+
+
+/* ============ A thousand lives: the people of each playthrough, their homes, factions, days and journeys ============
+   Every playthrough has its own cast of 1,000 named people, made from the same seed as its terrain (worldSeedOf), so a new
+   game has new people, and the residents (kept with the save) are the only ones who carry over. A save made before this
+   keeps the 144 people it already had (npcWorld, saved with the slot) and gains 856 more, made the same way.
+   Each person has a home city (Ad-Nostra, New London, Earth's six cities, Alphinos, Karribassa, the Citadel el Erisconos,
+   Carax, Malana, Archiostal, Timpur Prime, Obra-Spira) and a house there with a door you can knock on, a faction (the Human
+   Federation of Sol, the Erisian Empire, the Chompy Empire, the Republic of Timpur, pirates, or nobody's), a job, and a day:
+   they get up, go to work, go out, go home and go to bed by the local clock (timeOfDay). Now and then they travel to another
+   world for a while (traders and pirates most of all). None of them take a resident slot. Carax's people are Grek; from
+   Chapter IV they live in Malana instead. In the cities they are the crowd: far off a shared body, up close their own. ---- */
+const NPC_TOTAL = 1000;
+const NPC_FAC = {
+  fed: { name: 'Human Federation of Sol', short: 'Federation', c: [0x2b4a6b, 0xc9a24a], col: '#8fb8ff' },
+  eris: { name: 'Erisian Empire', short: 'Erisian Empire', c: [0x7a6a98, 0xeda8d4], col: '#e6b8ff' },
+  chompy: { name: 'Chompy Empire', short: 'Chompy Empire', c: [0x5a2a8a, 0xffc35a], col: '#ffd27a' },
+  timpur: { name: 'Republic of Timpur', short: 'Republic of Timpur', c: [0x2a2a6a, 0x58d8c0], col: '#7ff0e0' },
+  pirate: { name: 'Pirates', short: 'Pirate', c: [0x24201e, 0xd04a3a], col: '#ff8f7a' },
+  ind: { name: 'Non-aligned', short: 'Independent', c: null, col: '#cfd6e6' }
+};
+const NPC_FAC_OF = { human: 'fed', chompy: 'chompy', erisian: 'eris', grek: 'ind', taredesiban: 'timpur', oilkoumene: 'ind' }; // a person's faction, if nobody gave them one
+const NPC_EARTH = { newyork: 'New York', kingston: 'New Kingston', tokyo: 'New Tokyo', beijing: 'New Beijing', paris: 'New Paris', cairo: 'New Cairo' };
+const NPC_PIRATE_JOBS = ['a smuggler', 'a pirate gunner', 'a fence for stolen cargo', 'a deckhand on a pirate cutter', 'a slicer of ship locks', 'a pirate quartermaster', 'a bounty dodger', 'a salvage raider'];
+const NPC_TRADE_JOBS = ['a travelling trader', 'a cargo merchant', 'a dealer in rare crystal', 'a spice and tea trader', 'a scrap broker', 'a merchant captain'];
+const NPC_MORE_JOBS = { // the cities need more hands than the old cast had
+  human: ['a nurse', 'a bus driver', 'a street-food cook', 'a barber', 'a dock crane operator', 'a librarian', 'a police officer', 'a builder', 'a journalist', 'a fisher', 'a shopkeeper', 'a musician'],
+  chompy: ['a palace guard', 'a silk weaver', 'a canal boatman', 'a temple drummer', 'a tax collector', 'a noodle cook', 'a gem cutter'],
+  erisian: ['a glass-blower', 'a court poet', 'a house guard', 'a perfumer', 'a crystal miner', 'a tutor to a great house'],
+  grek: ['an orchard keeper', 'a canal engineer', 'a temple singer', 'a seed-sorter', 'a healer of the Wards', 'a mosaic maker'],
+  taredesiban: ['a senate guard', 'a record keeper', 'a shipyard welder', 'a teacher of law', 'a harbour pilot', 'a baker'],
+  oilkoumene: ['a keeper of the spire gardens', 'a void-glass carver', 'a chronicler', 'a lamplighter of the black towers']
+};
+const npcTimpurId = () => { const P = ALL_BODIES.find(o => o.name === 'Timpur Prime'); return P ? P.id : null; };
+function npcPlaceList() { // where the cast lives: [place, share of the 1,000, who (species), which side (faction), kind]
+  const T = npcTimpurId(), L = [
+    ['africa', 80, { human: 1 }, { ind: 55, fed: 25, pirate: 20 }],
+    ['europe', 70, { human: 1 }, { fed: 85, ind: 15 }],
+    ...Object.keys(NPC_EARTH).map(k => ['earth:' + k, 30, { human: 1 }, { fed: 70, ind: 25, pirate: 5 }]),
+    ['pl:aridaxx', 140, { chompy: 80, human: 10, erisian: 5, taredesiban: 3, grek: 2 }, { chompy: 80, ind: 15, pirate: 5 }],
+    ['pl:janira', 80, { chompy: 75, human: 15, erisian: 5, taredesiban: 5 }, { chompy: 65, ind: 20, pirate: 15 }],
+    ['pl:eris', 90, { erisian: 90, human: 5, chompy: 5 }, { eris: 85, ind: 15 }],
+    ['pl:carax', 70, { grek: 1 }, { ind: 95, pirate: 5 }], // Grek only (from Chapter IV they're in Malana)
+    ['pl:malana', 60, { grek: 85, human: 5, chompy: 5, taredesiban: 5 }, { ind: 90, pirate: 10 }],
+    ['pl:archiostal-gardens', 50, { grek: 85, taredesiban: 10, human: 5 }, { ind: 100 }],
+    ['pl:' + OBRA, 50, { oilkoumene: 90, erisian: 10 }, { ind: 90, pirate: 10 }],
+    ['trade', 60, { erisian: 45, chompy: 20, grek: 15, human: 10, taredesiban: 10 }, null, 'trade'] // the wandering merchants
+  ];
+  if (T) L.splice(L.length - 1, 0, ['pl:' + T, 80, { taredesiban: 85, human: 5, chompy: 5, grek: 5 }, { timpur: 85, ind: 10, pirate: 5 }]);
+  return L.filter(([k]) => !k.startsWith('pl:') || bodyById(k.slice(3)));
+}
+const NPC_SP_CITY = () => ({ human: 'africa', chompy: 'pl:aridaxx', erisian: 'pl:eris', grek: 'pl:malana', taredesiban: npcTimpurId() ? 'pl:' + npcTimpurId() : 'pl:archiostal-gardens', oilkoumene: 'pl:' + OBRA });
+function npcTripDests() { // where people go when they travel: the cities, and a few worlds where the old cast lives
+  if (NPCC.dests) return NPCC.dests;
+  return (NPCC.dests = [...npcPlaceList().map(p => p[0]).filter(k => k !== 'trade'), ...['moon', 'mars', 'dysnomia', 'tamez', 'ceres'].filter(id => bodyById(id)).map(id => 'pl:' + id)]);
+}
+function npcPlaceName(k) { // what a place is called
+  if (!k) return 'somewhere';
+  if (k === 'africa') return 'Ad-Nostra'; if (k === 'europe') return 'New London'; if (k === 'antarctica') return 'Antarctica';
+  if (k.startsWith('earth:')) return NPC_EARTH[k.slice(6)] || 'Earth';
+  if (k.startsWith('pl:')) { const id = k.slice(3), K = CAPITALS[id], P = bodyById(id); return K ? (K.name === (P && P.name) ? K.name : `${K.name}, ${P ? P.name : ''}`) : (P ? P.name : resAreaName(k)); }
+  return resAreaName(k);
+}
+const npcCityKey = k => !!k && (k === 'africa' || k === 'europe' || k.startsWith('earth:') || (k.startsWith('pl:') && !!CAPITALS[k.slice(3)]));
+function npcGenCast(seed, total, taken) { // the people of a playthrough, from its seed: the same seed always makes the same people
+  const r = npcRng((seed ^ 0x5bd1e995) >>> 0), pk = a => a[Math.floor(r() * a.length)], list = [], used = new Set(taken || []);
+  const wpk = o => { let s = 0; for (const k in o) s += o[k]; let x = r() * s; for (const k in o) { if ((x -= o[k]) <= 0) return k; } return Object.keys(o)[0]; };
+  const places = npcPlaceList(), sum = places.reduce((s, p) => s + p[1], 0), cnt = places.map(p => Math.floor(p[1] / sum * total));
+  for (let k = 0, left = total - cnt.reduce((a, b) => a + b, 0); left > 0; k = (k + 1) % cnt.length, left--) cnt[k]++;
+  const spCity = NPC_SP_CITY();
+  places.forEach(([key, , spMix, facMix, kind], pi) => {
+    const local = Object.entries(spMix).sort((a, b) => b[1] - a[1])[0][0];
+    for (let j = 0; j < cnt[pi]; j++) {
+      const sp = wpk(spMix), idn = pk(['male', 'female', 'male', 'female', 'nb']), N = NPC_NAMES[sp]; let name = '';
+      for (let t = 0; t < 14 && (!name || used.has(name)); t++) name = sp === 'human' ? `${pk(N[idn] || N.nb)} ${pk(N.last)}` : sp === 'grek' ? `${pk(N.a)}-${pk(N.b)} ${pk(N.last)}` : `${pk(N.a)}${pk(N.b)} ${pk(N.last)}`;
+      if (used.has(name)) name += ` ${['II', 'III', 'the Younger', 'of the Coast', 'the Elder'][list.length % 5]}`; used.add(name);
+      const trader = kind === 'trade', home = trader ? (r() < .7 ? spCity[sp] : pk(places.filter(p => p[4] !== 'trade' && p[0] !== 'pl:carax').map(p => p[0]))) : key;
+      let fac = trader ? (r() < .6 ? NPC_FAC_OF[sp] : 'ind') : wpk(facMix);
+      if (sp !== local && fac !== 'pirate' && fac !== 'ind' && r() < .6) fac = NPC_FAC_OF[sp] === fac ? fac : 'ind'; // a stranger in town keeps to their own people
+      const pirate = fac === 'pirate', rough = !trader && !pirate && r() < .025;
+      const al = pirate ? (r() < .7 ? -40 - Math.floor(r() * 45) : Math.floor(r() * 30)) : r() < .55 ? 0 : r() < .62 ? 40 + Math.floor(r() * 40) : -40 - Math.floor(r() * 40);
+      const job = trader ? pk(NPC_TRADE_JOBS) : pirate ? pk(NPC_PIRATE_JOBS) : rough ? 'sleeping rough' : r() < .45 ? pk(NPC_MORE_JOBS[sp] || NPC_JOBS[sp]) : pk(NPC_JOBS[sp]);
+      const [a0, a1] = NPC_AGE[sp], wake = 5 + r() * 3.5, night = r() < (pirate ? .35 : .07), sh = night ? 12 : 0;
+      const w0 = (wake + .8 + r() * 1.5 + sh) % 24, w1 = (w0 + 6 + r() * 3) % 24, bed = (wake + 15 + r() * 2.5 + sh) % 24;
+      list.push({ id: 'p' + list.length, npc: true, gen: 1, name, species: sp, identity: idn, age: Math.round(a0 + Math.pow(r(), 1.6) * (a1 - a0)), job, home, fac, trader, rough,
+        hs: rough ? -1 : Math.floor(r() * 1e6), sched: [((wake + sh) % 24), w0, w1, bed].map(v => Math.round(v * 10) / 10), trav: trader ? .38 : pirate ? .2 : .035 + r() * .05, align: { p: al },
+        skin: Math.floor(r() * (sp === 'human' ? 6 : 4)), hairColor: Math.floor(r() * 6), suit: Math.floor(r() * 8), accent: Math.floor(r() * 8), beard: NPC_BEARD[sp] && idn !== 'female' && r() < .6, hair: sp === 'human' ? pk(['crop', 'bob', 'long', 'ponytail', 'bun', 'curls', 'buzz', 'theirs']) : r() < .8 ? 'long' : 'none',
+        outfit: sp === 'human' ? pk(['suit', 'suit', 'ranger', 'strider']) : undefined, face: sp === 'human' ? pk(FACES.map(f => f[0])) : undefined, design: 'standard', visor: 'smoke',
+        ori: pk([['male', 'female', 'nb'], ['male', 'female', 'nb'], ['female', 'nb'], ['male', 'nb'], ['male'], ['female'], ['female', 'male']]), ties: { friends: [], rival: null, partner: null } });
+    }
+  });
+  // their web, mostly among neighbours: partners share a house, two or three friends each, often a rival
+  const byHome = {}; for (const n of list) (byHome[n.home] = byHome[n.home] || []).push(n);
+  for (const n of list) if (!n.ties.partner && r() < .36) { const pool = byHome[n.home] || []; let o = null; for (let t = 0; t < 12 && !o; t++) { const c = pk(pool); if (c && c !== n && !c.ties.partner && c.ori.includes(n.identity) && n.ori.includes(c.identity)) o = c; } if (o) { n.ties.partner = o.id; o.ties.partner = n.id; if (n.hs >= 0) o.hs = n.hs; else n.hs = o.hs; } }
+  for (const n of list) if (n.hs >= 0 && !n.ties.partner && r() < .2) { const pool = byHome[n.home] || []; const o = pk(pool); if (o && o !== n && !o.ties.partner && o.hs >= 0) n.hs = o.hs; } // housemates and families
+  for (const n of list) for (let k = 0; k < 6 && n.ties.friends.length < 2; k++) { const pool = r() < .8 ? (byHome[n.home] || list) : list, o = pk(pool); if (o && o !== n && !n.ties.friends.includes(o.id) && o.id !== n.ties.partner && Math.sign(o.align.p) !== -Math.sign(n.align.p)) { n.ties.friends.push(o.id); if (o.ties.friends.length < 3 && !o.ties.friends.includes(n.id)) o.ties.friends.push(n.id); } }
+  for (const n of list) if (!n.ties.rival && r() < .55) { const pool = byHome[n.home] || list; for (let t = 0; t < 8; t++) { const o = pk(pool); if (o && o !== n && o.id !== n.ties.partner && !n.ties.friends.includes(o.id)) { n.ties.rival = o.id; if (!o.ties.rival) o.ties.rival = n.id; break; } } }
+  return list;
+}
+function npcX(id) { // what's changed about one of them in this playthrough (kept on the wanderer): your notes, gone (a resident now), laid up
+  if (!wanderer.npcX) { wanderer.npcX = {}; const c = curChar(); if (c) c.npcX = wanderer.npcX; }
+  return id ? (wanderer.npcX[id] = wanderer.npcX[id] || {}) : wanderer.npcX;
+}
+const npcDown = n => { const X = wanderer.npcX && wanderer.npcX[n.id]; return !!(X && X.down > resNow()); };
+// ---- where they are and what they're doing ----
+const npcHour = () => { try { return ((timeOfDay() % 1) + 1) % 1 * 24; } catch (e) { return 12; } };
+function npcSchedOf(n) { // the old cast had no day of their own: give them one from who they are
+  if (n.sched) return n.sched; const h = k => resHash(`${n.id}|${k}`), wake = 5.5 + h('w') * 3, w0 = wake + 1 + h('a') * 1.2;
+  return (n.sched = [wake, w0 % 24, (w0 + 7 + h('b') * 2) % 24, (wake + 15.5 + h('c') * 2) % 24].map(v => Math.round(v * 10) / 10));
+}
+const npcFacOf = n => n.fac || NPC_FAC_OF[n.species] || 'ind';
+function npcTrip(n) { // away on a journey right now? where: a fixed schedule from the clock (slots of 40 minutes), so it never disagrees with itself
+  if (n.rough) return null; const slot = Math.floor(resNow() / 2.4e6);
+  if (resHash(`${n.id}|trip|${slot}`) >= (n.trav != null ? n.trav : .05)) return null;
+  const D = npcTripDests(); let d = D[Math.floor(resHash(`${n.id}|to|${slot}`) * D.length)];
+  if (d === n.home) d = D[(D.indexOf(d) + 1) % D.length]; if (d === 'pl:carax' && ((wanderer.chapter | 0) >= 4 || n.species !== 'grek')) d = 'pl:malana'; return d; // (only the Grek go to Carax)
+}
+const npcHomeNow = n => n.home === 'pl:carax' && (wanderer.chapter | 0) >= 4 ? 'pl:malana' : n.home; // Carax's Grek, from Chapter IV
+const npcLoc = n => npcTrip(n) || npcHomeNow(n);
+function npcState(n, hour) { // 'home' (indoors), 'work', 'out', or 'down' (laid up after getting hurt)
+  if (npcDown(n)) return 'down';
+  const S = npcSchedOf(n), since = (hour - S[0] + 24) % 24, awake = (S[3] - S[0] + 24) % 24;
+  if (since >= awake) return 'home';
+  if (npcTrip(n)) return 'out'; // visiting: out and about while they're up
+  const w0 = (S[1] - S[0] + 24) % 24, w1 = (S[2] - S[0] + 24) % 24;
+  if (!n.rough && since >= w0 && since < w1) return resHash(`${n.id}|off|${Math.floor(resNow() / 864e5)}`) < .18 ? (resHash(`${n.id}|${Math.floor(hour)}`) < .5 ? 'home' : 'out') : 'work'; // (a day off now and then)
+  return !n.rough && resHash(`${n.id}|${Math.floor(hour)}`) < .3 ? 'home' : 'out';
+}
+const NPC_DOING = { home: 'at home', work: 'at work', out: 'out and about', down: 'laid up, getting better' };
+function npcDoingNow(n) { const t = npcTrip(n), s = npcState(n, npcHour()); return t ? `visiting ${npcPlaceName(t)}` : n.rough && s === 'home' ? 'asleep in a doorway' : NPC_DOING[s] || 'about'; }
+function npcPeopleAt(key) { return npcAll().filter(n => npcLoc(n) === key); }
+function npcPlaceHere() { // the city you're in now, as a place key (or the area, outside the cities)
+  const A = curArea(); if (A !== 'pl:earth') return A;
+  const W = world.planet, p = player.position; if (!W || !W.epoi) return A;
+  for (const E of W.epoi) { if (E.line || !E.Q || !NPC_EARTH[E.Q.id]) continue; if (Math.hypot(E.gx - p.x, E.gz - p.z) < E.Q.R + 200) return 'earth:' + E.Q.id; }
+  return A;
+}
+function npcLondonOk() { // New London has its people once the story there is over (after the escape)
+  if (typeof esc !== 'undefined' && esc.on) return false; if (typeof arr !== 'undefined' && arr.on) return false;
+  return (wanderer.chapter | 0) >= 3 || !!(wanderer.ch2 && wanderer.ch2.escapedLondon);
+}
+const npcInBounds = (x, z) => { if (curArea() !== 'europe') return true; const B = LON.bounds; return x > B.x0 + 3 && x < B.x1 - 3 && z > B.z0 + 3 && z < B.z1 - 3; }; // (New London's guards turn you back at its edge)
+// out of sight, well away from you: never right next to you
+function npcFarSpot(min = 45, max = 75, ok) {
+  const p = player.position, sea = isPl() ? plSeaY() : null;
+  for (let i = 0; i < 16; i++) {
+    const a = ex.yaw + (Math.random() - .5) * 2.4, r = min + Math.random() * (max - min), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, y = wHeight(x, z); // behind the camera
+    if (!npcInBounds(x, z) || resBlocked(x, z, y) || (sea != null && y < sea + .5) || (ok && !ok(x, z))) continue;
+    if (curArea() === 'africa' && typeof TOWN !== 'undefined' && x > TOWN.coast - 4) continue;
+    return { x, z };
+  }
+  return null;
+}
+const npcSeen = (x, z, y = 1) => { NPC_V.set(x, y, z).project(camera); return NPC_V.z < 1 && Math.abs(NPC_V.x) < 1.1 && Math.abs(NPC_V.y) < 1.1; };
+
+// ---- houses: a door on a real building for everyone with a home here ----
+function npcFootprints(P) { // the buildings of a place, each with the four places a door could go: [{ x, z, doors: [{ x, z, nx, nz }] }]
+  const out = [], ax = (cx, cz, hw, hd) => out.push({ x: cx, z: cz, doors: [[0, hd, 0, 1], [0, -hd, 0, -1], [hw, 0, 1, 0], [-hw, 0, -1, 0]].map(([dx, dz, nx, nz]) => ({ x: cx + dx, z: cz + dz, nx, nz })) });
+  if (P.place === 'africa') { for (const c of TOWN.cols) { const w = c[1] - c[0], d = c[3] - c[2], cx = (c[0] + c[1]) / 2, cz = (c[2] + c[3]) / 2; if (w >= 3 && d >= 3 && w <= 30 && d <= 30 && !inCantina(cx, cz)) ax(cx, cz, w / 2, d / 2); } }
+  else if (P.place === 'europe') { for (const c of LON.cols) { if (c === LON.shipCol) continue; const w = c[1] - c[0], d = c[3] - c[2]; if (w >= 4 && d >= 4 && w <= 70 && d <= 70) ax((c[0] + c[1]) / 2, (c[2] + c[3]) / 2, w / 2, d / 2); } }
+  else if (P.E) { const E = P.E; for (const b of E.Q.cols || []) { if (b.length < 5) continue; const [lx, lz, hw, hd, rot] = b; if (hw < 2.5 || hd < 2.5 || hw > 32 || hd > 32) continue;
+      const c = Math.cos(rot), s = Math.sin(rot), w = (u, v) => { const dx = u * c + v * s, dz = -u * s + v * c, X = lx + dx, Z = lz + dz; return [E.gx + X * E.ux - Z * E.uz, E.gz + X * E.uz + Z * E.ux]; };
+      const n2 = (u, v) => { const dx = u * c + v * s, dz = -u * s + v * c; return [dx * E.ux - dz * E.uz, dx * E.uz + dz * E.ux]; };
+      const [cx, cz] = w(0, 0); out.push({ x: cx, z: cz, doors: [[hw, 0], [-hw, 0], [0, hd], [0, -hd]].map(([u, v]) => { const [x, z] = w(u, v), [nx, nz] = n2(Math.sign(u), Math.sign(v)); return { x, z, nx, nz }; }) }); } }
+  else if (P.C && P.C.cells) { for (const L of P.C.cells.values()) for (const [x, z, hw] of L) if (hw >= 4) ax(x, z, hw - .6, hw - .6); } // (a tower's collider is .6 m wider than its walls)
+  return out;
+}
+function npcHouses(P) { // the houses of this place, and who lives in each (the same buildings, the same doors, every visit)
+  const F = npcFootprints(P), order = F.map((f, i) => [resHash(`${P.place}|h${i}`), f]).sort((a, b) => a[0] - b[0]).map(o => o[1]), H = [], phone = lawPhone();
+  const free = (x, z) => !worldBlocked(x, z, true) && !P.blocked(x, z) && (!isPl() || plSeaY() == null || wHeight(x, z) > plSeaY() + .4) && !(P.place === 'africa' && wHeight(x, z) < TOWN.sea + .3);
+  for (const f of order.slice(0, 600)) { if (H.length >= (phone ? 50 : 90)) break;
+    const ds = [...f.doors].sort((a, b) => resHash(`${P.place}|${a.x | 0}|${a.z | 0}`) - resHash(`${P.place}|${b.x | 0}|${b.z | 0}`));
+    for (const d of ds) { const ox = d.x + d.nx * 1.4, oz = d.z + d.nz * 1.4; if (!npcInBounds(ox, oz) || !free(ox, oz) || !worldBlocked(d.x - d.nx * .4, d.z - d.nz * .4, true)) continue; if (H.some(h => Math.hypot(h.ox - ox, h.oz - oz) < 4)) continue;
+      H.push({ key: `${P.place}#${H.length}`, place: P.place, x: d.x + d.nx * .06, z: d.z + d.nz * .06, nx: d.nx, nz: d.nz, ox, oz, ry: Math.atan2(d.nx, d.nz), occ: [] }); break; }
+  }
+  if (H.length) for (const n of npcAll()) if (npcHomeNow(n) === P.place && !n.rough) { const hs = n.hs != null ? n.hs : Math.floor(resHash(n.id + '|hs') * 1e6); const h = H[hs % H.length]; h.occ.push(n); }
+  return H.filter(h => h.occ.length);
+}
+function npcDoors(P) { // a lit door on each lived-in house
+  if (!P.houses || !P.houses.length) return; const st = P.C ? (CITY_STYLE[P.C.K.style] || CITY_STYLE.imperial) : null;
+  const panelM = new THREE.MeshStandardMaterial({ color: st ? 0x1a1420 : 0x5a3c24, roughness: .6, metalness: st ? .5 : .05 }), frameM = new THREE.MeshStandardMaterial({ color: st ? st.trim : 0xd8c08a, emissive: st ? st.accent : 0xffc27a, emissiveIntensity: .55, roughness: .4 });
+  const n = P.houses.length, pan = new THREE.InstancedMesh(new THREE.BoxGeometry(1.3, 2.3, .12), panelM, n), fr = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 2.55, .08), frameM, n), o = new THREE.Object3D();
+  P.houses.forEach((h, i) => { const y = P.y(h.x, h.z); o.position.set(h.x + h.nx * .02, y + 1.15, h.z + h.nz * .02); o.rotation.set(0, h.ry, 0); o.updateMatrix(); pan.setMatrixAt(i, o.matrix); o.position.set(h.x - h.nx * .02, y + 1.27, h.z - h.nz * .02); o.updateMatrix(); fr.setMatrixAt(i, o.matrix); });
+  for (const m of [pan, fr]) { m.frustumCulled = false; P.g.add(m); }
+  P.doorMats = [panelM, frameM];
+}
+function npcHouseLabel(H) { const f = H.occ.map(n => n.name.split(' ')[0]); return H.occ.length === 1 ? `${f[0]}’s home` : H.occ.length === 2 ? `${f[0]} & ${f[1]}’s home` : `${H.occ[0].name.split(' ').slice(-1)[0]} household · ${H.occ.length} live here`; }
+function homeDoorNear(p) {
+  if (HOME.on) return null; let best = null, bd = 2.1;
+  for (const P of PEOPLE.places) if (P.houses) for (const H of P.houses) { const d = Math.hypot(H.ox - p.x, H.oz - p.z); if (d < bd) { bd = d; best = H; } }
+  return best;
+}
+
+// ---- the crowd, made of the people who live here (and whoever is visiting) ----
+function crowdBuildPeople(spec) {
+  const phone = lawPhone(), g = new THREE.Group(); wScene.add(g);
+  const hr = npcHour(), out = n => ['out', 'work'].includes(npcState(n, hr));
+  let ppl = [...spec.people]; const cap = phone ? 70 : 170; if (ppl.length > cap) ppl = [...ppl.filter(out), ...ppl.filter(n => !out(n))].slice(0, cap);
+  const looks = [], lkOf = new Map(), maxL = phone ? 6 : 10;
+  for (const n of ppl) { const k = n.species + '|' + npcFacOf(n); if (lkOf.has(k)) continue;
+    if (looks.length >= maxL) { const j = looks.findIndex(L => L.sp === n.species); lkOf.set(k, j >= 0 ? j : 0); continue; }
+    const F = Object.values(CITY_FOLK).find(f => f[0] === n.species), fc = (NPC_FAC[npcFacOf(n)] || {}).c || (F ? F[2] : HUMCOLS[looks.length % HUMCOLS.length]);
+    looks.push({ sp: n.species, c: [fc[0], fc[1]], skin: n.species === 'human' ? (n.skin | 0) : 2, female: n.identity === 'female', h: n.species === 'human' ? (n.identity === 'female' ? 1.68 : 1.8) : ((SPECIES[n.species] && SPECIES[n.species].height) || 1.96), rigs: [], loading: false }); lkOf.set(k, looks.length - 1); }
+  if (!looks.length) looks.push({ sp: 'human', c: [0x3a4a6a, 0xe8dcc6], skin: 2, female: false, h: 1.8, rigs: [], loading: false });
+  const sil = new THREE.InstancedMesh(new THREE.CapsuleGeometry(.24, 1.12, 2, 6).translate(0, .8, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, ppl.length)); sil.frustumCulled = false; sil.castShadow = false; sil.visible = false; g.add(sil);
+  const P = Object.assign({ g, sil, agents: [], looks, poolCap: Math.max(1, Math.ceil((phone ? 10 : 28) / looks.length)), assignT: 0, named: true, schedT: 0 }, spec); PEOPLE.places.push(P);
+  try { P.houses = npcHouses(P); npcDoors(P); } catch (e) { console.error(e); P.houses = []; }
+  const houseOf = new Map(); for (const H of P.houses) for (const n of H.occ) houseOf.set(n.id, H);
+  const p = player.position;
+  ppl.forEach((n, i) => {
+    const H = houseOf.get(n.id) || null, o = out(n); let s = null;
+    if (o) for (let t = 0; t < 10 && !s; t++) { const c = spec.spot(); if (c && Math.hypot(c.x - p.x, c.z - p.z) > 26) s = c; }
+    const at = s || (H ? { x: H.ox, z: H.oz } : spec.spot() || { x: p.x + 80, z: p.z });
+    P.agents.push({ i, x: at.x, z: at.z, tx: at.x, tz: at.z, lk: lkOf.get(n.species + '|' + npcFacOf(n)) || 0, sp: .9 + resHash(n.id + 'sp') * .5, pause: Math.random() * 4, hp: 40, dead: false, deadT: 0, flee: 0, fx: 0, fz: 0, angry: 0, hitT: 0,
+      homeless: !!n.rough, rig: null, px: null, gave: 0, ry: Math.random() * 6.28, name: n.name, far: 0, n, house: H, indoor: !s, prom: null, goT: 0 });
+  });
+  return P;
+}
+function npcCrowdTick(dt) { // their days: out of the door in the morning, to work, home again at night; off on a trip, back from one
+  const p = player.position, hr = npcHour(), now = resNow();
+  for (const P of PEOPLE.places) { if (!P.named) continue;
+    for (const a of P.agents) { // the next step towards wherever they're going, every frame
+      if (!a.n || a.indoor || a.dead || !a.goHome) continue; const d = Math.hypot(a.x - p.x, a.z - p.z);
+      a.goT += dt; if (a.prom) continue;
+      if (a.go) { a.tx = a.go.x; a.tz = a.go.z; a.pause = 2; }
+      if ((a.go && Math.hypot(a.x - a.go.x, a.z - a.go.z) < 1.1) || (a.goT > 45 && d > 30 && !npcSeen(a.x, a.z))) { a.indoor = true; a.goHome = false; a.go = null; }
+    }
+    if ((P.schedT -= dt) > 0) continue; P.schedT = 2.5;
+    for (const a of P.agents) {
+      const n = a.n; if (!n) continue; if (n.gone || (wanderer.npcX && wanderer.npcX[n.id] && wanderer.npcX[n.id].gone)) { a.indoor = true; a.goHome = false; continue; }
+      const here = npcLoc(n) === P.place, st = here ? npcState(n, hr) : 'away', want = st === 'out' || st === 'work', d = Math.hypot(a.x - p.x, a.z - p.z);
+      if (a.dead) { if (a.deadT > 20 && d > 40) { a.dead = false; a.hp = 40; a.flee = 0; a.angry = 0; a.indoor = true; } continue; }
+      if (a.indoor) { if (!want) continue; // coming out: their own front door (not if you're right there), or somewhere out of sight
+        if (a.house && here && npcHomeNow(n) === P.place) { if (Math.hypot(a.house.ox - p.x, a.house.oz - p.z) < 14 || (HOME.on && HOME.house === a.house)) continue; a.x = a.tx = a.house.ox; a.z = a.tz = a.house.oz; }
+        else { const s = npcFarSpot(40, 90, (x, z) => !P.blocked(x, z)); if (!s) continue; a.x = a.tx = s.x; a.z = a.tz = s.z; }
+        a.indoor = false; a.goHome = false; a.pause = 1 + Math.random() * 3; continue; }
+      if (want) { a.goHome = false; a.go = null; continue; }
+      if (!a.goHome && a.angry <= 0 && a.flee <= 0) { a.goHome = true; a.goT = 0; a.go = a.house && here && npcHomeNow(n) === P.place ? { x: a.house.ox, z: a.house.oz } : npcFarSpot(60, 110, (x, z) => !P.blocked(x, z)); }
+      if (a.prom && a.goHome) { const B = a.prom; if (B.ready && NPC.talking !== B && !(B.task && ['date', 'walk', 'goHome'].includes(B.task.type))) B.task = a.go ? { type: 'goHome', to: a.go, t: 0 } : { type: 'goHome', to: npcFarSpot(50, 80) || { x: B.x, z: B.z }, t: 0 }; }
+      void now;
+    }
+  }
+}
+function npcPromoWant() { // the people nearest you in a crowd, who wear their own faces (a few at a time)
+  const p = player.position, phone = lawPhone(), R = phone ? 13 : 20, cap = phone ? 4 : 8, L = [];
+  for (const P of PEOPLE.places) if (P.named && P.g.visible) for (const a of P.agents) { if (!a.n || a.indoor || a.dead || a.angry > 0 || a.flee > 0 || a.goHome) continue; const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < R) L.push([d, a]); }
+  return L.sort((x, y) => x[0] - y[0]).slice(0, cap).map(o => o[1]);
+}
+const npcCrowdHere = () => PEOPLE.places.some(P => P.named && P.alive() && P.g.visible && P.agents.some(a => Math.hypot(a.x - player.position.x, a.z - player.position.z) < 260));
+function npcHurt(n, by) { // a citizen with a name doesn't die: they're laid up for a while (and remember who did it)
+  npcX(n.id).down = resNow() + 8 * 60000;
+  if (by === 'player') { const R = npcRel(n, true); R.v = clamp(R.v - 45, -100, 100); if (R.ro) R.ro = 0; }
+  saveRoster();
+}
+// ---- your merchants have names now ----
+function npcNameMerchant(m) {
+  if (!wanderer || !wanderer.id) return; const key = `${wanderer.id}|${curArea()}`; if (m.npcKey === key) return;
+  const base = m.whoBase || (m.whoBase = m.who), sp = m.sp || 'erisian', all = npcAll(), T = all.filter(n => n.trader && n.species === sp), pool = T.length ? T : all.filter(n => n.trader);
+  m.npcKey = key; if (!pool.length) return; const n = pool[Math.floor(resHash(`${curArea()}|${m.id || base}`) * pool.length)];
+  m.npc = n; m.who = `${n.name} · ${base}`;
+}
+// ---- asking one of them to become a resident ----
+function npcAppoint(B) {
+  const n = B.c, back = () => npcTalk(B);
+  if (residents.length >= MAX_RESIDENTS) return npcSayTo(B, [`I would, ${wanderer.name || 'friend'}. But there’s no room for anyone else right now.`], back);
+  openChoice(String(n.name).toUpperCase(), [
+    { text: 'Yes · ask them', onPick: () => {
+      if (residents.length >= MAX_RESIDENTS) return back();
+      const base = JSON.parse(JSON.stringify(curChar() || wanderer));
+      for (const k of ['party', 'ponts', 'dip', 'place', 'lairs', 'cmds', 'aboard', 'dungeon', 'ch1', 'ch2', 'ch3', 'ch4', 'orion', 'persona', 'resSp', 'resUp', 'look', 'gear', 'uplift', 'rel', 'npcX', 'bio', 'worldSeed', 'spLab']) delete base[k];
+      const look = {}; for (const k of ['species', 'identity', 'skin', 'hairColor', 'suit', 'accent', 'beard', 'hair', 'outfit', 'face', 'design', 'visor']) if (n[k] !== undefined) look[k] = n[k];
+      const c = Object.assign(base, look, { id: uid(), name: n.name, align: { p: (n.align && n.align.p) | 0 }, sentAt: Date.now(), persona: null, resSp: null,
+        fromNpc: { job: n.job, home: n.home, fac: npcFacOf(n), age: n.age }, bio: { text: `Once ${n.job} in ${npcPlaceName(n.home)}${npcFacOf(n) !== 'ind' ? `, of the ${NPC_FAC[npcFacOf(n)].name}` : ''}. ${wanderer.name || 'A wanderer'} asked them to come along, and they said yes.`, at: Date.now() } });
+      residents.push(c);
+      if (n.gen) { npcX(n.id).gone = 1; n.gone = true; } else if (npcWorld && Array.isArray(npcWorld.list)) npcWorld.list = npcWorld.list.filter(o => o !== n);
+      NPCC.key = null; for (const P of PEOPLE.places) for (const a of P.agents) if (a.n === n) { a.indoor = true; a.goHome = false; }
+      closeDialog(); NPC.talking = null; npcSay(B, resPick(['Let’s go, then. I’m ready.', 'A new life. I like the sound of that.', 'I’ll pack light. Lead the way.'])); B.em = 'cheer'; B.emT = 2.5;
+      setTimeout(() => { try { npcDespawn(B); } catch (e) {} }, 2600);
+      saveRoster(); sfx.chime(); notice(n.name, 'IS NOW ONE OF YOUR RESIDENTS', 3800);
+      setTimeout(() => lootMsg('Residents stay with this save, in every playthrough · find them on the Wanderers screen', '#9fe6b0'), 3900);
+    } },
+    { text: 'Not yet', onPick: back }
+  ], `${n.name} · BECOME A RESIDENT? THEY’LL LEAVE THIS LIFE FOR GOOD`.toUpperCase());
+}
+
+/* ---- inside their homes: every house has its own interior, made from the house and the playthrough's seed: its size, its
+   colours (each people in their own style), its furniture (a bed for each of them, a double for a couple), a kitchen, shelves,
+   pictures, their faction's banner, plants, windows on the city, and the things of their trade. Built well above the street,
+   like the detention block, and walked round the same way. Knock: whoever's home lets you in (friends always; strangers mostly;
+   enemies never). Nobody home: locked, unless one of them is your friend (they gave you a key). ---- */
+const homeIn = (x, z) => { const R = HOME.room; return !!R && x > R.x0 - .7 && x < R.x1 + .7 && z > R.z0 - .7 && z < R.z1 + .7; };
+function homeBlocked(x, z) { if (!homeIn(x, z)) return true; for (const c of HOME.cols) if (x > c[0] - .25 && x < c[1] + .25 && z > c[2] - .25 && z < c[3] + .25) return true; return false; }
+function homeSpot() { const R = HOME.room; for (let i = 0; i < 20; i++) { const x = lerp(R.x0 + .6, R.x1 - .6, Math.random()), z = lerp(R.z0 + .6, R.z1 - .6, Math.random()); if (!homeBlocked(x, z)) return { x, z }; } return { x: (R.x0 + R.x1) / 2, z: (R.z0 + R.z1) / 2 }; }
+const HOME_PAL = { // walls, floor, wood, cloth, accent, glow
+  human: [['#d9c4a0', '#b88a5e', 0x7a5232, 0x2f5f8f, 0xc9a24a, 0xffc27a], ['#a9bcc0', '#8a6a44', 0x5a3c24, 0xa8402e, 0xe8dcc6, 0xffd08a], ['#e8dcc6', '#6b4e33', 0x3c2716, 0x5b7a4b, 0xd6a35c, 0xffe0a0]],
+  chompy: [['#3a2a52', '#241a30', 0x5a2a8a, 0x7a3aa8, 0xffc35a, 0xffd68c], ['#1f3a44', '#16242a', 0x2a4a52, 0xc890ff, 0x7fffe0, 0xc890ff]],
+  erisian: [['#a898c8', '#3a3250', 0x7a6a98, 0xeda8d4, 0xb8f0ff, 0xffc8f0], ['#d8d0e8', '#4a4060', 0x9a8ab8, 0xb070d8, 0xffd8f8, 0xe8d8ff]],
+  grek: [['#2e4228', '#1a2416', 0x3a5a32, 0x6a8a52, 0xd8b060, 0xfff0b0], ['#4a5a3a', '#2a3020', 0x5a4a2a, 0x9fe8a0, 0xd8b060, 0xd8f0a0]],
+  taredesiban: [['#262a58', '#161a34', 0x2a2a6a, 0x58d8c0, 0xd8b060, 0x7ff0e0], ['#3a3e6a', '#1e2444', 0x4a3a2a, 0xd0343a, 0xd8b060, 0xffe8b0]],
+  oilkoumene: [['#1a1830', '#0c0a16', 0x0c0a16, 0x2f8a5a, 0xa8b8bd, 0x6fffb8]]
+};
+function homePattern(r, base, kind) { // a wall or floor texture: plaster, panels, tiles or boards, in the house's colours
+  const c = new THREE.Color(base), dk = '#' + c.clone().offsetHSL(0, 0, -.08).getHexString(), lt = '#' + c.clone().offsetHSL(0, 0, .06).getHexString(), k = Math.floor(r() * 4);
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    if (kind === 'floor') { if (k < 2) { g.fillStyle = dk; for (let y = 0; y < h; y += 32) { g.fillRect(0, y, w, 2); const o = (y / 32 % 2) * 64; for (let x = o; x < w; x += 128) g.fillRect(x, y, 2, 32); } } else { for (let y = 0; y < h; y += 64) for (let x = 0; x < w; x += 64) { g.fillStyle = ((x + y) / 64) % 2 ? dk : lt; g.fillRect(x + 1, y + 1, 62, 62); } } }
+    else if (k === 0) { for (let i = 0; i < 400; i++) { g.fillStyle = r() < .5 ? dk : lt; g.globalAlpha = .25; g.fillRect(r() * w, r() * h, 3, 3); } g.globalAlpha = 1; }
+    else if (k === 1) { g.fillStyle = dk; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 3, h); }
+    else if (k === 2) { g.fillStyle = lt; for (let y = 16; y < h; y += 48) for (let x = (y / 48 % 2) * 24; x < w; x += 48) { g.beginPath(); g.arc(x, y, 5, 0, 6.3); g.fill(); } }
+    else { g.fillStyle = dk; g.fillRect(0, h * .62, w, h * .38); g.fillStyle = lt; g.fillRect(0, h * .6, w, 6); }
+  });
+}
+function homeArt(r, pal) { const cols = ['#' + new THREE.Color(pal[3]).getHexString(), '#' + new THREE.Color(pal[4]).getHexString(), '#' + new THREE.Color(pal[5]).getHexString(), '#f0ece4', '#1c1a22'];
+  return canvasTex(128, 96, (g, w, h) => { g.fillStyle = cols[Math.floor(r() * 5)]; g.fillRect(0, 0, w, h); const kind = Math.floor(r() * 3);
+    if (kind === 0) { for (let i = 0; i < 7; i++) { g.fillStyle = cols[Math.floor(r() * 5)]; g.globalAlpha = .85; g.beginPath(); g.arc(r() * w, r() * h, 6 + r() * 22, 0, 6.3); g.fill(); } }
+    else if (kind === 1) { g.fillStyle = cols[1]; g.fillRect(0, h * .62, w, h); g.fillStyle = cols[2]; g.beginPath(); g.arc(w * (.2 + r() * .6), h * .4, 12, 0, 6.3); g.fill(); g.fillStyle = cols[4]; g.beginPath(); g.moveTo(0, h * .7); for (let x = 0; x <= w; x += 16) g.lineTo(x, h * (.45 + r() * .25)); g.lineTo(w, h); g.lineTo(0, h); g.fill(); }
+    else { for (let i = 0; i < 9; i++) { g.fillStyle = cols[Math.floor(r() * 5)]; g.fillRect(r() * w, r() * h, 10 + r() * 40, 6 + r() * 30); } }
+    g.globalAlpha = 1; g.strokeStyle = '#2a1a10'; g.lineWidth = 6; g.strokeRect(0, 0, w, h); }); }
+function homeBanner(fk) { const F = NPC_FAC[fk] || NPC_FAC.ind, c = F.c || [0x3a3a48, 0xcfd6e6], a = '#' + new THREE.Color(c[0]).getHexString(), b = '#' + new THREE.Color(c[1]).getHexString();
+  return canvasTex(96, 192, (g, w, h) => { g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 14, w, 14);
+    g.beginPath(); if (fk === 'pirate') { g.arc(w / 2, h * .42, 20, 0, 6.3); g.fill(); g.fillStyle = a; g.fillRect(w / 2 - 11, h * .38, 8, 8); g.fillRect(w / 2 + 3, h * .38, 8, 8); g.fillStyle = b; g.fillRect(w / 2 - 26, h * .62, 52, 6); }
+    else if (fk === 'chompy') { g.arc(w / 2, h * .45, 26, 0, 6.3); g.lineWidth = 6; g.strokeStyle = b; g.stroke(); }
+    else if (fk === 'eris') { g.moveTo(w / 2, h * .2); g.lineTo(w * .78, h * .45); g.lineTo(w / 2, h * .7); g.lineTo(w * .22, h * .45); g.closePath(); g.fill(); }
+    else if (fk === 'timpur') { for (let k = 0; k < 5; k++) { g.moveTo(w * (.2 + k * .15), h * .5); g.lineTo(w * (.27 + k * .15), h * .32); g.lineTo(w * (.34 + k * .15), h * .5); } g.fill(); }
+    else if (fk === 'fed') { for (let k = 0; k < 5; k++) { const an = k / 5 * 6.28 - 1.57; g.moveTo(w / 2, h * .45); g.arc(w / 2 + Math.cos(an) * 22, h * .45 + Math.sin(an) * 22, 5, 0, 6.3); } g.fill(); }
+    else { g.arc(w / 2, h * .45, 14, 0, 6.3); g.fill(); } }); }
+function homeWindow(r) { const hr = npcHour(), day = hr > 6.5 && hr < 19.5, dusk = (hr > 5.5 && hr < 7.5) || (hr > 18.5 && hr < 20.5);
+  return canvasTex(128, 96, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, day ? '#7fb8f0' : dusk ? '#f0a070' : '#0a0e22'); gr.addColorStop(1, day ? '#d8ecff' : dusk ? '#ffd8a0' : '#22284a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 10 + r() * 14) { const bh = h * (.25 + r() * .55), bw = 8 + r() * 14; g.fillStyle = day ? '#5a6a80' : '#0c0e18'; g.fillRect(x, h - bh, bw, bh); if (!day) { g.fillStyle = '#ffd68c'; for (let y = h - bh + 4; y < h - 3; y += 6) for (let xx = x + 2; xx < x + bw - 2; xx += 4) if (r() < .35) g.fillRect(xx, y, 2, 2); } }
+    if (!day) { g.fillStyle = '#fff'; for (let i = 0; i < 14; i++) g.fillRect(r() * w, r() * h * .4, 1, 1); }
+    g.strokeStyle = '#2a2a30'; g.lineWidth = 6; g.strokeRect(0, 0, w, h); g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); }); }
+function homeBuild(H) {
+  const own = H.occ[0], sp = own.species, seed = Math.floor(resHash(`${H.key}|${worldSeedOf(wanderer)}`) * 4294967295) >>> 0, r = npcRng(seed), pk = a => a[Math.floor(r() * a.length)];
+  const pal = pk(HOME_PAL[sp] || HOME_PAL.human), jobs = H.occ.map(n => n.job || '').join(' '), couple = H.occ.length >= 2 && H.occ[0].ties && H.occ[0].ties.partner === H.occ[1].id;
+  const W = 7.5 + Math.floor(r() * 4) + (H.occ.length > 2 ? 2 : 0), D = 6.5 + Math.floor(r() * 3), RH = 3.3, cx = H.ox, cz = H.oz, y = wHeight(cx, cz) + 900;
+  const G = new THREE.Group(); G.position.set(cx, y, cz); wScene.add(G); HOME.G = G; HOME.y = y; HOME.cols = []; HOME.mats = [];
+  const mats = HOME.mats, M = (c, o = {}) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .75, metalness: .05, emissive: c, emissiveIntensity: .16 }, o)); mats.push(m); return m; };
+  const add = (geo, m, x, yy, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, yy, z); o.rotation.y = ry; G.add(o); return o; };
+  const box = (w, h, d, m, x, yy, z, ry = 0) => add(new THREE.BoxGeometry(w, h, d), m, x, yy, z, ry);
+  const col = (x0, x1, z0, z1) => HOME.cols.push([cx + Math.min(x0, x1), cx + Math.max(x0, x1), cz + Math.min(z0, z1), cz + Math.max(z0, z1)]);
+  const wallT = homePattern(r, pal[0], 'wall'); wallT.wrapS = wallT.wrapT = THREE.RepeatWrapping; wallT.repeat.set(W / 3, 1);
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(W, RH, D), M(0xffffff, { map: wallT, side: THREE.BackSide, emissiveMap: wallT, emissiveIntensity: .32 })); shell.position.y = RH / 2; G.add(shell);
+  const flT = homePattern(r, pal[1], 'floor'); flT.wrapS = flT.wrapT = THREE.RepeatWrapping; flT.repeat.set(W / 2.5, D / 2.5);
+  add(new THREE.PlaneGeometry(W - .02, D - .02), M(0xffffff, { map: flT, emissiveMap: flT, emissiveIntensity: .3 }), 0, .01, 0).rotation.x = -Math.PI / 2;
+  const wood = M(pal[2]), cloth = M(pal[3], { roughness: .95 }), acc = M(pal[4], { metalness: .4, roughness: .4 }), glow = M(pal[5], { emissive: pal[5], emissiveIntensity: 1.6 }), white = M(0xe9e1d2), dark = M(0x1c1a20), metal = M(0x8a8f96, { metalness: .7, roughness: .35 });
+  for (const [x0, x1, z0, z1] of [[-W / 2 - .3, -W / 2, -D / 2, D / 2], [W / 2, W / 2 + .3, -D / 2, D / 2], [-W / 2, W / 2, D / 2, D / 2 + .3], [-W / 2, W / 2, -D / 2 - .3, -D / 2]]) col(x0, x1, z0, z1);
+  HOME.room = { x0: cx - W / 2 + .2, x1: cx + W / 2 - .2, z0: cz - D / 2 + .2, z1: cz + D / 2 - .2, top: y + RH - .35 };
+  // the door you came in by (front wall, left), with its glowing frame: the way out
+  const dx = -W / 2 + 1.3; box(1.2, 2.2, .08, dark, dx, 1.1, -D / 2 + .05); box(1.4, .1, .1, glow, dx, 2.25, -D / 2 + .06); for (const s of [-1, 1]) box(.08, 2.2, .1, glow, dx + s * .66, 1.1, -D / 2 + .06);
+  HOME.exit = { x: cx + dx, z: cz - D / 2 + .9 };
+  // beds: a double for a couple, a single each for the rest, along the back wall from the right
+  let bx = W / 2 - .2; const nb = couple ? H.occ.length - 1 : H.occ.length;
+  for (let i = 0; i < Math.min(nb, 3); i++) { const dbl = couple && i === 0, bw = dbl ? 1.8 : 1.05; bx -= bw / 2;
+    box(bw, .45, 2.1, wood, bx, .23, D / 2 - 1.15); box(bw - .1, .2, 1.95, white, bx, .55, D / 2 - 1.12); box(bw - .1, .08, 1.3, cloth, bx, .67, D / 2 - .85); box(bw * .38, .14, .4, white, bx - (dbl ? bw * .22 : 0), .72, D / 2 - .4); if (dbl) box(bw * .38, .14, .4, white, bx + bw * .22, .72, D / 2 - .4);
+    box(bw, 1.1, .1, wood, bx, .55, D / 2 - .1); col(bx - bw / 2, bx + bw / 2, D / 2 - 2.2, D / 2); bx -= bw / 2 + .25; }
+  // the kitchen along the left wall: counter, stove, sink, a cupboard above
+  const kz0 = -.4, kz1 = D / 2 - .3, kl = kz1 - kz0, kzc = (kz0 + kz1) / 2;
+  box(.65, .9, kl, wood, -W / 2 + .35, .45, kzc); box(.7, .06, kl + .02, acc, -W / 2 + .35, .92, kzc); box(.4, .6, kl * .8, wood, -W / 2 + .22, 2.1, kzc);
+  for (const k of [0, 1]) add(new THREE.CylinderGeometry(.12, .12, .02, 14), dark, -W / 2 + .35, .96, kz0 + .5 + k * .35);
+  box(.45, .05, .5, metal, -W / 2 + .35, .955, kz1 - .6); col(-W / 2, -W / 2 + .7, kz0, kz1);
+  // the table, its chairs and a rug
+  const tx = (r() - .5) * .8, tz = .1 + (r() - .5) * .6, rugT = homeArt(r, pal);
+  add(new THREE.PlaneGeometry(2.6, 1.9), M(0xffffff, { map: rugT, emissiveMap: rugT, emissiveIntensity: .25 }), tx, .02, tz).rotation.x = -Math.PI / 2;
+  const round = sp === 'erisian' || sp === 'oilkoumene' || r() < .3;
+  if (round) add(new THREE.CylinderGeometry(.6, .6, .06, 20), wood, tx, .76, tz); else box(1.4, .06, .85, wood, tx, .76, tz);
+  add(new THREE.CylinderGeometry(.06, .08, .74, 8), wood, tx, .38, tz);
+  const nch = Math.max(2, Math.min(4, H.occ.length + 1));
+  for (let k = 0; k < nch; k++) { const a = k / nch * Math.PI * 2 + .4, x = tx + Math.cos(a) * .95, z = tz + Math.sin(a) * .8; box(.42, .06, .42, cloth, x, .45, z, -a); box(.42, .5, .05, wood, x + Math.cos(a) * .2, .72, z + Math.sin(a) * .2, -a + Math.PI / 2); }
+  col(tx - .75, tx + .75, tz - .5, tz + .5);
+  if (r() < .7) { add(new THREE.CylinderGeometry(.08, .1, .2, 10), glow, tx + .2, .88, tz); add(new THREE.SphereGeometry(.1, 10, 8), M(0xe85a4a), tx - .25, .85, tz + .1); }
+  // a sofa by the front wall (right), a low table, a floor lamp
+  if (W > 8.2 || r() < .6) { const sx = W / 2 - 1.5, sz = -D / 2 + .75; box(2, .42, .8, cloth, sx, .3, sz); box(2, .6, .2, cloth, sx, .7, sz - .32); for (const s of [-1, 1]) box(.2, .55, .8, cloth, sx + s * .95, .45, sz); col(sx - 1.05, sx + 1.05, sz - .45, sz + .4);
+    box(.9, .35, .5, wood, sx, .18, sz + 1.0); }
+  add(new THREE.CylinderGeometry(.03, .03, 1.6, 6), metal, W / 2 - .4, .8, -D / 2 + .4); add(new THREE.ConeGeometry(.25, .3, 12, 1, true), glow, W / 2 - .4, 1.65, -D / 2 + .4);
+  // shelves on the right wall, full of books (or crystals, or jars, depending on who lives here)
+  const shz = (r() - .5) * .6; box(.35, 2, 1.6, wood, W / 2 - .2, 1, shz); col(W / 2 - .4, W / 2, shz - .8, shz + .8);
+  for (let s = 0; s < 4; s++) { box(.33, .03, 1.55, wood, W / 2 - .22, .25 + s * .5, shz); let z = shz - .7;
+    while (z < shz + .65) { const bw = .06 + r() * .08, bh = .2 + r() * .18; if (sp === 'erisian' && r() < .3) add(new THREE.OctahedronGeometry(.08, 0), M(pal[4], { emissive: pal[5], emissiveIntensity: .6 }), W / 2 - .24, .36 + s * .5, z); else box(.22, bh, bw, M([0x8a2a2a, 0x2a4a8a, 0x2a6a3a, 0xc9a24a, 0x5a3a7a, 0xd8d0c0][Math.floor(r() * 6)]), W / 2 - .24, .27 + s * .5 + bh / 2, z); z += bw + .02; } }
+  // windows on the city, pictures, their faction's banner
+  for (const [x, z, ry] of [[-W / 2 + .02, -D / 2 + 1.6, Math.PI / 2], [W / 2 - .02, D / 2 - 2.6, -Math.PI / 2], [r() < .5 ? -1.2 : 1.2, D / 2 - .02, Math.PI]]) { const wt = homeWindow(r); { const wm = new THREE.MeshBasicMaterial({ map: wt }); mats.push(wm); add(new THREE.PlaneGeometry(1.4, 1.05), wm, x, 1.75, z, ry); }  }
+  for (let k = 0; k < 2; k++) { const at = homeArt(r, pal); add(new THREE.PlaneGeometry(.9, .68), M(0xffffff, { map: at, emissiveMap: at, emissiveIntensity: .4 }), -W / 2 + 2.6 + k * 1.3, 1.9, -D / 2 + .03); }
+  const ban = homeBanner(npcFacOf(own)); add(new THREE.PlaneGeometry(.6, 1.2), M(0xffffff, { map: ban, emissiveMap: ban, emissiveIntensity: .5, side: THREE.DoubleSide }), W / 2 - .03, 2.0, shz + 1.3, -Math.PI / 2);
+  // plants (more for the Grek)
+  const leafM = M(sp === 'oilkoumene' ? 0x2f8a5a : sp === 'chompy' ? 0x7a4aa8 : 0x4f7a3a, { flatShading: true, emissiveIntensity: sp === 'oilkoumene' || sp === 'chompy' ? .5 : .16 });
+  for (let k = 0; k < (sp === 'grek' ? 5 : 2); k++) { const x = k % 2 ? W / 2 - .45 : -W / 2 + .5, z = k < 2 ? -D / 2 + .45 + (k % 2 ? 1.2 : 1.4) : (r() - .5) * D * .6; if (k === 0 && Math.abs(x - dx) < 1) continue; add(new THREE.CylinderGeometry(.18, .14, .35, 10), acc, x, .18, z); add(new THREE.IcosahedronGeometry(.32, 0), leafM, x, .6, z); }
+  // the things of their trade, in the back corner by the kitchen
+  const jx = -W / 2 + 1.5, jz = D / 2 - .7, J = jobs.toLowerCase(), is = re => re.test(J);
+  if (is(/medic|nurse|healer/)) { box(.7, 1.4, .35, white, jx, .7, jz); box(.2, .06, .02, M(0xd03030), jx, 1.1, jz - .18); box(.06, .2, .02, M(0xd03030), jx, 1.1, jz - .18); }
+  else if (is(/mechanic|shipwright|tinker|smith|engrav|stonemason|carpenter|welder|builder|crane|carver|glass-blower|gem/)) { box(1.4, .08, .7, wood, jx, .85, jz); box(1.3, .8, .06, wood, jx, .42, jz + .3); for (let k = 0; k < 4; k++) box(.04, .3, .04, metal, jx - .5 + k * .3, 1.6, jz + .32); add(new THREE.CylinderGeometry(.08, .08, .3, 8), metal, jx + .4, 1.0, jz); }
+  else if (is(/farmer|gardener|orchard|beekeep|seed|keeper of the spire/)) { for (let k = 0; k < 3; k++) { box(.4, .3, .4, wood, jx - .5 + k * .5, .15, jz); add(new THREE.IcosahedronGeometry(.22, 0), leafM, jx - .5 + k * .5, .45, jz); } if (is(/beekeep/)) { box(.45, .6, .45, M(0xd8b060), jx + 1, .3, jz); } }
+  else if (is(/teacher|scholar|archiv|scribe|lore|clerk|cartograph|star-reader|chronicl|librarian|record|journalist|tutor|poet|philosoph/)) { box(1.2, .06, .6, wood, jx, .76, jz); for (let k = 0; k < 3; k++) box(.25, .05, .18, M([0xd8d0c0, 0x8a2a2a, 0x2a4a8a][k]), jx - .3 + k * .25, .8 + k * .02, jz); add(new THREE.SphereGeometry(.16, 12, 10), M(0x3a6aa8), jx + .4, .95, jz); }
+  else if (is(/music|lute|drummer|singer/)) { add(new THREE.CylinderGeometry(.03, .03, 1, 6), metal, jx, .5, jz); const body = add(new THREE.SphereGeometry(.25, 12, 10), wood, jx, 1.05, jz); body.scale.set(1, 1.3, .35); box(.05, .6, .03, dark, jx, 1.55, jz); }
+  else if (is(/trader|merchant|broker|fence|shopkeeper|dealer|perfumer/)) { for (let k = 0; k < 4; k++) box(.6, .5, .6, wCrateMat, jx - .3 + (k % 2) * .65, .25 + Math.floor(k / 2) * .5, jz); }
+  else if (is(/guard|veteran|gunner|legionnaire|bodyguard|duellist|police|warden|soldier|officer/)) { box(.5, .06, .3, wood, jx, 1.9, jz + .3); for (const s of [-1, 1]) { box(.05, 1.2, .05, metal, jx + s * .3, .6, jz); } box(.5, .7, .3, acc, jx, 1.2, jz); add(new THREE.SphereGeometry(.17, 10, 8), acc, jx, 1.75, jz); }
+  else if (is(/priest|pilgrim|temple|oath|herald/)) { box(.9, .8, .5, acc, jx, .4, jz); const e = add(new THREE.SphereGeometry(.18, 14, 10), M(0xfff4c8, { emissive: 0xffe08a, emissiveIntensity: 1.4 }), jx, 1.05, jz); e.scale.y = 1.3; }
+  else if (is(/pilot|navigat|courier|dockhand|boatman|driver|deckhand|captain|harbour/)) { box(.5, .9, .5, wood, jx, .45, jz); const sh = add(new THREE.ConeGeometry(.12, .6, 6), metal, jx, 1.1, jz); sh.rotation.z = Math.PI / 2; }
+  else if (is(/cook|noodle|baker|street-food|tea/)) { add(new THREE.CylinderGeometry(.22, .22, .3, 14), metal, -W / 2 + .35, 1.1, kz0 + .5); add(new THREE.CylinderGeometry(.18, .18, .22, 14), metal, -W / 2 + .35, 1.07, kz0 + .9); box(.8, .05, .4, wood, jx, 1.3, jz + .25); }
+  else if (is(/smuggl|pirate|raider|slicer|dodger|quartermaster/)) { box(.8, .45, .5, M(0x5a3a1a), jx, .25, jz); box(.82, .08, .52, M(0xc9a24a, { metalness: .8 }), jx, .5, jz); for (let k = 0; k < 3; k++) add(new THREE.CylinderGeometry(.05, .06, .3, 8), M(0x2a6a3a, { roughness: .2 }), jx + .6, .15 + k * .0, jz - .3 + k * .15); }
+  else if (is(/void-moth|collector|exile|emissary/)) { for (let k = 0; k < 3; k++) { add(new THREE.CylinderGeometry(.12, .12, .3, 12), M(0xa8b8bd, { transparent: true, opacity: .5 }), jx - .3 + k * .3, .95, jz); add(new THREE.SphereGeometry(.04, 6, 5), glow, jx - .3 + k * .3, .95, jz); } box(1, .06, .5, dark, jx, .78, jz); }
+  else if (is(/sleeping rough/)) { /* nothing */ }
+  else { box(.9, .8, .45, wood, jx, .4, jz); add(new THREE.SphereGeometry(.15, 10, 8), acc, jx, .95, jz); }
+  col(jx - .8, jx + .8, jz - .45, jz + .45);
+  // species touches: crystals for the Erisians, a little shrine for the Grek, lanterns for the Chompy, a mint glow for the Oilkoumene
+  if (sp === 'erisian') for (let k = 0; k < 3; k++) { const s = add(new THREE.OctahedronGeometry(.25 + r() * .2, 0), M(pal[4], { emissive: pal[5], emissiveIntensity: .7, roughness: .1, flatShading: true }), (r() - .5) * W * .5, 2.7, (r() - .5) * D * .5); s.scale.y = 2.2; }
+  if (sp === 'chompy') for (let k = 0; k < 3; k++) add(new THREE.SphereGeometry(.16, 10, 8), glow, -W / 2 + 2 + k * 1.6, 2.8, -.2);
+  if (sp === 'oilkoumene') box(W - .4, .04, .04, glow, 0, RH - .2, D / 2 - .05);
+  if (sp === 'taredesiban' && !is(/guard|officer/)) { box(.5, .7, .3, acc, -W / 2 + 2.6, 1.6, D / 2 - .2); }
+  // a ceiling light
+  add(new THREE.CylinderGeometry(.35, .45, .08, 16), glow, 0, RH - .06, 0);
+}
+async function homeKnock(H) {
+  const hr = npcHour(), occ = H.occ.filter(n => npcById(n.id)), first = n => n.name.split(' ')[0];
+  const out = new Set(NPC.bots.filter(B => B.ready).map(B => B.c)); // anyone you can see out on the street isn't in
+  const inside = occ.filter(n => !out.has(n) && npcLoc(n) === H.place && ['home', 'down'].includes(npcState(n, hr)));
+  const friend = occ.find(n => ['friend', 'close', 'crush', 'dating', 'partner'].includes(npcStatus(n).k)); sfx.thud && sfx.thud();
+  if (!occ.length) { lootMsg('Nobody lives here any more', '#cfd6e6'); return; }
+  if (!inside.length) { if (friend) { lootMsg(`Nobody’s home · ${first(friend)} gave you a key`, '#9fe6b0'); homeEnter(H, []); } else lootMsg(`You knock · nobody’s home${occ.some(n => npcTrip(n)) ? ' (they’re away)' : ''}`, '#cfd6e6'); return; }
+  const host = inside[0], st = npcStatus(host).k;
+  if (st === 'enemy') { lootMsg(`${host.name}, through the door: “Go away. I mean it.”`, '#ff8f86'); return; }
+  if (st === 'rival' && Math.random() < .5) { lootMsg(`${host.name}: “Not today.”`, '#ffb36e'); return; }
+  if (st === 'stranger' && resAl(host) === 'villain' && resHash(`${host.id}|${new Date().toDateString()}`) < .5) { lootMsg(`${host.name} won’t open the door to a stranger`, '#cfd6e6'); return; }
+  homeEnter(H, inside);
+}
+function homeEnter(H, inside) {
+  if (HOME.on || state !== 'explore') return; const fd = $('#fade'); fd.style.transition = 'opacity .45s'; fd.style.opacity = 1; ex.keys.clear(); vel.set(0, 0, 0);
+  setTimeout(() => {
+    try { homeBuild(H); } catch (e) { console.error(e); homeTeardown(); fd.style.opacity = 0; return; }
+    HOME.on = true; HOME.house = H; HOME.inside = inside.slice(0, 4); npcClear();
+    const p = player.position; p.set(HOME.exit.x, HOME.y, HOME.exit.z); player.rotation.y = 0; ex.yaw = Math.PI; ex.snap = true; vel.set(0, 0, 0);
+    fd.style.transition = 'opacity .6s'; fd.style.opacity = 0;
+    notice(npcHouseLabel(H), inside.length ? `${inside.map(n => n.name.split(' ')[0]).join(' & ')} ${inside.length > 1 ? 'are' : 'is'} home` : 'NOBODY’S HOME', 2600);
+  }, 480);
+}
+function homeTeardown() { if (HOME.G) { HOME.G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (HOME.G.parent) HOME.G.parent.remove(HOME.G); } for (const m of HOME.mats) { try { if (m.map) m.map.dispose(); m.dispose(); } catch (e) {} } HOME.G = null; HOME.mats = []; HOME.cols = []; HOME.room = null; HOME.on = false; }
+function homeLeave() {
+  const H = HOME.house, fd = $('#fade'); fd.style.transition = 'opacity .45s'; fd.style.opacity = 1; ex.keys.clear();
+  setTimeout(() => {
+    npcClear(); homeTeardown(); HOME.house = null; HOME.inside = []; NPC.area = null;
+    if (H) { const p = player.position, x = H.ox + H.nx * .4, z = H.oz + H.nz * .4; p.set(x, groundAt(x, z, wHeight(x, z) + 2), z); player.rotation.y = Math.atan2(H.nx, H.nz); ex.yaw = player.rotation.y + Math.PI; }
+    ex.snap = true; vel.set(0, 0, 0); fd.style.transition = 'opacity .6s'; fd.style.opacity = 0;
+  }, 480);
+}
+function homeTick() { // inside: no walking through walls; leave if the world goes away under you
+  if (!HOME.on) return;
+  if (ex.mode !== 'world' || !HOME.house || !PEOPLE.places.some(P => P.houses && P.houses.includes(HOME.house))) { if (state === 'explore' || state === 'xpaused') { homeLeave(); } else { npcClear(); homeTeardown(); HOME.house = null; } return; }
+  const p = player.position, R = HOME.room; if (p.x < R.x0 - .3 || p.x > R.x1 + .3 || p.z < R.z0 - .3 || p.z > R.z1 + .3 || p.y < HOME.y - 2) { p.set(HOME.exit.x, HOME.y, HOME.exit.z); ex.snap = true; vel.set(0, 0, 0); }
+  if (p.y > R.top - 1.6) p.y = R.top - 1.6;
+}
+function homeNear(p) { if (!HOME.on) return null; if (Math.hypot(p.x - HOME.exit.x, p.z - HOME.exit.z) < 1.4) return { id: 'homeExit', label: `Leave · ${npcHouseLabel(HOME.house)}` }; const B = npcNear(p); return B ? { id: 'npc', ref: B, label: B.c.name } : null; }
+
+function npcAboutMore(n, out) { // their side, and their day, in their own words
+  const f = npcFacOf(n), S = npcSchedOf(n), t = npcTrip(n), hh = v => { const h = Math.floor(v), m = Math.round((v - h) * 6) * 10; return `${((h + 11) % 12) + 1}${m && m < 60 ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'am' : 'pm'}`; };
+  out.push(f === 'pirate' ? resPick(['I sail with the free captains. Pirates, if you like. Keep your voice down.', 'Pirate? I prefer “independent shipper”.']) : f === 'ind' ? resPick(['I don’t answer to any empire. Never have.', 'No flag for me. I look after my own.']) : `I’m loyal to the ${NPC_FAC[f].name}.`);
+  if (t) out.push(`I’m only visiting ${npcPlaceName(t)}. Home is ${npcPlaceName(npcHomeNow(n))}.`);
+  if (!n.rough) out.push(`Most days I’m up at ${hh(S[0])}, I work from ${hh(S[1])} till ${hh(S[2])}, and I’m in bed by ${hh(S[3])}.`);
+}
+function npcBioMore(n, life) { const f = npcFacOf(n), nm = n.name.split(' ')[0]; life.push(f === 'ind' ? `${nm} belongs to no faction.` : f === 'pirate' ? `${nm} runs with the pirates.` : `${nm} is loyal to the ${NPC_FAC[f].name}.`); life.push(`Right now ${nm} is ${npcDoingNow(n)}.`); }
+function crowdLondon() { // New London's streets, once the story there is done
+  const B = LON.bounds, c = LON.arrive, spot = () => { for (let i = 0; i < 12; i++) { const x = c.x + (Math.random() - .5) * 440, z = c.z + (Math.random() - .5) * 440; if (x > B.x0 + 4 && x < B.x1 - 4 && z > B.z0 + 4 && z < B.z1 - 4 && !inRiver(x, z) && !worldBlocked(x, z, true)) return { x, z }; } return null; };
+  const ppl = npcPeopleAt('europe'); if (!ppl.length) return;
+  crowdBuild({ key: 'london', kind: 'london', place: 'europe', people: ppl, spot, y: (x, z) => wHeight(x, z), blocked: (x, z) => !npcInBounds(x, z) || worldBlocked(x, z, true) || inRiver(x, z), alive: () => curArea() === 'europe' && !isPl() && npcLondonOk() });
 }
 
 // ---- roleplay (safe for work) ----
@@ -41244,6 +41757,8 @@ function loopFrame() {
   alOutfitSync(dt);
   try { if (xoResBlock()) xoResQuiet(); else { resUiTick(); resEmpTick(dt); resGuildTick(dt); } try { depTick(dt); } catch (er) { console.error(er); } try { enemyDepTick(dt); } catch (er) { console.error(er); } } catch (e) { console.error(e); } // on Xonexi the Milky Way's residents, their empires and their guilds are a galaxy away
   try { drunkTick(dt); chatUiTick(); } catch (e) {}
+  try { homeTick(); } catch (e) { console.error(e); } // inside someone's home
+  try { npcUiGuard(); } catch (e) { console.error(e); } // the named people's name tags never linger off the world (the main menu above all)
   try { if (wanderer) { peopleSpawnTick(); lawTick(dt); tauntBtnTick(); } } catch (e) { console.error(e); }
   try { if (wanderer) petWorldTick(dt); } catch (e) { console.error(e); } // the cats and dogs of Earth's cities
   // each region has its own exploration playlist: Antarctica on the ice, Africa on the savanna; New London has its own tracks (lonMusicTick), so no ice music there, not even under the nightmare
