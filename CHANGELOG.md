@@ -4486,3 +4486,18 @@ No errors.
 - The new Grand Imperarch appoints two deputies and three pontifexes: residents who joined after them first, then cruel humans from the cast. Every later xenophobe joins them.
 - If Croxian died and Orion Mascar lives, Orion is Grand Imperarch and they serve as his deputies. On the bad ending that means Orion always leads. On the neutral path, the resident takes over only once Orion is dead.
 - The Grand Imperarch and their resident deputies and pontifexes get Nostrapedia files in the Terra Imperia / Catharsis section, with their own figure, their words and the council. Resident name tags read "Terra Imperia", and their bios get a Terra Imperia section.
+
+## The Terran Empire (Chapter V)
+Terra Imperia's remnants aren't a story faction in Chapter V. Led by a resident Grand Imperarch, they're a resident empire at the far edge of the Milky Way, and now they can come back for Sol.
+- **The war for Sol:** now and then (about once every twenty minutes of play, whether resident empires are switched on or not) Terra Imperia declares war on Darius Ancin's Federation: a war of **Annihilation**, **Vassalisation** or **the Conquest of Sol**. It plays out like any resident empire's war on a story faction.
+- **If Terra Imperia wins**, it takes Earth and becomes **THE TERRAN EMPIRE**, with its capital at the House of Commons:
+  - **Annihilation:** every Federation world is theirs and the Federation is gone (any war you had with it ends).
+  - **Vassalisation:** Earth is theirs and the Federation is their puppet. Ancin is President in name only and governs from a seat in exile (Mars, while it's free). Its worlds read "Human Federation of Sol · puppet of the Terran Empire".
+  - **Conquest of Sol:** every Federation world in Sol is theirs. Ancin keeps what's left beyond it.
+  - It can't happen while the Federation is yours (a puppet, a tributary, conquered), or while Earth is yours or another empire's.
+- **The Emperor:** the Grand Imperarch creates a new title, **Emperor of the Terran Empire**, after crushing Ancin and succeeding where Hawthorne failed. Their first deputy becomes **Grand Imperarch of Terra Imperia**. Name tags and bios follow.
+- **Nostrapedia:** the Terra Imperia / Catharsis tab becomes **THE TERRAN EMPIRE**. Hawthorne, Draven and Lord Zark leave it, and the Emperor, the new Grand Imperarch, the deputy and the pontifexes come in. If Ancin is their puppet, he has a file there too: he secretly prays for the downfall of the Terran Empire and vows to restore the Federation. Tama (and Orion, if he's shown) stay.
+- **Fighting them:** at war with the Terran Empire, the main menu shows the Emperor in the House of Commons, to Terra Imperia's theme. If Ancin is their puppet, he kneels beside them and mutters his own lines. You face the Emperor on Earth only: in the hall by your ship ("The House of Commons"), or challenged from Diplomacy while you stand on Earth.
+- **When it falls** (it loses Earth to you or anyone, its empire is destroyed, or its Emperor leaves Terra Imperia), the tab is **THE CATHARSIS** again (Hawthorne, Draven and Zark back). The ex-Emperor is Grand Imperarch once more and their replacement is a deputy again. Terra Imperia goes back to the edge of the Milky Way, and the Federation worlds it took are free: Darius Ancin restores the Federation.
+
+Tested with a script that ran each outcome (Annihilation, Vassalisation, Conquest) from the declaration through the fall: the right worlds changed hands, the ranks, Nostrapedia files and map labels were right, and everything reverted when the empire fell. Not yet played in the browser.
