@@ -4061,3 +4061,22 @@ Not checked: frame rate on a real phone or GPU with a 64 × 64 or 128 × 128 hou
 Tested in a headless browser on the Moon (`saves/nostravector-save-human-chapter-3-start.json`): a door swapped into the second section of a 4-section wall (left 1 section, door, right 2 sections; door passable, wall still solid; AFK counted the wall as up), Z restored the 4-section wall, a wood window and then a stone wall swapped into the same section with the right refunds, an end section swapped for a doorway, the same wall refused, a crafting table undone with E, another picked up from its window, a furnace picked up with its queue, output and fuel returned, a teleporter picked up and gone from the network, and the build menu's undo. No errors.
 
 Not checked on a phone: the amber ghost and the Undo button on a small screen.
+
+## Residents build real houses
+
+**Residents now build proper houses, piece by piece,** out of the same floors, walls, doors, windows, stairs, railings and roofs you build. You can watch them go up: the resident walks round to each piece, hammers at it, and it appears. When it's done they say so in the chat.
+- **Size:** they pick their own by how strong they are: 2 × 2 under level 25, 4 × 4 from 25, 8 × 8 from 60 or if they lead an empire.
+- **Material:** heroes build in wood, neutrals in stone, villains in obsidian.
+- **Layout:** the same as AFK mode's houses: a level foundation, steps up to the door, a door in the front, windows, stairs in the back corner up through the roof to a railed terrace, and a crafting table out front (you can craft at it).
+- **Real buildings:** the walls stop you, the door opens as you or they walk up, you can walk in, climb to the roof, and shelter inside. They're the resident's, so you can't dismantle them, swap their walls or pick up their table, and they aren't in your save.
+- **While they're away** the house still goes up, a piece every 40 seconds.
+- **Old camps:** a resident's old camp, house or fortress is rebuilt as a real house (4 × 4 at least for a fortress) the next time they work on it. If there's nowhere level enough nearby, the old one stays.
+- The houses nearest you (up to 8, 4 on a phone, within 220 m) are in the world at a time. The rest are still there, and appear as you come near.
+
+**New order: BUILD A HOUSE** (AFK window, K → Residents). Each resident you pick builds their own house near you, at the house size in the size row above it (2 × 2 to 16 × 16). Anyone not here warps in to start. They answer in their own words, the resident list says "building their 4 × 4 house on The Moon", and the order ends when the house is finished. A resident whose house here is already finished says so.
+
+Also fixed: AFK mode's long steps up to a door (on steep ground) were built a single cell long.
+
+Tested in a headless browser on the Moon with three test residents: Vexa built an ordered 4 × 4 wood house next to you, 32 pieces, finished in about 3 game-minutes, then told you so and the order ended. You can walk in through its door onto the floor, and it counts as shelter. Its walls can't be swapped, and none of it went into your save. Brom's house went up 5 pieces while he was away. Both houses came back after the area's pieces were rebuilt, and an old fortress was rebuilt as a 4 × 4 house. No errors.
+
+Not checked: a resident choosing to build on their own in a real session (the same builder as the order, tested), frame rate with eight 8 × 8 resident houses nearby on a phone.

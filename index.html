@@ -8729,7 +8729,7 @@ const SWAPPABLE = new Set(['wall', 'door', 'gate', 'window']);
 function wallSwapAt(k, x, z, y, r) {
   if (!SWAPPABLE.has(k)) return null;
   for (const b of world.build) {
-    const o = b.data; if (!SWAPPABLE.has(o.k) || Math.abs(o.y - y) > .25 || Math.abs(Math.sin((o.r || 0) - r)) > .1) continue;
+    const o = b.data; if (o.own || !SWAPPABLE.has(o.k) || Math.abs(o.y - y) > .25 || Math.abs(Math.sin((o.r || 0) - r)) > .1) continue;
     const n = o.s || 1; if (Math.abs(o.x - x) > n * GS || Math.abs(o.z - z) > n * GS) continue;
     const c = Math.cos(o.r || 0), sn = Math.sin(o.r || 0), dx = x - o.x, dz = z - o.z, along = dx * c - dz * sn, perp = dx * sn + dz * c;
     if (Math.abs(perp) > .25) continue;
@@ -10591,14 +10591,14 @@ function afkResRender() {
   for (const id of [...afkResSel]) if (!residents.some(c => c.id === id)) afkResSel.delete(id);
   const q = afkResQ.trim().toLowerCase(), list = residents.filter(c => !q || String(c.name || '').toLowerCase().includes(q));
   const H = ex.mode === 'world' ? resHouseHere() : null, n = afkResSel.size, cmdN = residents.filter(c => c.cmd).length;
-  const ords = Object.entries(RES_CMD).map(([k, v]) => `<button class="mini" type="button" data-rord="${k}"${!n || (k === 'room' && !H) ? ' disabled' : ''}>${v}</button>`).join('');
+  const ords = Object.entries(RES_CMD).map(([k, v]) => `<button class="mini" type="button" data-rord="${k}"${!n || (k === 'room' && !H) || (k === 'build' && ex.mode !== 'world') ? ' disabled' : ''}>${v}</button>`).join('');
   const esc = t => String(t).replace(/[<>&"]/g, '');
   const rows = list.slice(0, 500).map(c => `<button class="afk-rrow ${resAl(c)}${afkResSel.has(c.id) ? ' on' : ''}" type="button" data-rsel="${esc(c.id)}"><b>${esc(c.name || 'Resident')}</b><small>LV ${resLevel(c)} · ${esc(resWhereLabel(c))}</small></button>`).join('');
   const focus = document.activeElement && document.activeElement.id === 'afkResQ', caret = focus ? document.activeElement.selectionStart : null;
   el.innerHTML = `<div class="afk-rbar">${residents.length > 8 ? `<input id="afkResQ" type="text" placeholder="Find a resident…" value="${esc(afkResQ)}" autocomplete="off">` : ''}<button class="mini" type="button" data-rall="1">ALL${q ? ' FOUND' : ''}</button><button class="mini" type="button" data-rnone="1">NONE</button></div>
     <div class="afk-rlist">${rows || '<p class="afk-desc">Nobody by that name.</p>'}</div>
     <div class="afk-opts afk-ords">${ords}</div>
-    <p class="afk-desc">${n ? `${n} selected · ` : 'Pick who to command · '}${cmdN ? `${cmdN} under your orders · ` : ''}up to ${resMax()} come to you at once. Anyone not here warps in within a few seconds. Mine: they bring you what they dig. ${H ? `Become roommate: they move into your ${H.N} × ${H.N} house here.` : 'Become roommate: once AFK mode has finished a house in this area.'}</p>`;
+    <p class="afk-desc">${n ? `${n} selected · ` : 'Pick who to command · '}${cmdN ? `${cmdN} under your orders · ` : ''}up to ${resMax()} come to you at once. Anyone not here warps in within a few seconds. Mine: they bring you what they dig. Build a house: each builds their own ${resHouseOrderN()} × ${resHouseOrderN()} house near you, piece by piece (the house size above, 2 × 2 to 16 × 16). ${H ? `Become roommate: they move into your ${H.N} × ${H.N} house here.` : 'Become roommate: once AFK mode has finished a house in this area.'}</p>`;
   if (focus) { const i = $('#afkResQ'); if (i) { i.focus(); try { i.setSelectionRange(caret, caret); } catch (e) {} } }
 }
 function afkResClick(t) {
@@ -10612,7 +10612,7 @@ function afkResClick(t) {
     for (const c of cs) if (resOrder(c, o)) ok++;
     sfx.chime();
     const nm = cs.length === 1 ? cs[0].name : `${ok} residents`;
-    lootMsg(ok ? `${nm} · ${o === 'follow' ? 'on their way to follow you' : o === 'stay' ? 'will wait right here' : o === 'explore' ? `off to explore ${resAreaName(curArea())}` : o === 'mine' ? 'mining for you around here' : o === 'room' ? 'moving into your house' : 'back to their own lives'}` : o === 'room' ? 'No finished house here yet' : 'Nobody to change', ok ? '#9fe6b0' : '#ff8f86');
+    lootMsg(ok ? `${nm} · ${o === 'follow' ? 'on their way to follow you' : o === 'stay' ? 'will wait right here' : o === 'explore' ? `off to explore ${resAreaName(curArea())}` : o === 'mine' ? 'mining for you around here' : o === 'build' ? `building ${cs.length === 1 ? 'their' : 'their own'} ${resHouseOrderN()} × ${resHouseOrderN()} house${cs.length === 1 ? '' : 's'} near you` : o === 'room' ? 'moving into your house' : 'back to their own lives'}` : o === 'room' ? 'No finished house here yet' : o === 'build' ? (cs.length === 1 ? `${cs[0].name}’s house here is already finished` : 'Their houses here are already finished') : 'Nobody to change', ok ? '#9fe6b0' : '#ff8f86');
     afkResRender(); return true;
   }
   return false;
@@ -10980,7 +10980,7 @@ function afkHouseSiteOk(B) { // level enough, open, and clear of everything that
   for (const m of merchantsHere()) if (m.px != null && rd(m.px, m.pz) < 8) return false;
   for (const b of world.build) if (rd(b.data.x, b.data.z) < 6 + (b.rad > 4 ? b.rad : 0)) return false;
   for (const o of world.placed) if (rd(o.data.x, o.data.z) < 4) return false;
-  for (const [, rb] of resBasesHere()) if (rd(rb.x, rb.z) < 10) return false;
+  for (const [rc, rb] of resBasesHere()) if (rc !== B.own && rd(rb.x, rb.z) < 10 + (rb.h ? rb.h.N * GS / 2 : 0)) return false;
   let lo = 1e9, hi = -1e9;
   for (let x = -half; x <= half + .01; x += st) for (let z = -half; z <= half + .01; z += st) {
     const wx = B.x + x, wz = B.z + z, h = wHeight(wx, wz); lo = Math.min(lo, h); hi = Math.max(hi, h);
@@ -11006,7 +11006,7 @@ function afkFindHouseSite(N, A = AFK.anchor) { // the nearest place a house this
       const ang = (a / k) * Math.PI * 2 + r * .37, cx = A.x + Math.cos(ang) * r, cz = A.z + Math.sin(ang) * r;
       const i0 = Math.round(cx / GS - (N - 1) / 2), j0 = Math.round(cz / GS - (N - 1) / 2), x = (i0 + (N - 1) / 2) * GS, z = (j0 + (N - 1) / 2) * GS;
       const ax = A.x - x, az = A.z - z, d = [0, 1, 2, 3].sort((p, q) => (AFK_DIRS[q][0] * ax + AFK_DIRS[q][1] * az) - (AFK_DIRS[p][0] * ax + AFK_DIRS[p][1] * az))[0];
-      const B = { N, i0, j0, x, z, d }; tries++;
+      const B = { N, i0, j0, x, z, d, own: A.own }; tries++; // (own: a resident planning their house, clear of everyone's but their own)
       if (afkHouseSiteOk(B)) { if (!best) return B; if (!found || B.slope + B.steps * .5 < found.slope + found.steps * .5) found = B; }
     }
   }
@@ -11067,7 +11067,7 @@ function afkHouseTick(B) {
   if (!afkGo(tx, tz, arrive, 'b:' + s.key)) { AFK.sprint = Math.hypot(tx - p.x, tz - p.z) > 16 && ex.sta > 60; AFK.st = `Walking over to build the ${L}`; return true; }
   vel.set(0, vel.y, 0); AFK.st = `Building the ${L}`; afkFace(s.x, s.z);
   if (time - (AFK.placeT || -9) < .45) return true; AFK.placeT = time;
-  const o = { k: s.k, x: s.x, z: s.z, y: s.y, r: s.r || 0, m: B.m }; for (const f of ['w', 'd', 's', 'h', 'fd']) if (s[f]) o[f] = s[f];
+  const o = { k: s.k, x: s.x, z: s.z, y: s.y, r: s.r || 0, m: B.m }; for (const f of ['w', 'd', 's', 'h', 'fd', 'len']) if (s[f]) o[f] = s[f];
   if (WALLISH.has(s.k) && s.k !== 'rail' && pieceShape(o).segs.some(sg => segDist(p.x, p.z, sg) < .55 && p.y < sg[5] - .45 && p.y + 1.7 > sg[4])) { player.position.x -= s.nrm[0] * .6; player.position.z -= s.nrm[1] * .6; return true; } // standing in the way: a step back
   let put = [o];
   if (SWAPPABLE.has(s.k) && (s.s || 1) > 1) { const W = afkWallCells(), miss = buildCells(o).filter(c => !W.has(afkWallKey(c.x, c.z, c.y))); if (miss.length < s.s) put = miss.map(c => ({ k: s.k, x: +c.x.toFixed(2), z: +c.z.toFixed(2), y: s.y, r: s.r || 0, m: B.m })); } // part of this wall is up already (you swapped a section for a door, then took the door down): just the gaps
@@ -33284,7 +33284,7 @@ function updateWorldMode(dt) {
     const fx = p.x + Math.sin(player.rotation.y) * 1.2, fz = p.z + Math.cos(player.rotation.y) * 1.2, U = ex.undo && ex.undo[ex.undo.length - 1], last = U && U.o;
     let bd = 1.9;
     for (const b of world.build) {
-      const o = b.data; if (Math.abs(o.x - p.x) > b.rad + 3 || Math.abs(o.z - p.z) > b.rad + 3) continue;
+      const o = b.data; if (o.own || Math.abs(o.x - p.x) > b.rad + 3 || Math.abs(o.z - p.z) > b.rad + 3) continue; // (a resident's house is theirs)
       let d;
       if (SPECIALS[o.k]) { if (Math.abs(o.y - p.y) > 1.8) continue; d = Math.hypot(o.x - fx, o.z - fz) - .5; }
       else if (b.segs.length && o.k !== 'stairs') { d = 1e9; for (const sg of b.segs) if (p.y + 1.6 > sg[4] && p.y < sg[5]) d = Math.min(d, segDist(fx, fz, sg)); }
@@ -33315,7 +33315,7 @@ function updateWorldMode(dt) {
     for (const t of net) if (Math.hypot(t.x - p.x, t.z - p.z) < 1.6 && (t.y == null || Math.abs(t.y - p.y) < 1.5)) ex.near = { id: 'tele', ref: t, label: t.name };
   }
   if (!ex.near) for (const b of world.build) if (b.data.k === 'furnace' && Math.hypot(b.data.x - p.x, b.data.z - p.z) < 2.3 && Math.abs(b.data.y - p.y) < 1.5) ex.near = { id: 'furnace', ref: b, label: 'Furnace' };
-  if (!ex.near) for (const b of world.build) if (b.data.k === 'bench' && Math.hypot(b.data.x - p.x, b.data.z - p.z) < 2 && Math.abs(b.data.y - p.y) < 1.5) ex.near = { id: 'bench', ref: b, label: 'Crafting table' };
+  if (!ex.near) for (const b of world.build) if (b.data.k === 'bench' && Math.hypot(b.data.x - p.x, b.data.z - p.z) < 2 && Math.abs(b.data.y - p.y) < 1.5) ex.near = { id: 'bench', ref: b.data.own ? null : b, label: 'Crafting table' }; // (a resident's table: you can use it, not take it)
   if (!ex.near && ch1().bed && !ch1().slept2) { const B = ch1().bed; if (Math.hypot(B.x - p.x, B.z - p.z) < 1.9 && Math.abs(B.y - p.y) < 1.5) ex.near = { id: 'bed', label: 'Bed' }; }
   if (!ex.near && SG.rover && !ex.vehicle && SG.rover.parent && Math.hypot(SG.rover.position.x - p.x, SG.rover.position.z - p.z) < 3.6) ex.near = { id: 'srover', label: 'Chompy rover' };
   if (!ex.near && world.rover && !ex.vehicle && world.rover.visible && Math.hypot(world.rover.position.x - p.x, world.rover.position.z - p.z) < 3.4) ex.near = { id: 'rover', label: 'Rover' };
@@ -36484,6 +36484,7 @@ function resChoose(B) {
   else if (pick === 'jet') { T.dur = 1.6; }
   else if (pick === 'hunt') { T.f = resHuntTarget(B); T.dur = 25; if (Math.random() < .5) resSay(B, (RT && resPick(T.f && T.f.boss ? RT.hunt.boss : RT.hunt.base)) || 'Watch out!'); }
   else if (pick === 'craft') { T.dur = 5 + Math.random() * 4; const g = resGear(B.c), next = Object.values(g)[0], S = next && ITEMS[next] && ARMOR_SETS.find(x => x.id === ITEMS[next].set); if (Math.random() < .55) resSay(B, resPick((RT && RT.craft.base) || ['Smelting some {m}.', 'Hammering out a new {p}.']).replace('{m}', S ? ITEMS[S.mat].name.toLowerCase() : 'copper').replace('{p}', next ? PIECE[ITEMS[next].slot || 'chest'][1] : 'helmet')); }
+  else if (pick === 'build' && (T.house = resHouseFor(B.c, resHouseSize(B.c), B.anchor.x, B.anchor.z))) { T.dur = 30 + Math.random() * 30; if (Math.random() < .5) resSay(B, T.house.h.n ? resPick(['back to work on my house', 'one more wall and it’s done', 'my house is coming along']) : resPick(['gonna build myself a house here', 'this spot looks good for a house', 'time to build a proper home'])); }
   else if (pick === 'build') { const b = resBasesOf(B.c)[curArea()], site = b ? { x: b.x, z: b.z } : resBaseSite(B); if (!site) { T.type = 'idle'; T.dur = 2; } else { T.site = site; T.to = resSafeSpot(site.x + 4.5, site.z + 4.5); T.dur = 14 + Math.random() * 8; if (Math.random() < .5) resSay(B, b ? 'working on my base' : 'gonna build myself a camp here'); } }
   B.task = T;
 }
@@ -37049,7 +37050,7 @@ function resStep(B, dt, p) {
       break;
     }
     case 'follow': { const to = { x: p.x - Math.sin(player.rotation.y) * 2.6 + 1.2, z: p.z - Math.cos(player.rotation.y) * 2.6 }; resMoveTo(B, to, dt, dp > 7); if (dp < 3.5) resFace(B, p.x, p.z, dt); if (T.t > T.dur) { B.task = null; B.anchor = { x: B.x, z: B.z }; resSay(B, (RT && resFill(resPick(RT.follow.end), resCtx(B))) || 'Thanks for the company.'); } break; }
-    case 'build': if (!T.at) { if (resMoveTo(B, T.to, dt, true) || T.t > 20) { T.at = true; T.t = 0; } } else { resFace(B, T.site.x, T.site.z, dt); B.em = 'mine'; B.emT = .1; if (Math.random() < dt * 4) emit(T.site.x + (Math.random() - .5) * 4, wHeight(T.site.x, T.site.z) + 1 + Math.random() * 2, T.site.z + (Math.random() - .5) * 4, 0, 1.5, 0, .9, .8, .6, .7); if (T.t > T.dur) { B.task = null; resBuildDone(B, T.site); } } break;
+    case 'build': if (T.house) { resHouseWork(B, T, dt); break; } if (!T.at) { if (resMoveTo(B, T.to, dt, true) || T.t > 20) { T.at = true; T.t = 0; } } else { resFace(B, T.site.x, T.site.z, dt); B.em = 'mine'; B.emT = .1; if (Math.random() < dt * 4) emit(T.site.x + (Math.random() - .5) * 4, wHeight(T.site.x, T.site.z) + 1 + Math.random() * 2, T.site.z + (Math.random() - .5) * 4, 0, 1.5, 0, .9, .8, .6, .7); if (T.t > T.dur) { B.task = null; resBuildDone(B, T.site); } } break;
     case 'craft': B.em = 'mine'; B.emT = .1; if (Math.random() < dt * 5) emit(B.x + Math.sin(B.ry) * .9, B.y + .7, B.z + Math.cos(B.ry) * .9, (Math.random() - .5) * 2, 1.5 + Math.random() * 2, (Math.random() - .5) * 2, 1, .65, .25, .5); if (T.t > T.dur) B.task = null; break;
     case 'hunt': { const f = T.f; if (!f || f.dead || !fauna.list.includes(f) || T.t > T.dur || (DGN.on && T.t > 10 && Math.hypot(f.x - B.x, f.z - B.z) > 6)) { B.task = null; break; }
       const d = Math.hypot(f.x - B.x, f.z - B.z), reach = (f.D.r || 1) + 1.4;
@@ -37204,7 +37205,7 @@ function resUiTick() {
     const sc = clamp(1.25 - d / 50, .6, 1);
     h += `<div class="res-tag ${B.al}" style="left:${x | 0}px;top:${y | 0}px;--s:${sc.toFixed(2)}">${B.sayT > 0 && d < 30 ? `<p>${resClean(B.say).replace(/[<>&]/g, '')}</p>` : ''}<b>${String(B.c.name).replace(/[<>&"]/g, '')}</b><small>LV ${B.lv} · ${SPECIES[B.sp].label}</small></div>`;
   }
-  if (ground && RES.baseG) for (const [id, g] of RES.baseG) { const c = residents.find(o => o.id === id); if (!c) continue; const d = Math.hypot(g.position.x - camera.position.x, g.position.z - camera.position.z); if (d > 55) continue; RES_V.set(g.position.x, g.position.y + 6.5, g.position.z).project(camera); if (RES_V.z > 1) continue; const x = (RES_V.x * .5 + .5) * W, y = (-RES_V.y * .5 + .5) * H; if (x < 0 || x > W || y < 0 || y > H) continue; const e = resEmpOf(id), b = c.bases[curArea()]; h += `<div class="res-tag base ${resAl(c)}" style="left:${x | 0}px;top:${y | 0}px;--s:.8"><b>${reEsc(c.name)}\u2019s ${b.tier >= 3 ? 'fortress' : b.tier === 2 ? 'house' : 'camp'}</b>${e ? `<small>${reEsc(e.name)}</small>` : ''}</div>`; }
+  if (ground && RES.baseG) for (const [id, g] of RES.baseG) { const c = residents.find(o => o.id === id); if (!c) continue; const d = Math.hypot(g.position.x - camera.position.x, g.position.z - camera.position.z); if (d > 55) continue; RES_V.set(g.position.x, g.position.y + 6.5, g.position.z).project(camera); if (RES_V.z > 1) continue; const x = (RES_V.x * .5 + .5) * W, y = (-RES_V.y * .5 + .5) * H; if (x < 0 || x > W || y < 0 || y > H) continue; const e = resEmpOf(id), b = c.bases[curArea()]; h += `<div class="res-tag base ${resAl(c)}" style="left:${x | 0}px;top:${y | 0}px;--s:.8"><b>${reEsc(c.name)}\u2019s ${b.h ? `${b.h.N} \u00d7 ${b.h.N} house${b.tier >= 3 ? '' : ' \u00b7 building'}` : b.tier >= 3 ? 'fortress' : b.tier === 2 ? 'house' : 'camp'}</b>${e ? `<small>${reEsc(e.name)}</small>` : ''}</div>`; }
   if (state === 'space') for (const S of RES.sp) {
     const d = S.pos.distanceTo(SPC.pos); if (d > 5000) continue; RES_V.copy(S.pos).project(camera); if (RES_V.z > 1) continue;
     const x = (RES_V.x * .5 + .5) * W, y = (-RES_V.y * .5 + .5) * H; if (x < 0 || x > W || y < 0 || y > H) continue;
@@ -39442,7 +39443,7 @@ function resStartParty(cs, L) { const until = resNow() + 35 * 60e3; for (const c
 // Explore (they roam this world far and wide), Mine (they dig around here and bring you what they get), Become roommate
 // (they move into a house AFK mode finished for you, and live there), or Let them go (back to their own lives). Orders are
 // kept with the resident (c.cmd) and saved with the game. Someone who isn't here already takes a few seconds to warp in.
-const RES_CMD = { follow: 'FOLLOW ME', stay: 'STAY HERE', explore: 'EXPLORE', mine: 'MINE', room: 'BECOME ROOMMATE', free: 'LET THEM GO' };
+const RES_CMD = { follow: 'FOLLOW ME', stay: 'STAY HERE', explore: 'EXPLORE', mine: 'MINE', build: 'BUILD A HOUSE', room: 'BECOME ROOMMATE', free: 'LET THEM GO' };
 const RES_CMD_LINES = {
   follow: { ok: { hero: ['On my way to you, {you}!', 'Right behind you. Where are we headed?', 'You lead, I follow.'], neutral: ['Sure, I’ll tag along.', 'Coming. Don’t walk too fast.', 'Fine by me. Lead on.'], villain: ['Tch. Fine, I’ll follow. For now.', 'Lead on. Don’t make me regret it.', 'I go where the loot goes. Lead.'] },
     arrive: { hero: ['Here I am, {you}! Lead the way.', 'Made it! Right beside you.'], neutral: ['Here. Where to?', 'Warped in. What’s the plan?'], villain: ['I’m here. This had better be worth it.', 'You called. I came. Move.'] } },
@@ -39453,6 +39454,10 @@ const RES_CMD_LINES = {
     roam: { hero: ['Found a great view over here!', 'This place is amazing.', 'Nothing dangerous this way, {you}.'], neutral: ['Huh. Interesting spot.', 'Still exploring.', 'Nothing much this way.'], villain: ['Nothing worth stealing here.', 'Boring. Moving on.', 'I own this hill now.'] } },
   mine: { ok: { hero: ['I’ll dig up what you need, {you}!', 'Mining for you. I’ll send it your way.'], neutral: ['Sure, I’ll dig.', 'Mining. You’ll get what I find.'], villain: ['I dig, you pay me back. Someday.', 'Fine. Mining. Don’t get used to it.'] },
     arrive: { hero: ['Pickaxe ready!'], neutral: ['Right, where’s the rock?'], villain: ['Let’s get this over with.'] } },
+  build: { ok: { hero: ['A house of my own? On it, {you}!', 'I’ll build right next to you. Neighbours!'], neutral: ['Sure, I could use a roof.', 'Building. Hand me that hammer.'], villain: ['A house? I’ll build a better one than yours.', 'Fine. My house will be the best on the block.'] },
+    arrive: { hero: ['Right, where shall I build?'], neutral: ['Here’s good. Let’s build.'], villain: ['This plot is mine now.'] },
+    done: { hero: ['My house is finished! Come and visit, {you}!', 'Done! The door’s always open for you.'], neutral: ['House is done. Not bad, if I say so myself.', 'Finished. Roof and all.'], villain: ['Done. Admire it from outside.', 'Finished. Better than yours, obviously.'] },
+    already: { hero: ['My house here is already done! Come see it.'], neutral: ['Already got a house here.'], villain: ['I already have a house here. Keep up.'] } },
   room: { ok: { hero: ['Your house? I’d love to! Thank you, {you}!', 'Roommates! I’ll keep the place tidy.'], neutral: ['A roof over my head? Sure.', 'Roommates it is. I call the good corner.'], villain: ['Free rent? I accept.', 'Fine. But the biggest room is mine.'] },
     arrive: { hero: ['Home sweet home!'], neutral: ['Nice place you’ve got.'], villain: ['My new lair. I mean, our house.'] },
     home: { hero: ['Welcome home, {you}!', 'I made the place cosy.', 'It’s nice to have a home.', 'I swept the floor. Again.'], neutral: ['Home again.', 'Quiet day in.', 'Nice and dry in here.'], villain: ['Don’t touch my stuff.', 'This house needs more spikes.', 'I’ve claimed the stairs.'] } },
@@ -39463,7 +39468,7 @@ const resAreaName = A => !A ? 'somewhere' : A.startsWith('pl:') ? ((bodyById(A.s
 function resCmdLabel(c) {
   const m = c.cmd; if (resNow() < (m.arr || 0)) return 'on their way to you';
   const where = resAreaName(m.A);
-  return m.o === 'follow' ? 'following you' : m.o === 'stay' ? `waiting where you left them, in ${where}` : m.o === 'explore' ? `exploring ${where} for you` : m.o === 'mine' ? `mining on ${where} for you` : m.o === 'room' ? `living in your ${m.h ? `${m.h.N} × ${m.h.N} ` : ''}house in ${where}` : 'somewhere out there';
+  return m.o === 'follow' ? 'following you' : m.o === 'stay' ? `waiting where you left them, in ${where}` : m.o === 'explore' ? `exploring ${where} for you` : m.o === 'mine' ? `mining on ${where} for you` : m.o === 'room' ? `living in your ${m.h ? `${m.h.N} × ${m.h.N} ` : ''}house in ${where}` : m.o === 'build' ? `building their ${m.N} × ${m.N} house in ${where}` : 'somewhere out there';
 }
 function resCmdTravel(c, now) { // where your orders have them, for the galaxy map, space and everything else that asks
   const m = c.cmd; let b = null;
@@ -39484,6 +39489,7 @@ function resCmdSpawn(c) {
   const m = c.cmd; if (!m || resNow() < (m.arr || 0)) return null;
   if (m.o === 'room' && m.h && m.A === curArea()) return resHouseSpot(m.h);
   if (m.o === 'stay' && m.A === curArea()) return { x: m.x + (Math.random() - .5) * 2, z: m.z + (Math.random() - .5) * 2 };
+  if (m.o === 'build' && m.A === curArea()) { const b = resBasesOf(c)[m.A], H = b && b.h; return H ? resHouseStand(H, H) : resSafeSpot(m.x + 3, m.z + 3); }
   if ((m.o === 'explore' || m.o === 'mine') && m.A === curArea()) { const a = Math.random() * 6.28, r = 6 + Math.random() * 14; return resSafeSpot(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r); }
   return null; // following you: they turn up near you, as anyone does
 }
@@ -39495,7 +39501,9 @@ function resOrder(c, o) { // give one resident an order (from AFK mode). false i
     return true;
   }
   const H = o === 'room' ? resHouseHere() : null; if (o === 'room' && !H) return false;
+  if (o === 'build') { const b = resBasesOf(c)[A]; if (b && b.h && b.tier >= 3) { if (B && B.ready) resSay(B, resCmdLine('build', B, 'already')); else { const f = { c, al: resAl(c) }; RES.log.push({ who: c.name, al: f.al, text: resVoice(c, resNorm(resCmdLine('build', f, 'already'))), t: time }); try { resChatRender(); } catch (e) {} } return false; } }
   const here = !!(B && B.ready && !B.leaving), cmd = { o, A, x: +p.x.toFixed(2), z: +p.z.toFixed(2), at: resNow(), arr: here ? 0 : resNow() + (6 + Math.random() * 12) * 1000 };
+  if (o === 'build') cmd.N = resHouseOrderN();
   if (H) { cmd.h = { x: H.x, z: H.z, N: H.N, d: H.d || 0, y: H.y }; cmd.x = H.x; cmd.z = H.z; }
   c.cmd = cmd; if (here) cmd.said = cmd.at; saveRoster(); RES.chk = 0;
   if (B) { if (B.partner) resEndPair(B); B.leaving = false; B.task = null; if (here) resSay(B, resCmdLine(o, B, 'ok')); else resCmdChat(c, o); }
@@ -39518,6 +39526,14 @@ function resCmdChoose(B) {
     if (!ns.length) { const a = Math.random() * 6.28, d = 8 + Math.random() * 30; B.task = { type: 'wander', to: resSafeSpot(m.x + Math.cos(a) * d, m.z + Math.sin(a) * d), t: 0 }; return true; }
     const n = ns.sort((u, v) => Math.hypot(u.x - B.x, u.z - B.z) - Math.hypot(v.x - B.x, v.z - B.z))[Math.floor(Math.random() * Math.min(3, ns.length))], dd = Math.max(1, Math.hypot(B.x - n.x, B.z - n.z));
     B.task = { type: 'mine', node: n, to: { x: n.x + (B.x - n.x) / dd * (n.r + .8), z: n.z + (B.z - n.z) / dd * (n.r + .8) }, t: 0, dur: 6 + Math.random() * 5, forYou: true }; return true;
+  }
+  if (m.o === 'build') { // their own house, near where you told them
+    if (m.A !== curArea()) return false;
+    if (m.failT && time - m.failT < 20 && time > m.failT) { B.task = { type: 'idle', t: 0, dur: 4 }; return true; } // (looked for a spot not long ago)
+    const b = resHouseFor(B.c, m.N, m.x, m.z, true);
+    if (!b) { m.failT = time; B.task = { type: 'idle', t: 0, dur: 4 }; if (!m.noSite) { m.noSite = 1; resSay(B, 'can’t find a flat enough spot around here…'); } return true; }
+    if (b.tier >= 3) { resHouseFinished(B.c, b, B); return true; }
+    B.task = { type: 'build', t: 0, house: b, dur: 60 }; return true;
   }
   if (m.o === 'room' && m.h) {
     const H = m.h; if (!resInHouse(H, B.x, B.z)) { const q = resHouseSpot(H); B.x = q.x; B.z = q.z; } // (home: always inside)
@@ -40566,7 +40582,7 @@ function rpTyped(B, raw) {
 const RES_BASE_MAX = 3;
 const resBasesOf = c => c.bases || (c.bases = {});
 // how much they feel like building right now: nothing once their base here is a fortress, or they already have three elsewhere
-function resBuildWant(B) { if (ex.mode !== 'world') return 0; const bs = resBasesOf(B.c), b = bs[curArea()]; if (b && b.tier >= 3) return 0; if (!b && Object.keys(bs).length >= RES_BASE_MAX) return 0; return resEmpOf(B.id) ? 1 : .5; }
+function resBuildWant(B) { if (ex.mode !== 'world') return 0; const bs = resBasesOf(B.c), b = bs[curArea()]; if (b && b.h) return b.tier >= 3 ? 0 : resEmpOf(B.id) ? 1.6 : 1.1; if (b && b.tier >= 3 && b.noH) return 0; if (!b && Object.keys(bs).length >= RES_BASE_MAX) return 0; return resEmpOf(B.id) ? 1 : .5; } // (a house going up: keen to get on with it)
 // every base in this area, cached (500 residents: don't scan them all for every collision check)
 const RBX = { A: null, src: null, n: -1, at: 0, list: [] };
 function resBasesHere() {
@@ -40577,7 +40593,7 @@ function resBasesHere() {
 const resBasesDirty = () => { RBX.at = 0; };
 function resBaseBlocked(x, z) { // walls are solid for you too
   if (!residents.length || ex.mode !== 'world') return false;
-  for (const [, b] of resBasesHere()) if ((x - b.x) ** 2 + (z - b.z) ** 2 < (b.tier >= 3 ? 16 : 12)) return true;
+  for (const [, b] of resBasesHere()) if (!b.h && (x - b.x) ** 2 + (z - b.z) ** 2 < (b.tier >= 3 ? 16 : 12)) return true; // (a real house is solid piece by piece)
   return false;
 }
 function resBaseSiteOk(x, z) {
@@ -40594,6 +40610,7 @@ function resBaseSite(B) {
 }
 function resBaseMesh(c, b) {
   const al = resAl(c), e = resEmpOf(c.id), g = new THREE.Group();
+  if (b.h) { g.position.set(b.h.x, b.h.y, b.h.z); g.userData.key = `${c.id}|${b.tier}|${!!e}`; return g; } // a real house: its pieces are built (resHouseSync); this only carries the name over it
   const M = (col, o) => new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: .85, metalness: .05 }, o || {}));
   const [main, trim] = al === 'hero' ? [0x8a6a48, 0x6fd6ff] : al === 'villain' ? [0x24202a, 0xff5a6a] : [0x8c8a84, 0xe8d27a];
   const mw = M(main), mt = M(trim, { emissive: trim, emissiveIntensity: .25 }), box = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || mw); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
@@ -40633,6 +40650,7 @@ function resBaseSync() {
   if (want.size) resUi(); // their labels need the overlay even when nobody is around to talk
   for (const [id, [c, b]] of want) if (!RES.baseG.has(id)) { const g = resBaseMesh(c, b); g.userData.area = A; wScene.add(g); RES.baseG.set(id, g); }
   for (const g of RES.baseG.values()) if (g.userData.flag) g.userData.flag.rotation.y = Math.sin(time * 2) * .25;
+  try { resHouseSync(); } catch (e) { console.error(e); }
 }
 function resBuildDone(B, site) {
   const A = curArea(), bs = resBasesOf(B.c), b = bs[A];
@@ -40641,6 +40659,98 @@ function resBuildDone(B, site) {
   saveRoster(); resBasesDirty(); RES.baseSyncT = 0; resBaseSync();
   const tier = bs[A].tier, line = tier === 1 ? resPick(['camp’s up! not much, but it’s mine', 'built a little camp over here', 'home sweet... two walls']) : tier === 2 ? resPick(['my house is finished!', 'roof’s on, come visit', 'finally, four walls and a door']) : resPick(['the tower is DONE', 'fortified and flying my colours', 'let them come. my base is ready']);
   resSay(B, resVoice(B.c, line));
+}
+
+// ---- residents build real houses: the same floors, walls, doors, windows, stairs and roofs you build, one piece at a time ----
+// A house is planned like AFK mode's (resHouseSteps borrows its planner) and lives on the resident's base for that area (b.h).
+// Its pieces go into the world only for the houses nearest you (they're solid, their doors open, you can walk in), never into
+// your save: they're the resident's. While the resident is away it still goes up, a piece every RH_OFF.
+const RH_MAT = { hero: 'wood', villain: 'obsidian', neutral: 'stone' }, RH_OFF = 40e3, RH_PIECE_T = 1.6;
+const RHS = new WeakMap(), RHM = new Map();
+const resHouseSize = c => { const lv = resLevel(c); return resEmpOf(c.id) || lv >= 60 ? 8 : lv >= 25 ? 4 : 2; }; // the stronger, the bigger
+const resHouseOrderN = () => Math.max(2, Math.min(16, +AFK.opt.size || 2));
+function resHouseSteps(H) {
+  let S = RHS.get(H); if (S) return S;
+  const k0 = AFKHC.k, s0 = AFKHC.steps; // (AFK mode keeps its own plan cached)
+  S = afkHouseSteps({ N: H.N, i0: H.i0, j0: H.j0, x: H.x, z: H.z, d: H.d, y: H.y, steps: H.steps, m: H.m }).filter(s => s.k !== 'tele').map((s, i) => [s, i]).sort((a, b) => a[0].ph - b[0].ph || a[1] - b[1]).map(a => a[0]);
+  AFKHC.k = k0; AFKHC.steps = s0; RHS.set(H, S); return S;
+}
+function resHousePlan(c, N, x, z) { // somewhere this size fits near (x, z)
+  const site = afkFindHouseSite(N, { x, z, own: c }); if (!site) return null;
+  return { N, i0: site.i0, j0: site.j0, x: site.x, z: site.z, d: site.d, y: site.y, steps: site.steps || 0, m: RH_MAT[resAl(c)] || 'stone', n: 0, at: resNow() };
+}
+function resHouseFor(c, N, x, z, ordered) { // their house in this area: the one going up, a new one, or their old camp rebuilt as a house. null if there's nowhere to put it
+  if (ex.mode !== 'world') return null;
+  const A = curArea(), bs = resBasesOf(c), b = bs[A];
+  if (b && b.h) return b;
+  if (!b && !ordered && Object.keys(bs).length >= RES_BASE_MAX) return null;
+  if (b && b.noH && !ordered) return null;
+  if (b) delete bs[A]; resBasesDirty(); // (out of the way of its own site check)
+  const H = resHousePlan(c, b && !ordered ? Math.max(N, b.tier >= 3 ? 4 : 2) : N, b && !ordered ? b.x : x, b && !ordered ? b.z : z);
+  if (!H) { if (b) { b.noH = 1; bs[A] = b; resBasesDirty(); } return null; } // (nowhere: the old camp stays as it was)
+  bs[A] = { x: H.x, z: H.z, ry: 0, tier: 1, at: resNow(), h: H };
+  saveRoster(); resBasesDirty(); RES.baseSyncT = 0; return bs[A];
+}
+function resHouseStand(H, s) { // where to stand to build a piece: just outside the house, nearest it
+  const in0 = H.N * GS / 2, out = in0 + 1.7, dx = s.x - H.x, dz = s.z - H.z; let x = s.x, z = s.z;
+  if (Math.abs(dx) <= in0 + .01 && Math.abs(dz) <= in0 + .01) { if (Math.abs(dx) > Math.abs(dz)) x = H.x + Math.sign(dx || 1) * out; else z = H.z + Math.sign(dz || 1) * out; }
+  else { const l = Math.hypot(dx, dz) || 1; x += dx / l * 1.7; z += dz / l * 1.7; }
+  return resSafeSpot(x, z);
+}
+function resHousePiece(c, H, s) { // one piece into the world
+  const o = { k: s.k, x: s.x, z: s.z, y: s.y, r: s.r || 0, m: SPECIALS[s.k] ? undefined : H.m, own: c.id };
+  for (const f of ['w', 'd', 's', 'h', 'fd', 'len']) if (s[f]) o[f] = s[f];
+  if (SPECIALS[s.k]) { o.y = +wHeight(s.x, s.z).toFixed(2); o.r = s.face ? Math.atan2(s.face[0], s.face[1]) : 0; delete o.m; }
+  addBuild(o); return world.build[world.build.length - 1];
+}
+function resHouseCatchUp(c, b) { // away, it still goes up: a piece every RH_OFF
+  const H = b.h, S = resHouseSteps(H); if (b.tier >= 3 || H.n >= S.length) { if (b.tier < 3) resHouseFinished(c, b, null); return; }
+  const B = RES.bots.find(o => o.c === c); if (B && B.ready && B.task && B.task.house === b) { H.at = resNow(); return; } // (they're at it right now)
+  const k = Math.floor((resNow() - (H.at || resNow())) / RH_OFF); if (k > 0) { H.n = Math.min(S.length, H.n + k); H.at += k * RH_OFF; if (H.n >= S.length) resHouseFinished(c, b, null); }
+}
+function resHouseFinished(c, b, B) {
+  if (b.tier >= 3) { if (c.cmd && c.cmd.o === 'build' && c.cmd.A === curArea()) { delete c.cmd; RES.chk = 0; } return; }
+  b.tier = 3; b.h.n = resHouseSteps(b.h).length; saveRoster(); resBasesDirty(); RES.baseSyncT = 0;
+  const ord = c.cmd && c.cmd.o === 'build'; if (ord) { delete c.cmd; RES.chk = 0; }
+  const f = B || { c, al: resAl(c) }, line = resCmdLine('build', f, 'done');
+  if (B && B.ready) { resSay(B, line); B.em = 'cheer'; B.emT = 3; } else { RES.log.push({ who: c.name, al: f.al, text: resVoice(c, resNorm(line)), t: time }); if (RES.log.length > 30) RES.log.shift(); try { resChatRender(); } catch (e) {} }
+  if (ord || (B && Math.hypot(B.x - player.position.x, B.z - player.position.z) < 60)) lootMsg(`${c.name} finished their ${b.h.N} × ${b.h.N} house`, '#9fe6b0');
+}
+function resHouseWork(B, T, dt) { // building: walk round to the next piece, hammer at it, and it's up
+  const b = T.house, H = b.h; if (!H || resBasesOf(B.c)[curArea()] !== b) { B.task = null; return; }
+  const S = resHouseSteps(H); if (H.n >= S.length) { B.task = null; resHouseFinished(B.c, b, B); return; }
+  const s = S[H.n];
+  if (T.sk !== H.n) { T.sk = H.n; T.st = resHouseStand(H, s); T.at = false; T.tt = 0; T.pt = 0; }
+  if (!T.at) { T.tt += dt; const d = Math.hypot(T.st.x - B.x, T.st.z - B.z); if (resMoveTo(B, T.st, dt, d > 8) || T.tt > 12) { if (T.tt > 12 && d > 6) { B.x = T.st.x; B.z = T.st.z; } T.at = true; } } // (can't get there: they're there)
+  else {
+    resFace(B, s.x, s.z, dt); B.em = 'mine'; B.emT = .1; T.pt += dt;
+    if (Math.random() < dt * 5) emit(s.x + (Math.random() - .5) * 2, (s.y != null ? s.y : wHeight(s.x, s.z)) + .5 + Math.random() * 2, s.z + (Math.random() - .5) * 2, 0, 1.2, 0, .9, .8, .6, .6);
+    if (T.pt > RH_PIECE_T) {
+      H.n++; H.at = resNow(); T.sk = -1; RES.baseSyncT = 0;
+      if (Math.hypot(s.x - player.position.x, s.z - player.position.z) < 30) sfx.thud();
+      if ((B.hsave = (B.hsave || 0) + 1) % 6 === 0) saveRoster();
+      if (H.n >= S.length) { B.task = null; resHouseFinished(B.c, b, B); return; }
+    }
+  }
+  B.y = groundAt(B.x, B.z, B.y + 1.5);
+  if (T.t > T.dur) { B.task = null; saveRoster(); }
+}
+function resHouseSync() { // the nearest houses' pieces in the world, up to as far as each has got
+  const A = ex.mode === 'world' && curArea() !== 'europe' ? curArea() : null, p = player.position, K = document.body.classList.contains('touch') ? 4 : 8, want = new Map();
+  if (A) for (const [c, b] of resBasesHere().filter(([, b]) => b.h).map(([c, b]) => [c, b, (b.x - p.x) ** 2 + (b.z - p.z) ** 2]).filter(a => a[2] < 220 * 220).sort((u, v) => u[2] - v[2]).slice(0, K)) want.set(c.id, [c, b]);
+  const drop = new Set(); let ch = false;
+  for (const [id, M] of RHM) {
+    const w = want.get(id), gone = M.list.length && (!world.build.includes(M.list[0]) || !world.build.includes(M.list[M.list.length - 1])); // (the area's pieces were rebuilt: put them back)
+    if (!w || M.A !== A || M.H !== w[1].h || gone || M.n > w[1].h.n) { for (const e of M.list) { drop.add(e); world.buildGroup.remove(e.mesh); } RHM.delete(id); ch = true; }
+  }
+  if (drop.size) world.build = world.build.filter(e => !drop.has(e));
+  for (const [id, [c, b]] of want) {
+    const H = b.h; resHouseCatchUp(c, b);
+    let M = RHM.get(id); if (!M) { M = { A, H, n: 0, list: [] }; RHM.set(id, M); }
+    const S = resHouseSteps(H), n = Math.min(H.n, S.length);
+    while (M.n < n) { M.list.push(resHousePiece(c, H, S[M.n])); M.n++; ch = true; }
+  }
+  if (ch) world.buildV = (world.buildV || 0) + 1;
 }
 
 /* ============ loop ============ */
