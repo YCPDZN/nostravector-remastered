@@ -4539,3 +4539,11 @@ Tested in a headless browser on the Chapter V Terran Empire save:
 - **Plazith Rim:** the Plazith Rim still worked alongside it.
 
 No errors from the feature. The one error during the test came from the test itself: it jumped the ship to M31* without loading that system.
+
+## Who holds the worlds round the black holes
+The black holes at the hearts of the other galaxies (M31* in Andromeda, LMC*, SMC*, Triangulum, Chimaera and Cyrannus) each have two worlds, and their system panel said "no one has ever claimed them", even once someone had. Now it says how things stand:
+- **Never held:** unchanged ("Two worlds circle it, and no one has ever claimed them.").
+- **Held:** it names who holds each world, for example "Two worlds circle it, far out: Alt-Zerry, held by the Terran Empire; and Alt-Zerry II, a gas giant no one can land on." A world of yours reads "which is yours".
+- **Lost again:** "…and no one holds them now." The save remembers which of these systems have ever had a world held.
+
+Tested in a headless browser: M31* before and after the Terran Empire took Alt-Zerry, and after it lost it again; LMC* with Nubecula as your colony; and Cyrannus, never touched. No errors.

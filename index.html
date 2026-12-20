@@ -25057,6 +25057,26 @@ function galClose(silent) {
   GAL.open = false; GAL.ptrs.clear(); const el = $('#galMap'); if (el) el.classList.add('hidden');
   if (!silent && SPC.on) $('#spaceHud').classList.remove('hidden'); clock.getDelta();
 }
+/* ---- the black holes at the hearts of the other galaxies (M31*, LMC*, SMC*, Triangulum, Chimaera, Cyrannus): each has two worlds,
+   "and no one has ever claimed them". Once someone does (a resident empire, or you), the panel says who holds which; if they're all
+   lost again, "no one holds them now". resEmp.coreHeld remembers which systems' worlds have ever been held. ---- */
+const CORE_NEVER = /(Two worlds circle it(?:, far out)?), and no one has ever claimed them\./;
+const CORE_IDS = ['m31', 'lmc', 'smc', 'tri', 'chi', 'cyr'];
+function coreHolder(P) { // who holds this world: 'you', an empire's name, or null
+  const Dc = (wanderer && wanderer.dip && wanderer.dip.col) || {}; if (Dc[P.id]) return 'you';
+  const h = typeof resHeldBy === 'function' ? resHeldBy(P.id) : null; return h ? h.name : null;
+}
+function coreHeldTick() { // note the core systems whose worlds have been held (the panel stops saying "no one has ever claimed them")
+  for (const id of CORE_IDS) { const S = sysById(id); if (!S || S.id !== id || (resEmp.coreHeld || {})[id]) continue; if (S.bodies.some(P => coreHolder(P))) (resEmp.coreHeld = resEmp.coreHeld || {})[id] = true; }
+}
+function sysDescNow(S) { // a system's description, as things stand
+  const d = S && S.desc; if (!d || !CORE_NEVER.test(d)) return d;
+  const ws = S.bodies.filter(P => !P.minor && P.kind !== 'station'), held = ws.map(P => [P, coreHolder(P)]);
+  if (!held.some(x => x[1])) return (resEmp.coreHeld || {})[S.id] ? d.replace(CORE_NEVER, '$1, and no one holds them now.') : d;
+  (resEmp.coreHeld = resEmp.coreHeld || {})[S.id] = true;
+  const one = ([P, h]) => `${ccEsc(P.name)}, ${h === 'you' ? 'which is yours' : h ? `held by ${ccEsc(h.replace(/^The /, 'the '))}` : P.land ? 'still unclaimed' : 'a gas giant no one can land on'}`;
+  return d.replace(CORE_NEVER, `$1: ${held.map(one).join('; and ')}.`);
+}
 function galPanel() {
   const S = sysById(GAL.sel), here = S.id === SPC.sys, n = have('warpcell'), W3 = wanderer.ch3 || {}, seen = (W3.visited || []).includes(S.id);
   const cost = warpCost(curSys(), S);
@@ -25073,7 +25093,7 @@ function galPanel() {
   else btn = `<button class="btn gp-warp" data-warp="${S.id}"><span>Warp · ${cellsTxt(cost)} (${n - cost} left after)</span></button>`;
   const qHere = Object.entries((wanderer.sq || {}).act || {}).filter(([id, A]) => sqById(id) && sqSysOf(sqById(id), A) === S.id).map(([id]) => sqById(id).t);
   const LS = (lairsAll().bySys.get(S.id) || []).filter(lairOpen), spH = LS.length ? `<div class="gp-sub" style="color:#d8c8ff">◆ Native species: the ${natSp(S).name} · ${LS.length} lair${LS.length === 1 ? '' : 's'} (lv ${Math.min(...LS.map(L => L.lv))}–${Math.max(...LS.map(L => L.lv))}) · ${LS.filter(lairCleared).length} cleared${(n => n ? ` · residents cleared ${n}` : '')(LS.filter(L => resGuild.dun && resGuild.dun.cleared && resGuild.dun.cleared[L.id]).length)}</div>` : '';
-  $('#galPanel').innerHTML = `${resGalHere(S)}${spH}${qHere.length ? `<div class="gp-sub" style="color:#ffd36a">◆ Side quest: ${qHere.join(' · ')}</div>` : ''}<h3>${S.name.toUpperCase()}</h3><div class="gp-sub">${S.star.type} · ${S.faction}${here ? '' : ` · ${galDist(curSys(), S).toLocaleString()} ly · ${inRange(curSys(), S) ? cellsTxt(cost) : 'out of range'}`}${seen ? ' · visited' : ''}</div><p>${S.desc}</p>
+  $('#galPanel').innerHTML = `${resGalHere(S)}${spH}${qHere.length ? `<div class="gp-sub" style="color:#ffd36a">◆ Side quest: ${qHere.join(' · ')}</div>` : ''}<h3>${S.name.toUpperCase()}</h3><div class="gp-sub">${S.star.type} · ${S.faction}${here ? '' : ` · ${galDist(curSys(), S).toLocaleString()} ly · ${inRange(curSys(), S) ? cellsTxt(cost) : 'out of range'}`}${seen ? ' · visited' : ''}</div><p>${sysDescNow(S)}</p>
     <ul>${S.bodies.filter(P => !P.minor).map(P => { const m = S.bodies.filter(Q => Q.minor && Q.parent === P.id).length; return `<li><span>${P.name}</span><small>${P.faction.split(' · ')[0]} · ${kind(P)}${m ? ` · +${m} smaller moon${m === 1 ? '' : 's'}` : ''}</small></li>`; }).join('')}</ul><div class="gp-act">${btn}</div>`;
   if (galRenOn()) { const pn = $('#galPanel'); pn.innerHTML = rimTx(pn.innerHTML); } // the Milky Way or Andromeda, renamed
   $('#galPanel').classList.remove('hidden');
@@ -38349,6 +38369,7 @@ function resEmpTick(dt) {
   try { ywTick(E); } catch (e) { console.error(e); } // and your own wars with them
   try { rdepTick(E, now); } catch (e) { console.error(e); } // and the deputies they appoint for them
   try { resStoryWars(E, es); } catch (e) { console.error(e); } // and resident empires against the story factions
+  try { coreHeldTick(); } catch (e) { console.error(e); } // the worlds round the other galaxies' black holes: has anyone held them yet?
   if (state === 'space' || GAL.open) { applyChapterFactions(); if (GAL.open && GAL.sel) galPanel(); } // the galaxy map follows who holds what
 }
 
