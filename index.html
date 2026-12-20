@@ -40340,7 +40340,7 @@ function prisonEscape() { // out, and the hunt picks up where it left off (and t
 // ---- where the crowds are ----
 const HUMCOLS = [[0x3a4a6a, 0xe8dcc6], [0x6a3a2a, 0xf0e0c0], [0x2a5a4a, 0xd8d0c0], [0x5a5a62, 0xffd08a], [0x8a2a3a, 0xe8dcc6], [0x2b2f36, 0x6fe2ff], [0xc9a24a, 0x2b2f36], [0x7a5a9a, 0xf0e0c0]];
 function crowdCity(C, g, aw) { // the capitals named for it get a real crowd (humans among the locals); the rest keep their strollers
-  const K = C.K, id = world.planet.P.id, ppl = npcPeopleAt('pl:' + id); if (!ppl.length) return false; // everyone who lives here, or is visiting (Carax's Grek live in Malana from Chapter IV)
+  const K = C.K, id = world.planet.P.id, ppl = npcPeopleAt('pl:' + id); if (!ppl.length) return false; // everyone who lives here, or is visiting (Carax's Grek are in Malana for Chapter IV, and back in Chapter V)
   const F = CITY_FOLK[K.style]; if (!F) return false; const phone = lawPhone(), big = K.R > 200, sx = C.cx, sz = C.cz, canal = K.style === 'imperial' ? 5.5 : 0;
   const spot = () => { for (let i = 0; i < 8; i++) { const r = Math.random(); let x, z;
     if (r < .45) { const a = Math.random() * 6.28, rr = K.plaza + 1.5 + Math.random() * 5; x = sx + Math.cos(a) * rr; z = sz + Math.sin(a) * rr; }
@@ -40671,6 +40671,19 @@ const NPC_JOBS = {
   taredesiban: ['an armour engraver', 'a senate clerk', 'a starship navigator', 'a scholar of Archamus', 'a herald of the Republic', 'a smith’s apprentice', 'an ambassador’s aide', 'a lute player'],
   oilkoumene: ['an exile scholar', 'a star-reader', 'a collector of lost empires', 'a silent pilgrim', 'a keeper of old oaths', 'an emissary without an empire', 'a breeder of void-moths', 'a hermit philosopher']
 };
+// who can fall for whom: a man and a woman, or someone non-binary (the middle ground) and a man or a woman. No same-sex couples.
+const npcLoveOk = (a, b) => (a === 'male' && b === 'female') || (a === 'female' && b === 'male') || (a === 'nb' && (b === 'male' || b === 'female')) || (b === 'nb' && (a === 'male' || a === 'female'));
+const NPC_ORI = { // who each person is drawn to (one pick each, so the rest of a cast made from a seed doesn't change)
+  male: [['female', 'nb'], ['female', 'nb'], ['female'], ['female'], ['female', 'nb'], ['female'], ['female', 'nb']],
+  female: [['male', 'nb'], ['male', 'nb'], ['male'], ['male'], ['male', 'nb'], ['male'], ['male', 'nb']],
+  nb: [['male', 'female'], ['male', 'female'], ['male'], ['female'], ['male', 'female'], ['male'], ['female']]
+};
+function npcLoveFix(L) { // the same rule for people made before it: attraction, couples, and your own romances
+  const by = new Map(L.map(n => [n.id, n]));
+  for (const n of L) { const o = (n.ori || []).filter(i => npcLoveOk(n.identity, i)); n.ori = o.length ? o : [...(NPC_ORI[n.identity] || NPC_ORI.nb)[0]]; }
+  for (const n of L) { const p = n.ties && by.get(n.ties.partner); if (p && !npcLoveOk(n.identity, p.identity)) { n.ties.partner = null; if (p.ties.partner === n.id) p.ties.partner = null; } }
+  const R = wanderer.rel; if (R) for (const n of L) { const r = R[n.id]; if (r && r.ro > 0 && !npcLoveOk(wanderer.identity || 'nb', n.identity)) r.ro = 0; } // (a romance becomes a friendship)
+}
 const NPC_AGE = { human: [21, 78], chompy: [40, 640], erisian: [24, 170], grek: [22, 130], taredesiban: [30, 420], oilkoumene: [600, 9000] };
 const NPC_BEARD = { human: false, chompy: true, erisian: false, grek: true, taredesiban: true, oilkoumene: false };
 function npcHomeArea(sp, r) { // where they live: mostly their people's homeworld, some out in the wider galaxy
@@ -40688,7 +40701,7 @@ function npcGen(seed) {
     const n = { id: `npc${sp.slice(0, 3)}${i}`, npc: true, name, species: sp, identity: idn, age: Math.round(a0 + Math.pow(r(), 1.6) * (a1 - a0)), job: pk(NPC_JOBS[sp]), home: npcHomeArea(sp, r), align: { p: al },
       skin: Math.floor(r() * (sp === 'human' ? 6 : 4)), hairColor: Math.floor(r() * 6), suit: Math.floor(r() * 8), accent: Math.floor(r() * 8), beard: NPC_BEARD[sp] && idn !== 'female' && r() < .6, hair: sp === 'human' ? pk(['crop', 'bob', 'long', 'ponytail', 'bun', 'curls', 'buzz', 'theirs']) : r() < .8 ? 'long' : 'none',
       outfit: sp === 'human' ? pk(['suit', 'suit', 'ranger', 'strider']) : undefined, face: sp === 'human' ? pk(FACES.map(f => f[0])) : undefined, design: 'standard', visor: 'smoke',
-      ori: pk([['male', 'female', 'nb'], ['male', 'female', 'nb'], ['female', 'nb'], ['male', 'nb'], ['male'], ['female'], ['female', 'male']]), ties: { friends: [], rival: null, partner: null } };
+      ori: pk(NPC_ORI[idn] || NPC_ORI.nb), ties: { friends: [], rival: null, partner: null } };
     list.push(n);
   }
   // their own web: partners (both drawn to each other, often in the same place), two friends each, and one rival
@@ -40704,7 +40717,7 @@ function npcAll() { // this playthrough's people: the save's old cast (if it has
   const X = wanderer.npcX || NPCC.nox, key = `${gk}|${wanderer.id}|${Object.keys(X).length}`;
   if (NPCC.key === key && NPCC.X === X) return NPCC.list;
   for (const n of NPCC.gen) { const x = X[n.id]; n.gone = !!(x && x.gone); if (x && x.bio) n.bio = x.bio; else delete n.bio; }
-  NPCC.list = [...(legacy || []), ...NPCC.gen.filter(n => !n.gone)]; NPCC.by = new Map(NPCC.list.map(n => [n.id, n])); NPCC.key = key; NPCC.X = X;
+  NPCC.list = [...(legacy || []), ...NPCC.gen.filter(n => !n.gone)]; npcLoveFix(NPCC.list); NPCC.by = new Map(NPCC.list.map(n => [n.id, n])); NPCC.key = key; NPCC.X = X;
   return NPCC.list;
 }
 const npcById = id => (npcAll(), NPCC.by.get(id)) || null;
@@ -40731,7 +40744,7 @@ function npcGain(n, kind, amt) { // a little less each time today, so a friendsh
   saveRoster(); return g;
 }
 const npcTrait = (n, t) => { const p = resPersona(n); return !!p && p.traits.includes(t); };
-const npcCanLove = n => n.ori.includes(wanderer.identity || 'nb') && !n.ties.partner;
+const npcCanLove = n => npcLoveOk(n.identity, wanderer.identity || 'nb') && n.ori.includes(wanderer.identity || 'nb') && !n.ties.partner;
 // ---- what they say ----
 const NPC_L = {
   greet: { stranger: ['Hello there.', 'Can I help you?', 'Haven’t seen you around before.', 'Oh. Hi.'], acq: ['Oh, it’s you, {you}.', 'Hello again, {you}.', '{you}! How are things?'], friend: ['{you}! Good to see you!', 'There you are, {you}. I was hoping you’d come by.', 'My favourite traveller!'], close: ['{you}! Come here, you!', 'I always feel better when you’re around, {you}.', 'I saved you a seat, {you}.'], crush: ['Oh! {you}. Hi. I was just… hi.', '{you}… you look nice today.', 'I was thinking about you, actually.'], dating: ['There you are, {you}. I missed you.', 'Hey, you. Walk with me?', '{you}! Perfect timing.'], partner: ['My love! You’re home.', '{you}, there you are. I missed you so much.', 'Every time I see you, {you}, it’s like the first time.'], rival: ['Oh. You.', 'Still around, {you}?', 'Keep walking, {you}.'], enemy: ['Get away from me, {you}.', 'You’ve got some nerve showing your face here.', 'Not one more step, {you}.'] },
@@ -41030,7 +41043,7 @@ function npcPlaceList() { // where the cast lives: [place, share of the 1,000, w
     ['pl:aridaxx', 140, { chompy: 80, human: 10, erisian: 5, taredesiban: 3, grek: 2 }, { chompy: 80, ind: 15, pirate: 5 }],
     ['pl:janira', 80, { chompy: 75, human: 15, erisian: 5, taredesiban: 5 }, { chompy: 65, ind: 20, pirate: 15 }],
     ['pl:eris', 90, { erisian: 90, human: 5, chompy: 5 }, { eris: 85, ind: 15 }],
-    ['pl:carax', 70, { grek: 1 }, { ind: 95, pirate: 5 }], // Grek only (from Chapter IV they're in Malana)
+    ['pl:carax', 70, { grek: 1 }, { ind: 95, pirate: 5 }], // Grek only (in Malana for Chapter IV, back in Chapter V)
     ['pl:malana', 60, { grek: 85, human: 5, chompy: 5, taredesiban: 5 }, { ind: 90, pirate: 10 }],
     ['pl:archiostal-gardens', 50, { grek: 85, taredesiban: 10, human: 5 }, { ind: 100 }],
     ['pl:' + OBRA, 50, { oilkoumene: 90, erisian: 10 }, { ind: 90, pirate: 10 }],
@@ -41076,7 +41089,7 @@ function npcGenCast(seed, total, taken) { // the people of a playthrough, from i
         hs: rough ? -1 : Math.floor(r() * 1e6), sched: [((wake + sh) % 24), w0, w1, bed].map(v => Math.round(v * 10) / 10), trav: trader ? .38 : pirate ? .2 : .035 + r() * .05, align: { p: al },
         skin: Math.floor(r() * (sp === 'human' ? 6 : 4)), hairColor: Math.floor(r() * 6), suit: Math.floor(r() * 8), accent: Math.floor(r() * 8), beard: NPC_BEARD[sp] && idn !== 'female' && r() < .6, hair: sp === 'human' ? pk(['crop', 'bob', 'long', 'ponytail', 'bun', 'curls', 'buzz', 'theirs']) : r() < .8 ? 'long' : 'none',
         outfit: sp === 'human' ? pk(['suit', 'suit', 'ranger', 'strider']) : undefined, face: sp === 'human' ? pk(FACES.map(f => f[0])) : undefined, design: 'standard', visor: 'smoke',
-        ori: pk([['male', 'female', 'nb'], ['male', 'female', 'nb'], ['female', 'nb'], ['male', 'nb'], ['male'], ['female'], ['female', 'male']]), ties: { friends: [], rival: null, partner: null } });
+        ori: pk(NPC_ORI[idn] || NPC_ORI.nb), ties: { friends: [], rival: null, partner: null } });
     }
   });
   // their web, mostly among neighbours: partners share a house, two or three friends each, often a rival
@@ -41118,9 +41131,9 @@ function npcTrip(n) { // away on a journey right now? where: a fixed schedule fr
   if (n.rough) return null; const slot = Math.floor(resNow() / 2.4e6);
   if (resHash(`${n.id}|trip|${slot}`) >= (n.trav != null ? n.trav : .05)) return null;
   const D = npcTripDests(); let d = D[Math.floor(resHash(`${n.id}|to|${slot}`) * D.length)];
-  if (d === n.home) d = D[(D.indexOf(d) + 1) % D.length]; if (d === 'pl:carax' && ((wanderer.chapter | 0) >= 4 || n.species !== 'grek')) d = 'pl:malana'; return d; // (only the Grek go to Carax)
+  if (d === n.home) d = D[(D.indexOf(d) + 1) % D.length]; if (d === 'pl:carax' && ((wanderer.chapter | 0) === 4 || n.species !== 'grek')) d = 'pl:malana'; return d; // (only the Grek go to Carax)
 }
-const npcHomeNow = n => n.home === 'pl:carax' && (wanderer.chapter | 0) >= 4 ? 'pl:malana' : n.home; // Carax's Grek, from Chapter IV
+const npcHomeNow = n => n.home === 'pl:carax' && (wanderer.chapter | 0) === 4 ? 'pl:malana' : n.home; // Carax's Grek: in Malana for Chapter IV, home again in Chapter V
 const npcLoc = n => npcTrip(n) || npcHomeNow(n);
 function npcState(n, hour) { // 'home' (indoors), 'work', 'out', or 'down' (laid up after getting hurt)
   if (npcDown(n)) return 'down';
