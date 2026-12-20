@@ -3113,6 +3113,7 @@ function leadMenuCalc() { // the throne rooms of every faction you're at war wit
     else if (F.id === 'catharsis' && ch === 3) { if (fxZarkBastion()) out.push({ room: 'bastionZ', ks: ['zark'], kneel: 'amgrek' }); else { const Lo = leaderOf(F); if (Lo) out.push({ room: 'zark', ks: ['zark'], at: Lo.at }); } } // once Am-Grek has surrendered to him: the Bastion of Carax // Chapter III only: in Chapter IV he's the voice on the menu he already is
     if (out.length > n0) { const o = out[out.length - 1]; o.fac = dipFacName(F); o.fid = F.id; const X = typeof fdepOf === 'function' ? fdepOf(F.id) : null; o.dep = X ? X.who : null; } // their deputy stands before them, the leader's hand on their shoulder
   }
+  try { const T = terranOn(); if (T && ywAt(T.e) && resById(T.e)) out.push({ room: 'commons', ks: ['res:' + T.e], kneel: T.puppet ? 'darius' : null, fac: 'The Terran Empire', fid: 'terran', dep: null }); } catch (e) {} // the Terran Empire's capital: the House of Commons
   return out;
 }
 function leadMenuList() { if (time - LEADM.at > .4 || LEADM.at < 0) { LEADM.at = time; try { LEADM.list = leadMenuCalc(); } catch (e) { LEADM.list = []; } } return LEADM.list; }
@@ -3122,11 +3123,12 @@ const soloMenu = () => villainMenu() || leadOn(); // menus with nobody walking b
 function leadName(k) { try { return leadSpec(k).full; } catch (e) { return k; } }
 function leadLines() { // their lines, scrambled and signed; two leaders share the floor line by line
   const E = leadCur(); if (!E) return [];
-  const sets = E.ks.map(k => (LEAD_LINES[k === 'archamusU' ? 'archamus' : k] || []).slice().sort(() => Math.random() - .5).map(t => ({ t, who: leadName(k) })));
+  const sets = E.ks.map(k => (String(k).startsWith('res:') ? TERRAN_EMP_LINES : LEAD_LINES[k === 'archamusU' ? 'archamus' : k] || []).slice().sort(() => Math.random() - .5).map(t => ({ t, who: leadName(k) })));
   try { const sv = (E.fid === 'chompy' || E.fid === 'catharsis') && (E.dep === 'comp:sev-sevirrus' || sevServes(E.fid)) && sevSide(E.fid, !!forceLead); if (sv) { dep2Load(); sets[0] = sv.menu.slice().sort(() => Math.random() - .5).map(t => ({ t, who: leadName(E.ks[0]) })).concat(sets[0]); } } catch (er) {} // Sevirrus in their court: they talk about him first
   if (E.fid === 'chompy' && E.ks[0] === 'hak' && (chompyTookGrek() || /[?&]leader=\w+&hakarch/.test(window.location.search))) sets[0] = HAK_ARCH_LINES.slice().sort(() => Math.random() - .5).map(t => ({ t, who: leadName('hak') })).concat(sets[0]); // he holds Archiostal now
   if (E.room === 'bastionZ') sets[0] = ZARK_BASTION_LINES.slice().sort(() => Math.random() - .5).map(t => ({ t, who: leadName('zark') })).concat(sets[0]); // the Bastion's lines first
   let out = [], n = Math.max(...sets.map(s => s.length)); for (let i = 0; i < n; i++) for (const s of sets) if (s[i]) out.push(s[i]);
+  if (E.kneel === 'darius') { const K = ANCIN_KNEEL_LINES.slice().sort(() => Math.random() - .5), mix = []; out.forEach((q, i) => { mix.push(q); if (i % 3 === 2) mix.push({ t: K[(i / 3 | 0) % K.length], who: 'Darius Ancin, kneeling' }); }); out = mix; } // the Terran Empire's puppet, who means to outlast it
   if (E.kneel === 'amgrek') { const K = AMGREK_KNEEL_LINES.slice().sort(() => Math.random() - .5), mix = []; out.forEach((q, i) => { mix.push(q); if (i % 3 === 2) mix.push({ t: K[(i / 3 | 0) % K.length], who: 'Am-Grek, kneeling' }); }); out = mix; }
   if (E.dep) try { // their deputy has their say too, between the leader's lines
     const Q = edLines(E.dep, 'lead', E.fid); if (Q && Q.length) {
@@ -15403,6 +15405,7 @@ async function leadTared(name) { await loadDataScript('taredGlb', 'glb'); const 
 async function leadArchamusU() { await loadDataScript('prArchamusU', 'glb'); return loadCharRig({ id: 'lead-prArchamusU', builtin: true, tag: 'prArchamusU', weapon: 'sword' }, 3.1); }
 const LEAD_HP = lv => Math.round(11000 + (lv - 75) * 760); // 75 → 11,000 · 80 → 14,800 · 90 → 22,400 · 95 → 26,200 · 100 → 30,000
 function leadSpec(key) { // the leaders: their moves, their words, their model, their theme
+  if (String(key).startsWith('res:')) { const c = resById(String(key).slice(4)); return c ? terranEmpSpec(c) : null; } // a resident ruler (the Terran Emperor, on the leader menu)
   const L = {
     hak: { boss: 'Hak', full: 'Emperor Hak Chompjak V', lv: 95, theme: 'hak', load: leadTag('leader_chompy', 2.05), core: ['charge', 'slam', 'blink', 'volley'], p2: ['sweep', 'nova'], sig: 'cross', seq: ['charge', 'slam', 'volley', 'blink', 'slam', 'charge'],
       lines: { intro: 'I swore my worlds would never be divided again. You came to divide them. Then come.', p2: 'I have held this throne through worse than you.', p3: 'FOR THE HOUSE OF CHOMPJAK!', win: 'Enough… my people have bled enough. Take your peace.' } },
@@ -15448,6 +15451,7 @@ function leaderOf(F) {
 function leaderHere() { // a war whose leader holds court on the world you're standing on
   if (!isPl() || !world.planet || (wanderer.chapter | 0) < 3) return null; const P = world.planet.P, D = dip();
   for (const F of dipFacsNow()) { const W = D.wars[F.id]; if (!W || W.won) continue; const Lo = leaderOf(F); if (Lo && (P.id === Lo.at || P.dock === Lo.at)) return { F, W, Lo }; }
+  { const T = terranOn(), W = T && ywAt(T.e), c = T && resById(T.e); if (W && c && (P.id === 'earth' || P.dock === 'earth')) return { F: TERRAN_F, W, Lo: { at: 'earth', list: [terranEmpSpec(c)], resEmp: T.e }, terran: true }; } // at war with the Terran Empire: its Emperor sits in the House of Commons
   return null;
 }
 function leaderLair(F, W, Lo, P, G) { // a one-room "lair": straight into the arena, with the leader on the throne
@@ -15479,14 +15483,16 @@ function leaderHallUse() {
   const H = leaderHere(); if (!H) return; const X = H.Lo.list[0], more = H.Lo.list.slice(1);
   notice(`${dipFacName(H.F)} · at war`, `THE HALL OF ${X.boss.toUpperCase()}`, 3200);
   openChoice(`${X.full.toUpperCase()} · LV ${X.lv}`, [
-    { text: `Face ${X.full} (lv ${X.lv})${more.length ? `, then ${more.map(o => `${o.full} (lv ${o.lv})`).join(', ')}` : ''} · win the war`, onPick: () => { const L = leaderLair(H.F, H.W, H.Lo, world.planet.P); lairEnter(L, { x: LHALL.x, z: LHALL.z }, 1); } },
+    { text: `Face ${X.full} (lv ${X.lv})${more.length ? `, then ${more.map(o => `${o.full} (lv ${o.lv})`).join(', ')}` : ''} · win the war`, onPick: () => { const L = H.terran ? terranLair(H.W, H.Lo) : leaderLair(H.F, H.W, H.Lo, world.planet.P); lairEnter(L, { x: LHALL.x, z: LHALL.z }, 1); } },
     { text: 'Not yet', onPick: () => {} }]);
 }
 // a resident empire's ruler, challenged from Diplomacy wherever you stand
 function leaderResChallenge(eid) {
   const e = resEmp.emp[eid], c = e && resRuler(e); if (!c) return;
   if (!isPl() || DGN.on || state !== 'explore') { lootMsg('Challenge them from a planet’s surface (not inside a lair)', '#ff8f86'); return; }
-  const W = { lid: 'r' + eid + Date.now().toString(36) }, p = player.position, L = leaderLair(null, W, { list: [leadResSpec(c)], resEmp: eid }, world.planet.P);
+  const TE = terranOn() && terranOn().e === eid; // the Terran Emperor receives challengers in one place only: the House of Commons
+  if (TE && !(world.planet && (world.planet.P.id === 'earth' || world.planet.P.dock === 'earth'))) { lootMsg('The Emperor of the Terran Empire only receives challengers in the House of Commons · land on Earth', '#ff8f86'); return; }
+  const W = { lid: 'r' + eid + Date.now().toString(36) }, p = player.position, L = TE ? terranLair(W, { list: [terranEmpSpec(c)], resEmp: eid }) : leaderLair(null, W, { list: [leadResSpec(c)], resEmp: eid }, world.planet.P);
   if (resIsPont(c)) L.pontRuler = c.name; // beat them and their guard can be anointed
   lairEnter(L, { x: p.x, z: p.z }, 1);
 }
@@ -23071,6 +23077,7 @@ function applyChapterFactions() {
   try { dipOverlay(); } catch (e) { console.error(e); } // your colonies, puppets and restorations (Diplomacy)
   try { surgeSysOverlay(); } catch (e) { console.error(e); } // Terra Imperia's surge: Sol flies Hawthorne's crimson
   try { resEmpOverlay(); } catch (e) { console.error(e); } // worlds residents' empires have taken: no longer 'Unclaimed'
+  try { terranOverlay(); } catch (e) { console.error(e); } // the Terran Empire: Sol, from the House of Commons
   try { orbOverlay(); } catch (e) { console.error(e); } // and the systems Orion Mascar has conquered
   try { xoBaseOverlay(); } catch (e) { console.error(e); } // Xonexi Station, if you kept the Catharsis outpost
   const Gd = bodyById('archiostal-gardens'), St = bodyById('archiostal'); if (Gd && St) { Gd.faction = St.faction; Gd.baseFac = St.baseFac || St.faction; Gd.traders = null; } // the gardens fly the station's flag
@@ -26522,7 +26529,7 @@ const DIP_FAC = [
   { id: 'grek', name: 'The Grek Empire', species: 'Grek', fleet: 'GREK FLEET', style: 'grek', col: '#3fd45e', ch: [3, 4, 5], capital: 'carax', lead: ch => ch >= 4 ? 'Archamus and Am-Grek, co-leaders' : 'Am-Grek, High Hierarch', match: f => /^The Grek/.test(f) },
   { id: 'catharsis', name: 'The Catharsis', species: 'Catharsis', fleet: 'CATHARSIS', style: 'cath', col: '#e3242f', ch: [3, 4], capital: 'carax', lead: () => 'Lord Zark', locked: ch => ch === 4 ? 'Lord Zark is a story boss in Chapter IV. The Catharsis can’t be defeated yet.' : null, match: f => /^The Catharsis/.test(f) }, // destroyed at the siege of Carax: gone in Chapter V
   { id: 'erisian', name: 'The Erisian Empire', species: 'Erisian', fleet: 'ERISIAN GUARD', style: 'erisian', col: '#ff6fc4', ch: [3, 4, 5], capital: 'eris', lead: ch => ch === 3 && alexiaRules() ? 'Alexia Erisconos (usurper)' : 'Vishara Erisconos, Matriarch', match: f => /^The Erisian Empire/.test(f) },
-  { id: 'hfos', name: 'Human Federation of Sol', species: 'Human', fleet: 'FEDERATION NAVY', style: 'hfos', col: '#3f86ff', ch: [3, 4, 5], show: () => !(ch3Now() && c3f('restoreWar') && !c3f('hawBeaten')), /* behind the Human Resistance until Hawthorne falls */ get capital() { return c3f('hawBeaten') ? 'earth' : surgeOn() ? (c3f('solFell') ? null : 'mars') : 'earth'; }, /* Mars, once Terra Imperia takes Earth; Earth again, restored */ lead: () => 'President Darius Ancin', match: f => /^Human Federation of Sol/.test(f) },
+  { id: 'hfos', name: 'Human Federation of Sol', species: 'Human', fleet: 'FEDERATION NAVY', style: 'hfos', col: '#3f86ff', ch: [3, 4, 5], show: () => !(ch3Now() && c3f('restoreWar') && !c3f('hawBeaten')) && !terranAnni(), /* behind the Human Resistance until Hawthorne falls; gone once the Terran Empire annihilates it */ get capital() { const ts = terranHfosSeat(); if (ts !== undefined) return ts; /* the Terran Empire holds Earth: a seat in exile */ return c3f('hawBeaten') ? 'earth' : surgeOn() ? (c3f('solFell') ? null : 'mars') : 'earth'; }, /* Mars, once Terra Imperia takes Earth; Earth again, restored */ lead: () => terranHfosLead() || 'President Darius Ancin', match: f => /^Human Federation of Sol/.test(f) },
   { id: 'humres', name: 'The Human Resistance', species: 'Human', fleet: 'HUMAN RESISTANCE', style: 'hfos', col: '#9fd0ff', ch: [3], show: () => c3f('restoreWar') && !c3f('hawBeaten'), capital: null, lead: () => 'Darius Ancin, President in exile', locked: () => 'The Human Resistance fights beside you in the War of Restoration.', match: f => /^The Human Resistance/.test(f) }, // the War of Restoration: what's left of the Federation
   { id: 'erisres', name: 'The Erisian Resistance', species: 'Erisian', fleet: 'ERISIAN RESISTANCE', style: 'erisian', col: '#c99ae0', ch: [3], show: () => c3f('restoreWar') && !c3f('alexiaBeaten'), capital: null, lead: () => 'Vishara Erisconos, Matriarch in exile', locked: () => 'The Erisian Resistance fights beside you in the War of Restoration.', match: f => /^The Erisian Resistance/.test(f) }, // the Erisians who never knelt to Alexia
   { id: 'ti', name: 'Terra Imperia', species: 'Human', fleet: 'TERRA IMPERIA', style: 'ti', col: '#1fc4a0', ch: [3], show: () => !c3f('hawBeaten'), /* broken once Hawthorne falls */ get capital() { return surgeOn() ? 'earth' : 'venus'; }, /* Earth, once the surge takes it */ lead: () => 'Thomas Hawthorne, Grand Imperarch', match: f => /^Terra Imperia/.test(f) },
@@ -35090,7 +35097,7 @@ function pdEntryLocked(L, tab = pedia.tab) {
   if (tab === 'leaders') return !pdMet('leader:' + L.sp); // a leader opens when you meet them (a dream, the story) or face them in their hall
   return false;
 }
-const pdSet = () => pedia.tab === 'leaders' ? PEDIA_LEADERS : pedia.tab === 'companions' ? companionsNow().concat(pdCrewFiles()) : pedia.tab === 'ti' ? (chNow() >= 3 ? (postSkip() ? PEDIA_CATH : PEDIA_TI).filter(L => !L.showIf || L.showIf()).concat(tiPedia()) : []) : pedia.tab === 'ancient' ? PEDIA_ANCIENT : pedia.tab === 'events' ? pdEvents() : PRIME_TABS[pedia.tab] ? PRIME_TABS[pedia.tab]() : [];
+const pdSet = () => pedia.tab === 'leaders' ? PEDIA_LEADERS : pedia.tab === 'companions' ? companionsNow().concat(pdCrewFiles()) : pedia.tab === 'ti' ? (chNow() >= 3 ? (terranOn() ? terranPedia() : (postSkip() ? PEDIA_CATH : PEDIA_TI).filter(L => !L.showIf || L.showIf()).concat(tiPedia())) : []) : pedia.tab === 'ancient' ? PEDIA_ANCIENT : pedia.tab === 'events' ? pdEvents() : PRIME_TABS[pedia.tab] ? PRIME_TABS[pedia.tab]() : [];
 const pdLocked = () => { const set = pdSet(); return set.length > 0 && set.every(L => pdEntryLocked(L)); };
 const bar = n => `<span class="rd" style="width:${Math.round(n)}ch"></span>`;
 const barsFor = text => text.split(' ').map(w => bar(Math.max(2, w.length * .9))).join(' ');
@@ -35658,7 +35665,7 @@ const PEDIA_CATH = [
   Object.assign({}, PEDIA_PRIMES.find(p => p.tag === 'prZark'), { id: 'zark-cath', prime: true, title: 'The Prime Evil · master of the Catharsis',
     dyn: ch => ch === 4 ? { facts: [['Nature', 'Unknown'], ['Rules', 'The Catharsis, from Carax'], ['Servants', 'Thomas Hawthorne' + (orionVillain() ? ' · Orion Mascar' : '') + ' · Draven'], ['Followers', 'The Cult of Zark'], ['Father', 'The Prime Secretary'], ['Opposed by', 'Archamus, the Prime Good'], ['Alignment', 'Chaotic Evil']] } : null })
 ];
-const pdTiName = () => postSkip() ? 'The Catharsis' : 'Terra Imperia';
+const pdTiName = () => terranOn() ? 'The Terran Empire' : postSkip() ? 'The Catharsis' : 'Terra Imperia'; // the Terran Empire takes the tab over while it stands
 
 /* ---- Nostrapedia: your companions ---- */
 const COMPANIONS = [
@@ -38115,13 +38122,14 @@ function resLentSweep() { // a resident empire that's gone sends your companions
 const resHeldBy = id => Object.values(resEmp.emp).find(e => e.col.includes(id)) || null;
 function resStoryWars(E, es) {
   E.sw = (E.sw || []).filter(w => E.emp[w.e]);
-  const facOk = F => !F.locked?.(dipCh()) && !['destroyed', 'subjugated'].includes(dipRes(F.id)) && !(F.id === 'ti' && (wanderer.chapter | 0) !== 3);
+  const facOk = F => !F.locked?.(dipCh()) && !['destroyed', 'subjugated'].includes(dipRes(F.id)) && !(F.id === 'ti' && (wanderer.chapter | 0) !== 3) && !(F.id === 'hfos' && terranAnni()); // (no war with a Federation the Terran Empire has annihilated)
   if (E.on && E.sw.length < 3) for (const e of es) {
     if (e.res || E.sw.some(w => w.e === e.id)) continue; const al = resAl(resRuler(e)), p = al === 'villain' ? .02 : al === 'neutral' ? .008 : .003;
     if (Math.random() >= p) continue; const fs = dipFacsNow().filter(facOk); if (!fs.length) break;
     const F = pick(fs); E.sw.push({ e: e.id, f: F.id, took: 0, since: resNow() }); resEmpLog(`${e.name} declares war on ${dipFacName(F)}`);
     if (state === 'explore' || state === 'space') lootMsg(`${e.name} declares war on ${dipFacName(F)}`, '#ffb36e'); break;
   }
+  try { terranDeclare(E); } catch (er) { console.error(er); } // Chapter V: Terra Imperia comes back for Sol
   const Dc = (wanderer.dip && wanderer.dip.col) || {};
   for (const w of [...E.sw]) {
     const e = E.emp[w.e], F = DIP_FAC.find(o => o.id === w.f); if (!e || !F || !facOk(F)) { E.sw = E.sw.filter(o => o !== w); continue; }
@@ -38134,7 +38142,8 @@ function resStoryWars(E, es) {
       else { const id = mine()[0]; if (id) { e.col = e.col.filter(o => o !== id); say(`${dipFacName(F)} retakes ${bodyById(id).name} from ${e.name}`); } } // or back
     }
     if (Math.abs(w.score) >= 100) { E.sw = E.sw.filter(o => o !== w);
-      if (w.score > 0) { const more = theirs().slice(0, 2); for (const P of more) e.col.push(P.id); say(`${e.name} wins its war with ${dipFacName(F)}${more.length ? ` and takes ${more.map(P => P.name).join(', ')}` : ''}`); }
+      if (w.score > 0 && w.tcb && e.ti && terranWin(e, F, w, say)) {} // Terra Imperia beats Darius Ancin: the Terran Empire
+      else if (w.score > 0) { const more = theirs().slice(0, 2); for (const P of more) e.col.push(P.id); say(`${e.name} wins its war with ${dipFacName(F)}${more.length ? ` and takes ${more.map(P => P.name).join(', ')}` : ''}`); }
       else { const back = mine(); e.col = e.col.filter(o => !back.includes(o)); say(`${dipFacName(F)} wins its war with ${e.name}${back.length ? ` and takes back ${back.map(id => bodyById(id).name).join(', ')}` : ''}`); } }
   }
 }
@@ -41830,7 +41839,10 @@ function tiCouncil() { // { lead, deputies: [], pontifexes: [], members: [] } (r
 }
 function tiRoleOf(c) { // their place in Terra Imperia, in a few words
   if (!c) return null; const K = tiCouncil(), L = K.lead; if (!L) return null;
-  if (L.k === 'res' && L.c === c) return 'Grand Imperarch of Terra Imperia';
+  const TE = L.k === 'res' && terranOn() && terranOn().e === L.c.id; // the Terran Empire: the Grand Imperarch is Emperor now, and the first deputy Grand Imperarch
+  if (L.k === 'res' && L.c === c) return TE ? 'Emperor of the Terran Empire' : 'Grand Imperarch of Terra Imperia';
+  if (TE && K.deputies[0] === c) return `Grand Imperarch of Terra Imperia, under Emperor ${L.c.name}`;
+  if (TE && K.deputies.includes(c)) return `Deputy of Terra Imperia, in the Terran Empire of ${L.c.name}`;
   if (K.deputies.includes(c)) return L.k === 'orion' ? 'Deputy of Terra Imperia, under Grand Imperarch Orion Mascar' : `Deputy of Terra Imperia, under ${L.c.name}`;
   if (K.pontifexes.includes(c)) return `Pontifex of Terra Imperia, under ${L.c.name}`;
   if (K.members.includes(c)) return L.k === 'hawthorne' ? 'Sworn to Terra Imperia and Thomas Hawthorne' : 'Loyal to Terra Imperia';
@@ -41844,6 +41856,7 @@ const TIT = { t: 0 };
 function tiResTick() {
   const t = performance.now(); if (t - TIT.t < 4000) return; TIT.t = t;
   if (!wanderer || (wanderer.chapter | 0) < 3 || !residents.length) return;
+  try { if ((wanderer.chapter | 0) >= 5) terranTick(); } catch (er) { console.error(er); } // the Terran Empire falls when it loses Earth, its Emperor, or its empire
   let dirty = false;
   for (const c of residents) if (c.ti && !tiFit(c)) { delete c.ti; dirty = true; resEmpLog(`${c.name} left Terra Imperia`); } // a new bio, a change of heart
   const join = residents.find(c => !c.ti && tiFit(c)); // one at a time
@@ -41868,7 +41881,8 @@ function tiPedia() { // their files in the Nostrapedia's Terra Imperia (The Cath
   const al = c => ({ hero: 'Lawful Good', villain: 'Lawful Evil', neutral: 'True Neutral' })[resAl(c)], words = c => { const t = String(tiBio(c)).trim(); return t ? `“${ccEsc(t.length > 160 ? t.slice(0, 157) + '…' : t)}”` : ''; };
   const nm = x => ccEsc(x.name), seat = () => { const e = L.k === 'res' && resEmp.emp[L.c.id], P = e && bodyById(e.cap); return P ? P.name : 'a world at the edge of the Milky Way'; };
   const file = (c, title, facts, paras) => ({ id: 'tires:' + c.id, res: c, h: 1.85, name: String(c.name).toUpperCase(), title, facts: [['Species', 'Human'], ...facts, ['Allegiance', 'Terra Imperia'], ['Alignment', al(c)]], align: words(c), paras });
-  const out = [];
+  const out = [], TE = L.k === 'res' && terranOn() && terranOn().e === L.c.id ? terranOn() : null;
+  if (TE) return terranFiles(K, TE, file, nm, words);
   if (L.k === 'res') { const c = L.c, D = K.deputies.map(nm), Pn = K.pontifexes.map(nm);
     out.push(file(c, 'Grand Imperarch of Terra Imperia', [['Rank', 'Grand Imperarch'], ['Predecessor', 'Thomas Hawthorne'], ['Seat', ccEsc(seat())]], [
       `${nm(c)} is the Grand Imperarch of Terra Imperia. When Thomas Hawthorne fell, ${nm(c)} picked up what was left of his empire and carried it to ${ccEsc(seat())}, as far from Sol as a ship can go and still be in the Milky Way.`,
@@ -41879,6 +41893,147 @@ function tiPedia() { // their files in the Nostrapedia's Terra Imperia (The Cath
     [`${nm(c)} is a deputy of Terra Imperia, sworn to ${L.k === 'orion' ? 'Orion Mascar, who took the empire when Croxian died' : nm(L.c)}.`]));
   for (const c of K.pontifexes.filter(x => residents.includes(x))) out.push(file(c, 'Pontifex of Terra Imperia', [['Rank', 'Pontifex'], ['Serves', nm(L.c) + ', Grand Imperarch']], [`${nm(c)} is a pontifex of Terra Imperia, keeper of its creed under ${nm(L.c)}.`]));
   return out;
+}
+/* ---- THE TERRAN EMPIRE (Chapter V). Terra Imperia's remnants aren't a story faction any more: led by a resident Grand Imperarch, they
+   are a resident empire, and in Chapter V they come back for Sol. Now and then (whether resident empires are switched on or not)
+   Terra Imperia declares war on Darius Ancin's Federation: a war of Annihilation, Vassalisation or the Conquest of Sol. Win it and
+   Terra Imperia takes Earth and becomes THE TERRAN EMPIRE, its capital the House of Commons:
+     Annihilation: every Federation world is theirs, and the Federation is gone.   Vassalisation: Earth is theirs, and the Federation
+     is their puppet, Ancin its President in name, governing from a seat in exile (Mars, while it's free).   Conquest: every
+     Federation world in Sol is theirs; Ancin keeps what's left beyond it.
+   The Grand Imperarch makes a new title, Emperor of the Terran Empire, and their first deputy becomes Grand Imperarch of Terra
+   Imperia. The Nostrapedia's Terra Imperia / Catharsis tab becomes THE TERRAN EMPIRE (Hawthorne, Draven and Lord Zark leave it;
+   the Emperor, the new Grand Imperarch, the council, and Ancin if he's their puppet, come in). At war with them, the main menu is
+   the Emperor in the House of Commons (Ancin kneeling beside, if he's their puppet), and you face the Emperor there: on Earth, in
+   the hall by your ship, or challenged from Diplomacy while you stand on Earth.
+   It falls when it loses Earth (to you or anyone), when its empire is destroyed, or when its Emperor leaves Terra Imperia. Then the
+   tab is THE CATHARSIS again (Hawthorne, Draven and Zark back; the Emperor is Grand Imperarch once more and their replacement a
+   deputy again), Terra Imperia goes back to the edge of the Milky Way, and the Federation worlds it took are free: Ancin restores
+   the Federation. Saved in resEmp.terran: { e, how, since, cap0, took, name0, puppet }. ---- */
+const TERRAN_F = { id: 'terran', name: 'The Terran Empire', col: TI_COL, species: 'Human' }; // stands in for a faction in the hall on Earth
+const TERRAN_CB = { annihilation: 'Annihilation', vassal: 'Vassalisation', conquest: 'the Conquest of Sol' };
+function terranOn() { // the Terran Empire, while it stands
+  try { const T = resEmp && resEmp.terran, e = T && resEmp.emp[T.e]; return e && e.terran && wanderer && (wanderer.chapter | 0) >= 5 ? T : null; } catch (er) { return null; }
+}
+function terranAnni() { const T = terranOn(); return !!(T && T.how === 'annihilation'); }
+function terranHfosLead() { const T = terranOn(); if (!T) return null; return T.how === 'vassal' ? 'President Darius Ancin, puppet of the Terran Empire' : T.how === 'conquest' ? 'President Darius Ancin, driven out of Sol' : 'President Darius Ancin, in exile'; }
+const TERR = { seatAt: -1e9, seat: null };
+function terranHfosSeat() { // the Federation's capital while the Terran Empire holds Earth (undefined: the Terran Empire isn't standing)
+  const T = terranOn(); if (!T) return undefined; if (T.how === 'annihilation') return null;
+  const now = performance.now(); if (now - TERR.seatAt < 2000) return TERR.seat; TERR.seatAt = now;
+  const Dc = (wanderer.dip && wanderer.dip.col) || {}, free = P => P && P.land && !P.dock && /^Human Federation of Sol/.test(P.baseFac || P.fac0 || '') && !Dc[P.id] && !resHeldBy(P.id);
+  const M = bodyById('mars'); return (TERR.seat = free(M) ? 'mars' : ((ALL_BODIES.find(free) || {}).id || null));
+}
+function terranHfosBlocked() { // the Federation isn't Terra Imperia's to break: it's yours (a puppet, a tributary, conquered), or Earth is yours or another empire's
+  const D = dip(), st = ((D.res || {}).hfos || {}).st; if (st) return true; if ((D.col || {}).earth) return true;
+  const h = resHeldBy('earth'); return !!(h && !h.ti);
+}
+function terranDeclare(E) { // Terra Imperia, back from the edge of the Milky Way, comes for Sol
+  if ((wanderer.chapter | 0) < 5 || dipCh() < 5 || terranOn()) return;
+  const L = tiLead(); if (!L || L.k !== 'res') return; const e = E.emp[L.c.id]; if (!e || !e.ti || e.res || e.terran || E.sw.some(w => w.e === e.id)) return;
+  const F = DIP_FAC.find(o => o.id === 'hfos'); if (!F || !dipFacsNow().includes(F) || terranHfosBlocked()) return;
+  if (Math.random() >= .012) return; // about once every twenty minutes of play
+  const r = Math.random(), cb = r < .35 ? 'annihilation' : r < .7 ? 'vassal' : 'conquest';
+  E.sw.push({ e: e.id, f: 'hfos', took: 0, since: resNow(), tcb: cb });
+  resEmpLog(`${e.name} declares a war of ${TERRAN_CB[cb]} on the Federation`);
+  if (state === 'explore' || state === 'space') { notice(e.name, `DECLARES A WAR OF ${TERRAN_CB[cb].toUpperCase()} ON THE FEDERATION`, 4600); setTimeout(() => lootMsg(`${L.c.name} is coming for Sol · if Terra Imperia wins, it becomes the Terran Empire`, TI_COL), 4700); }
+  saveRoster();
+}
+function terranWin(e, F, w, say) { // Terra Imperia won its war on Ancin: the terms
+  if (terranOn() || terranHfosBlocked()) return false; const E0 = bodyById('earth'); if (!E0) return false;
+  const Dc = (wanderer.dip && wanderer.dip.col) || {}, theirs = P => P.land && !P.dock && F.match(P.baseFac || P.fac0 || '') && !Dc[P.id] && !(resHeldBy(P.id) && resHeldBy(P.id) !== e);
+  const pool = ALL_BODIES.filter(theirs), take = w.tcb === 'annihilation' ? pool : w.tcb === 'conquest' ? pool.filter(P => P.sys === E0.sys) : [];
+  if (!take.includes(E0)) take.push(E0);
+  const took = []; for (const P of take) if (!e.col.includes(P.id)) { e.col.push(P.id); took.push(P.id); }
+  const was = e.name; terranFound(e, w.tcb, took);
+  say(w.tcb === 'annihilation' ? `${was} annihilated the Federation: every Federation world is theirs` : w.tcb === 'conquest' ? `${was} conquered Sol: Darius Ancin has been driven out of his own system` : `${was} broke the Federation: Earth is theirs, and Darius Ancin is their puppet`);
+  return true;
+}
+function terranFound(e, how, took) {
+  const c = resRuler(e), D = dip();
+  resEmp.terran = { e: e.id, how, since: Date.now(), cap0: e.cap, took, name0: e.name, puppet: how === 'vassal' };
+  e.terran = true; e.name = 'The Terran Empire'; e.cap = 'earth'; e.col = ['earth', ...e.col.filter(id => id !== 'earth')]; TERR.seatAt = -1e9;
+  if (how === 'annihilation' && D.wars && D.wars.hfos) { delete D.wars.hfos; dipSave(); setTimeout(() => lootMsg('The Federation is gone · your war with it is over', '#ffd36a'), 9000); }
+  const K = tiCouncil(), gi = K.deputies[0];
+  resEmpLog(`${c ? c.name : 'The Grand Imperarch'} crowned themselves Emperor of the Terran Empire, in the House of Commons${gi ? `; ${gi.name} is the new Grand Imperarch of Terra Imperia` : ''}`);
+  if (state === 'explore' || state === 'space') { notice('The Terran Empire', `${c ? c.name.toUpperCase() : 'THE GRAND IMPERARCH'} IS EMPEROR`, 5200); sfx.alarm(); setTimeout(() => lootMsg(`Terra Imperia is the Terran Empire now · its capital is the House of Commons, on Earth · see the Nostrapedia`, TI_COL), 5300); }
+  saveRoster(); try { applyChapterFactions(); } catch (er) {}
+}
+function terranTick() { // does it still stand?
+  const T = resEmp.terran; if (!T) return;
+  const e = resEmp.emp[T.e], L = tiLead(), Dc = (wanderer.dip && wanderer.dip.col) || {};
+  if (e && e.terran && !e.res && e.col.includes('earth') && !Dc.earth && L && L.k === 'res' && L.c.id === T.e) return;
+  terranFall(e, T);
+}
+function terranFall(e, T) { // the Terran Empire falls: back to Terra Imperia, at the edge of the Milky Way; the Federation takes its worlds back
+  delete resEmp.terran; resEmp.terranFell = { at: Date.now(), e: T.e, how: T.how }; TERR.seatAt = -1e9;
+  if (e) {
+    delete e.terran; e.col = e.col.filter(id => id !== 'earth' && !(T.took || []).includes(id)); e.name = e.ti ? 'Terra Imperia' : (T.name0 || e.name);
+    e.cap = e.col.includes(T.cap0) ? T.cap0 : e.tiCap && e.col.includes(e.tiCap) ? e.tiCap : e.col[0] || null;
+    if (e.ti && !e.col.length) { const W = tiFarWorld(); if (W) { e.col = [W.id]; e.cap = W.id; } } // back to the edge of the galaxy
+  }
+  const c = resById(T.e), hf = DIP_FAC.find(o => o.id === 'hfos');
+  resEmpLog(`The Terran Empire has fallen${c ? `; ${c.name} is Grand Imperarch of Terra Imperia once more` : ''}${hf && dipFacsNow().includes(hf) ? '; Darius Ancin restores the Federation' : ''}`);
+  if (state === 'explore' || state === 'space') { notice('The Terran Empire', 'HAS FALLEN', 4600); setTimeout(() => lootMsg('Terra Imperia retreats to the edge of the Milky Way · Darius Ancin restores the Federation', '#7fb6ff'), 4700); }
+  saveRoster(); try { applyChapterFactions(); } catch (er) {}
+}
+function terranOverlay() { // Sol flies the Terran banner; a puppet Federation says so
+  const T = terranOn(); if (!T) return; const e = resEmp.emp[T.e], c = resRuler(e), Dc = (wanderer.dip && wanderer.dip.col) || {}, E0 = bodyById('earth');
+  if (E0 && e.col.includes('earth') && !Dc.earth) { E0.faction = `The Terran Empire · capital, the House of Commons${c ? ` · Emperor ${c.name}` : ''}`; const S = sysById(E0.sys); if (S) { S.faction = 'The Terran Empire'; S.facCol = TI_COL; } }
+  if (T.puppet) {
+    for (const P of ALL_BODIES) if (/^Human Federation of Sol/.test(P.baseFac || '') && !Dc[P.id] && !resHeldBy(P.id)) P.faction = 'Human Federation of Sol · puppet of the Terran Empire';
+    for (const S of SYSTEMS) if (/^Human Federation of Sol/.test(S.baseFac || '') && S.id !== (E0 && E0.sys)) S.faction = 'Human Federation of Sol · puppet of the Terran Empire';
+  }
+}
+function terranEmpSpec(c) { // the Emperor, in the House of Commons
+  const T = terranOn();
+  return Object.assign(leadResSpec(c), { key: 'res:' + c.id, full: `${c.name}, Emperor of the Terran Empire`, theme: 'terra',
+    lines: { intro: `Hawthorne failed in this chamber. I did not. Kneel, ${wanderer ? wanderer.name : 'wanderer'}.`, p2: 'Terra Imperia! To your Emperor!', p3: 'HAIL THE TERRAN EMPIRE!', win: T && T.puppet ? 'Ancin… he’ll have his Federation back… won’t he…' : 'The Empire… was only ever going to last as long as me…' } });
+}
+function terranLair(W, Lo) { const L = leaderLair(null, W, Lo, world.planet.P); L.name = 'The House of Commons'; return L; } // their capital
+const TERRAN_EMP_LINES = ['Hawthorne wanted this chamber. I took it.', 'Grand Imperarch was his title. Emperor is mine.', 'The Commons debated for a hundred years. I ended the debate.',
+  'Humanity stands alone now, and above everyone else.', 'Darius Ancin gave speeches. I gave orders.', 'Every bench in this House answers to the Terran Empire.',
+  'Earth was the Federation’s. Earth is the Empire’s.', 'Hawthorne failed here. I did not.', 'You fight the Terran Empire. You fight humanity itself.',
+  'The Speaker’s chair suits me better than any throne.', 'I came back from the edge of the galaxy for Sol. I will not leave it for you.', 'Xenos, wanderers, presidents. They all kneel in the end.',
+  'The Federation is a memory. The Empire is a fact.', 'Come to the House of Commons, wanderer. The motion before the House is your defeat.', 'Order. Order. The Emperor has the floor.',
+  'Terra Imperia was an army in exile. The Terran Empire is a nation.', 'My Grand Imperarch keeps the army. I keep humanity.', 'Humanity first. Humanity forever.', 'HAIL THE TERRAN EMPIRE.'];
+const ANCIN_KNEEL_LINES = ['Kneel today. Stand tomorrow.', 'Yes, Emperor. Of course, Emperor.', 'Every empire falls. I have outlived better tyrants than this one.',
+  'Keep smiling for them, Darius. The Federation isn’t dead yet.', 'I counted the votes in this House once. Now I count the days.', 'Let them have their throne. I will have the Federation back.',
+  'I swore an oath to eight billion people. I never swore one to an emperor.', 'One mistake. That’s all I need from them. One.', 'The Federation will be restored. They just don’t know it yet.'];
+function terranFiles(K, T, file, nm, words) { // the Terran Empire's files in the Nostrapedia: the Emperor, the new Grand Imperarch, the council
+  const L = K.lead, c = L.c, out = [], gi = K.deputies[0], dep2 = K.deputies.slice(1), Pn = K.pontifexes.map(nm), hfSeat = terranHfosSeat(), seatNm = hfSeat ? (bodyById(hfSeat) || {}).name : null;
+  const how = { annihilation: 'In a war of Annihilation', vassal: 'In a war of Vassalisation', conquest: 'In the Conquest of Sol' }[T.how];
+  const fate = T.how === 'annihilation' ? 'The Human Federation of Sol is gone. Every world it held flies the Terran banner now, and the House of Commons sits silent but for the Emperor.'
+    : T.how === 'vassal' ? `Darius Ancin still calls himself President. He answers to the Emperor now, and the Federation he held together for thirty years is a puppet that votes the way it is told${seatNm ? `, from a seat in exile on ${ccEsc(seatNm)}` : ''}.`
+    : `Sol is theirs, every Federation world in it. Darius Ancin and what is left of his Federation have been driven out of their own system${seatNm ? ` and govern from ${ccEsc(seatNm)}` : ''}.`;
+  const allegiance = f => Object.assign(f, { facts: f.facts.map(x => x[0] === 'Allegiance' ? ['Allegiance', 'The Terran Empire'] : x) });
+  out.push(allegiance(file(c, 'Emperor of the Terran Empire', [['Rank', 'Emperor, a title of their own making'], ['Formerly', 'Grand Imperarch of Terra Imperia'], ['Predecessor', 'Thomas Hawthorne, as Grand Imperarch'], ['Crushed', `President Darius Ancin · ${TERRAN_CB[T.how]}`], ['Capital', 'The House of Commons, Earth'], ...(gi ? [['Grand Imperarch', nm(gi)]] : [])], [
+    `${nm(c)} is the Emperor of the Terran Empire. ${nm(c)} took what was left of Terra Imperia after Thomas Hawthorne fell, carried it to the far edge of the Milky Way, and then brought it home to Sol.`,
+    `${how}, ${nm(c)} broke President Darius Ancin and took Earth, and succeeded where Hawthorne failed. ${fate}`,
+    `Grand Imperarch was never going to be enough after that. So ${nm(c)} made a new title, Emperor of the Terran Empire, and gave the old one away${gi ? `: ${nm(gi)}, once the first deputy, is Grand Imperarch of Terra Imperia now, and keeps its army and its creed for the Emperor` : ''}.`,
+    `The Emperor rules from the House of Commons, from the Speaker’s chair where Ancin once called the House to order.${dep2.length ? ` Deputy: ${dep2.map(nm).join(' and ')}.` : ''}${Pn.length ? ` Pontifexes: ${Pn.join(', ')}.` : ''}`])));
+  if (gi && residents.includes(gi)) out.push(allegiance(file(gi, 'Grand Imperarch of Terra Imperia', [['Rank', 'Grand Imperarch'], ['Formerly', 'First deputy of Terra Imperia'], ['Serves', `${nm(c)}, Emperor of the Terran Empire`]],
+    [`${nm(gi)} is the Grand Imperarch of Terra Imperia. When ${nm(c)} took the new title of Emperor, ${nm(gi)}, the first deputy, was given the old one.`,
+     `Terra Imperia is the Terran Empire’s army and its creed now, and ${nm(gi)} keeps both, answering to the Emperor alone.`])));
+  for (const d of dep2.filter(x => residents.includes(x))) out.push(allegiance(file(d, 'Deputy of Terra Imperia', [['Rank', 'Deputy'], ['Serves', `${nm(c)}, Emperor of the Terran Empire`]], [`${nm(d)} is a deputy of Terra Imperia, sworn to ${nm(c)}, Emperor of the Terran Empire${gi ? `, and to ${nm(gi)}, its Grand Imperarch` : ''}.`])));
+  for (const p of K.pontifexes.filter(x => residents.includes(x))) out.push(allegiance(file(p, 'Pontifex of Terra Imperia', [['Rank', 'Pontifex'], ['Serves', `${nm(c)}, Emperor of the Terran Empire`]], [`${nm(p)} is a pontifex of Terra Imperia, keeper of its creed in the Terran Empire of ${nm(c)}.`])));
+  return out;
+}
+function terranAncinFile() { // Darius Ancin, their puppet, who means to outlast them
+  const T = terranOn(), K = tiCouncil(), c = K.lead && K.lead.c, emp = c ? ccEsc(c.name) : 'the Emperor', seat = terranHfosSeat(), seatNm = seat ? (bodyById(seat) || {}).name : null;
+  return { id: 'terran-ancin', sp: 'human', h: 1.86, name: 'DARIUS ANCIN', title: 'President of the Federation · puppet of the Terran Empire',
+    facts: [['Species', 'Human'], ['Born', '2085 AD'], ['Rank', 'President, in name'], ['Realm', 'The Human Federation of Sol, a puppet state'], ['Answers to', `${emp}, Emperor of the Terran Empire`], ...(seatNm ? [['Seat in exile', ccEsc(seatNm)]] : []), ['Vows', 'To restore the Federation'], ['Alignment', 'Lawful Good']],
+    align: 'Ancin secretly prays for the downfall of the Terran Empire, and vows to restore the Federation.',
+    paras: [
+      `Darius Ancin is still the President of the Human Federation of Sol, in name. When Terra Imperia beat his Federation in a war of Vassalisation, ${emp} let him keep the title and took everything else, the House of Commons first of all.`,
+      `He governs what is left of the Federation${seatNm ? ` from ${ccEsc(seatNm)}` : ''} and does as the Emperor tells him. In public he kneels, and calls it peace.`,
+      'In private he counts the days. Ancin secretly prays for the downfall of the Terran Empire, and he has vowed to restore the Federation. He held humanity together for thirty years; he means to hold on a little longer.'
+    ] };
+}
+function terranPedia() { // the tab, while the Terran Empire stands: Hawthorne, Draven and Lord Zark leave it
+  const keep = PEDIA_CATH.filter(L => L && !['hawthorne', 'draven-cath', 'zark-cath'].includes(L.id) && (!L.showIf || L.showIf()));
+  const T = terranOn(), out = tiPedia(); if (T && T.puppet) out.push(terranAncinFile());
+  return out.concat(keep);
 }
 const PDRES = new Map();
 function pdResFig(L) { if (!PDRES.has(L.res.id)) PDRES.set(L.res.id, resModel(L.res).then(md => md && md.m).catch(() => null)); return PDRES.get(L.res.id).then(m => m ? SkeletonUtils.clone(m) : null); }
