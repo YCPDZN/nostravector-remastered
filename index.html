@@ -6600,7 +6600,7 @@ function stormTick(dt) {
   if (state === 'explore' && c.stormTalk && !c.stormHit && !world.narrating && (world.storm > .97 || c.stormSafe)) stormHits();
   if (state !== 'explore') return;
   // suit heat: drains out in the blizzard, recovers in a shelter, by a heater, or once the storm is gone
-  const inv = invState(), sheltered = !!ex.vehicle || insideShelterCached(dt) || nearHeater();
+  const inv = invState(), sheltered = !!ex.vehicle || HOME.on || insideShelterCached(dt) || nearHeater();
   let h = suitHeat();
   if (active && world.storm > .6 && !sheltered) h -= 1.1 * dt; // about 90 seconds from full to empty
   else h += (sheltered ? 9 : 3) * dt;
@@ -22914,14 +22914,14 @@ function planetWxTick(dt) {
   let fl = $('#wxFlash'); if (!fl) { fl = document.createElement('div'); fl.id = 'wxFlash'; fl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;background:#eef4ff;opacity:0;mix-blend-mode:screen'; document.body.appendChild(fl); }
   fl.style.background = S.flash || '#eef4ff'; fl.style.opacity = (world.flashA * (S.cata ? .7 : .55)).toFixed(3);
   if (S.cata) wxCatastrophe(dt, X, S);
-  if (world.snow) { const s = world.storm || 0, m = world.snow.material; world.snow.visible = s > .02 && !(world.hall && world.hall.inside); m.color.set(S.col); m.opacity = S.op * smooth(.02, .4, s); }
+  if (world.snow) { const s = world.storm || 0, m = world.snow.material; world.snow.visible = s > .02 && !(world.hall && world.hall.inside) && !HOME.on; /* (no weather indoors) */ m.color.set(S.col); m.opacity = S.op * smooth(.02, .4, s); }
   wxHazard(dt, X.phase === 'storm' ? S : null);
 }
 // a storm wears down the suit (the heat bar) unless you shelter: under the Nostra, in a shelter, by a heater, in a vehicle, or under water
 function wxHazard(dt, S) {
   world.tempNow = tempNow(); // (read on the HUD even while paused)
   if (state !== 'explore') return;
-  const p = player.position, T = world.tempNow, warmth = nearHeater(), roof = !!ex.vehicle || Math.hypot(p.x, p.z) < 11 || !!ex.under || !!(world.hall && world.hall.inside) || insideShelterCached(dt);
+  const p = player.position, T = world.tempNow, warmth = nearHeater(), roof = !!ex.vehicle || HOME.on || Math.hypot(p.x, p.z) < 11 || !!ex.under || !!(world.hall && world.hall.inside) || insideShelterCached(dt);
   const sheltered = roof || warmth; world.shelterNow = roof || (warmth && T != null && T < TEMP_SAFE[0]) || (T != null && T >= TEMP_SAFE[0] && T <= TEMP_SAFE[1] && sheltered); // a heater helps with the cold, not the heat
   const inv = invState(); let h = suitHeat();
   const drain = S && S.haz && world.storm > .35 && !sheltered ? S.haz * S.power : 0;
@@ -23029,7 +23029,8 @@ function planetTemp(P) { // [by day, by night], or null (gas giants, stations)
 const fmtTemp = c => `${c < 0 ? '−' : ''}${Math.abs(c) >= 100 ? Math.round(Math.abs(c)) : Math.abs(c).toFixed(1)}°C`;
 function tempTagOf(P) { const v = planetTemp(P); if (!v) return ''; const [d, n] = v; return Math.abs(d - n) > 35 ? `${fmtTemp(d)} by day, ${fmtTemp(n)} by night` : fmtTemp((d + n) / 2); }
 function tempNow() { // the temperature where you're standing, now
-  if (!isPl() || DGN.on) return null; const P = world.planet && world.planet.P, v = planetTemp(P); if (!v) return null;
+  if (!isPl() || DGN.on) return null; if (HOME.on) return 21; // indoors, in someone's home: warm whatever the world outside
+  const P = world.planet && world.planet.P, v = planetTemp(P); if (!v) return null;
   const sunH = Math.sin((timeOfDay() - .25) * Math.PI * 2), day = smooth(-.15, .4, sunH);
   let T = v[1] + (v[0] - v[1]) * day;
   const k = world.wxK && world.wxK.k; if (k && world.storm) T += (TEMP_STORM[k] || 0) * (k === 'dust' && v[0] < 30 ? .4 : 1) * world.storm; // (a cool world's dust storm barely warms it)
@@ -36330,11 +36331,11 @@ async function resModel(c) {
   const sp = spOf(c);
   if (sp === 'human') { if (!look.ready) return null; } else if (!(await loadSpecies(sp))) return null;
   const held = ex.held && ex.held.parent ? ex.held : null, hp = held && held.parent; if (hp) hp.remove(held);
-  let m = null, L = null;
+  let m = null, L = null, hum = false;
   try {
     applyLook(c); resetRig();
     for (const o of armorFx.parts) if (o.parent) { o.userData.armPar = o.parent; o.parent.remove(o); } // your armour stays yours
-    m = SkeletonUtils.clone(inner);
+    m = SkeletonUtils.clone(inner); hum = curSpecies === 'human'; // (their body, read before yours goes back on)
     for (const o of armorFx.parts) if (o.userData.armPar) { o.userData.armPar.add(o); o.userData.armPar = null; }
     const src = [], dst = []; inner.traverse(o => src.push(o)); m.traverse(o => dst.push(o));
     const at = o => o ? dst[src.indexOf(o)] || null : null;
@@ -36346,7 +36347,7 @@ async function resModel(c) {
     });
     m.position.set(0, 0, 0); m.rotation.set(0, 0, 0);
   } finally { applyLook(wanderer); resetRig(); if (hp) hp.add(held); }
-  return { m, L, human: curSpecies === 'human' }; // the spacesuit's A-pose arms come down; an outfit's already hang
+  return { m, L, human: hum }; // the spacesuit's A-pose arms come down; an outfit's already hang
 }
 async function resSpawn(c, near) {
   const B = { c, id: c.id, al: resAl(c), sp: spOf(c), root: new THREE.Group(), body: null, L: null, ready: false, task: null, t: 0, say: null, sayT: 0,
