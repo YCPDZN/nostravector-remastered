@@ -4080,3 +4080,18 @@ Also fixed: AFK mode's long steps up to a door (on steep ground) were built a si
 Tested in a headless browser on the Moon with three test residents: Vexa built an ordered 4 × 4 wood house next to you, 32 pieces, finished in about 3 game-minutes, then told you so and the order ended. You can walk in through its door onto the floor, and it counts as shelter. Its walls can't be swapped, and none of it went into your save. Brom's house went up 5 pieces while he was away. Both houses came back after the area's pieces were rebuilt, and an old fortress was rebuilt as a 4 × 4 house. No errors.
 
 Not checked: a resident choosing to build on their own in a real session (the same builder as the order, tested), frame rate with eight 8 × 8 resident houses nearby on a phone.
+
+## Residents room together
+
+**Residents move in with each other.** A resident who has no finished house of their own in an area can walk up to someone else's front door and ask for a room ("Vexa! Could I move in with you? I’ll do the dishes."). The owner answers, in person or in the chat if they're away.
+- **Room:** a 2 × 2 house has room for one more, a 4 × 4 for three, an 8 × 8 for six, bigger for ten.
+- **Who says yes:** a guildmate always gets a yes. Otherwise it's yes unless they're on opposite sides (a hero and a villain), and villains sometimes just don't feel like sharing. Turned down, they won't ask that owner again for half an hour.
+- **Living there:** roommates (and owners) spend time at home, inside: walking about, idling, dancing and chatting about their housemates ("Vexa, I made tea!"). They're home more often when you're nearby, so you see it.
+- The house's name tag shows how many live there ("Vexa’s 4 × 4 house · 3 live here"), and the resident list says "rooming with Vexa on The Moon".
+- A roommate who finishes their own house in that area moves into it. If the owner's house is gone, so is the room.
+
+**New order: ROOM WITH A RESIDENT** (AFK window, K → Residents). Each resident you pick moves into a resident's finished house here with a room free. Houses of the others you picked come first, so pick the owner plus their new housemates and they live together. Then the nearest house to you. They live inside, the same as roommates in your own house. **Let them go** ends the order, but they keep the room.
+
+Tested in a headless browser on the Moon with four test residents and Vexa's finished 4 × 4 house: Lumi (hero) walked to the door, asked, Vexa said yes, and Lumi moved in. Skarn (villain) was turned down ("sorry, I don’t share with your sort") and won't ask again for a while. Brom, ordered from the AFK window, moved in and stayed inside the house throughout. The tag read "3 live here". When the house was taken away, the room went with it. No errors.
+
+Not checked: a resident choosing to ask on their own during real play (forced in the test, because residents' travel kept taking Lumi to other worlds).
