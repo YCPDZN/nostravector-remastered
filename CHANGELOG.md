@@ -4611,3 +4611,13 @@ Tested in a headless browser: photos on foot and in space, on Low and High; self
 **Side quests move inside.** In Chapter V the leaders with a hall (Hak, Vishara, Archamus, Am-Grek, Timpur IV and Darius) give and take their quests there, not on the street. Quests from Darius are handed in on Earth.
 
 Tested in a headless browser with a Chapter III save (the white Bastion, the climb, Am-Grek, questions, leaving back to the top floor) and a Chapter V save (every gate, every leader, their quests, Timpur IV's history, and the Commons). No errors. Not tested on a real phone or in Chapter IV.
+
+## Challenging a leader in their throne room
+At war with a leader who has a throne room, under any casus belli (Annihilation, Subjugation, Vassalisation, Tribute or Restoration), you challenge them there. The hall by your ship with the gold beacon is gone for them; landing tells you where they are instead.
+- **Who and where:** Hak in Alphinos; Vishara, or Alexia while she rules, in the Citadel el Erisconos; Timpur IV in Timpur; Archamus in Archiostal at war with the Order; Am-Grek at the top of the white Bastion in Chapter III, and in Archiostal after that, with Archamus stepping in when he falls; Darius Ancin in the House of Commons when the Federation's capital is Earth and New London is open to you.
+- **They wait for you:** while you're at war they sit in their hall whatever the story says (Hak isn't away at Karribassa, Archamus isn't in the gardens).
+- **The challenge:** talk to them and choose **Challenge … · win the war**, which names the casus belli, then confirm. The fight is in their own throne room, in its own colours, with the same carpet, pillars, braziers, banners and throne, at full size for a fight. Walk up the carpet and they come down to meet you.
+- **After:** through the doors and you're back in the throne room. If you won, whoever is still in charge is there. Withdraw through the doors partway and you can challenge them again. A save made mid-fight puts you outside the city gate (outside the Bastion's door for Am-Grek).
+- Zark, Hawthorne, resident rulers, the Terran Emperor and companions you put on a throne still fight you in their halls as before.
+
+Tested in a headless browser: Hak (Subjugation), Vishara (Tribute, then withdrawing and challenging again), Am-Grek and Archamus in Archiostal, Timpur IV, and Am-Grek in the white Bastion in Chapter III (Vassalisation), through the menu, the fight, the win and back into the hall. No errors. Not tested: Alexia, Darius in the Commons, Restoration and Annihilation wars, or a real phone.

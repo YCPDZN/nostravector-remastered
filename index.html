@@ -14401,6 +14401,12 @@ function dgnLayout(f) {
   const room = (sx, sy) => { for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) set(sx * 4 + a, sy * 4 + b); return { sx, sy, c: [sx * 4 + 1, sy * 4 + 1] }; };
   const link = (A, B) => { if (A.sy === B.sy) set(Math.min(A.sx, B.sx) * 4 + 3, A.sy * 4 + 1); else set(A.sx * 4 + 1, Math.min(A.sy, B.sy) * 4 + 3); };
   const rooms = [];
+  if (f === dgnTop() && DGN.lair && DGN.lair.thr) { // a leader's throne room: one long hall, the doors at the south end, the throne at the north
+    for (let j = 3; j <= 12; j++) for (let i = 5; i <= 10; i++) set(i, j);
+    const st = { sx: 1, sy: 3, c: [7.5, 11] }; // you come in by the doors
+    DGN.arena = { c: dgnW(7.5, 7.5), W: 6 * DGN.C, D: 10 * DGN.C, R: 5 * DGN.C, gate: [7, 11], thr: DGN.lair.thr };
+    return { open, rooms: [st], start: st, end: null };
+  }
   if (f === dgnTop()) { // the caldera (or a lair's heart): a short hall up from the stairs, then the round arena and the throne
     const st = room(1 + (R() < .5), 3); rooms.push(st);
     const cx = 7.5, cy = 5.2, r = 4.7;
@@ -14445,7 +14451,8 @@ function dgnBuild(f) {
   const TH = DGN.lair ? DGN.lair.th : null, hot = TH ? .5 : f / 8, floorT = TH ? tex(TH.floor[0], TH.floor[1], DGN.lair.seed + f) : tex('#2a1a16', '#3e2620', 11 + f), wallT = TH ? tex(TH.wall[0], TH.wall[1], DGN.lair.seed + 7 + f) : tex('#3a2420', '#522e24', 23 + f);
   floorT.repeat.set(N, N); wallT.repeat.set(1, 1.4);
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(N * C, N * C), new THREE.MeshStandardMaterial({ map: floorT, roughness: .95 })); fl.rotation.x = -Math.PI / 2; fl.position.set(DGN.O.x, 0, DGN.O.z); fl.receiveShadow = true; g.add(fl);
-  const WH = deck ? CYG_H : 8.6; // the walls' height: five storeys aboard the Cygnus
+  const thrA = f === dgnTop() && DGN.lair && DGN.lair.thr ? THR_ROOMS[DGN.lair.thr] : null; // a leader's own throne room
+  const WH = deck ? CYG_H : thrA ? Math.max(14, thrA.RH || 14) : 8.6; // the walls' height: five storeys aboard the Cygnus
   const ce = new THREE.Mesh(new THREE.PlaneGeometry(N * C, N * C), new THREE.MeshStandardMaterial({ color: deck ? 0x0c0d10 : 0x120a08, roughness: 1 })); ce.rotation.x = Math.PI / 2; ce.position.set(DGN.O.x, WH, DGN.O.z); g.add(ce);
   // walls: every closed cell beside an open one
   const walls = []; for (let j = -1; j <= N; j++) for (let i = -1; i <= N; i++) { if (dgnCell(i, j)) continue; let near = false; for (let a = -1; a <= 1 && !near; a++) for (let b = -1; b <= 1; b++) if (dgnCell(i + a, j + b)) { near = true; break; } if (near) walls.push([i, j]); }
@@ -14455,7 +14462,7 @@ function dgnBuild(f) {
   // lava: glowing cracks across the floors, brighter the higher you go, and a pool in some rooms
   const lavaM = new THREE.MeshBasicMaterial({ color: TH ? new THREE.Color(TH.glow) : new THREE.Color(0xff5a1a).lerp(new THREE.Color(0xffc060), hot * .5) });
   if (deck) cygDecor(g, f); // the galleries, pillars, banners and the window onto Mercury, instead of cracks of lava
-  else for (const rm of DGN.rooms) {
+  else if (!thrA) for (const rm of DGN.rooms) {
     const [cx, cz] = dgnW(rm.c[0], rm.c[1]);
     for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(.18, .04, 3 + R() * 6), lavaM); m.position.set(cx + (R() - .5) * 13, .03, cz + (R() - .5) * 13); m.rotation.y = R() * Math.PI; g.add(m); }
     if (rm !== DGN.start && rm !== DGN.end && R() < .45) { const m = new THREE.Mesh(new THREE.CircleGeometry(1.6 + R(), 18), lavaM); m.rotation.x = -Math.PI / 2; m.position.set(cx + (R() - .5) * 8, .04, cz + (R() - .5) * 8); g.add(m); const s = glowSprite(TH ? TH.glow : 0xff6a2a, 5, .55); s.position.set(m.position.x, .8, m.position.z); g.add(s); }
@@ -14475,9 +14482,10 @@ function dgnBuild(f) {
     const s = glowSprite(col, 5, .6); s.position.y = 2.4; a.add(s); a.userData.door = d; a.userData.glow = s; a.position.set(x, 0, z); g.add(a); return a; };
   DGN.downArch = arch(sx, sz + 1.6, f === 1 ? 0xffc890 : 0x6a8aff, true); DGN.down = { x: sx, z: sz };
   const [wx, wz] = dgnW(DGN.start.c[0] - 1, DGN.start.c[1]);
+  if (thrA) DGN.well = null; else { // (no healing spring in a throne room)
   const well = new THREE.Mesh(new THREE.TorusGeometry(1.1, .3, 8, 18), new THREE.MeshStandardMaterial({ color: 0x3a2a26, roughness: .9 })); well.rotation.x = -Math.PI / 2; well.position.set(wx, .3, wz); g.add(well);
   const wat = new THREE.Mesh(new THREE.CircleGeometry(.95, 18), new THREE.MeshBasicMaterial({ color: 0x5fe8ff })); wat.rotation.x = -Math.PI / 2; wat.position.set(wx, .35, wz); g.add(wat);
-  const ws = glowSprite(0x7fe8ff, 3.4, .6); ws.position.set(wx, 1, wz); g.add(ws); DGN.well = { x: wx, z: wz };
+  const ws = glowSprite(0x7fe8ff, 3.4, .6); ws.position.set(wx, 1, wz); g.add(ws); DGN.well = { x: wx, z: wz }; }
   if (DGN.end) { const [ex2, ez2] = dgnW(DGN.end.c[0], DGN.end.c[1] - 1); DGN.upArch = arch(ex2, ez2 - 1.4, dgnBeaten(f) ? 0xffc94a : 0xff3a2a, dgnBeaten(f)); DGN.up = { x: ex2, z: ez2 }; } else { DGN.upArch = null; DGN.up = null; }
   if (f === dgnTop()) dgnArena(g);
 }
@@ -14540,6 +14548,7 @@ function dgnEnter(f, at, quick) { // go to floor f: at = { x, z } (a save), 'top
     placeCrew().catch(() => null); resRegroup();
     renderTasks(); clock.getDelta();
     if (DGN.lair && DGN.lair.cyg) { const L = DGN.lair; notice(f === dgnTop() ? (lairCleared(L) ? 'The Cygnus · the bridge, empty now' : `The Cygnus · the bridge · ${lairBoss(L).name}`) : `The Cygnus Terra Imperius · deck ${f} of ${L.floors}`, f === dgnTop() ? 'THE BRIDGE' : CYG_DECKS[f].toUpperCase(), 3600); }
+    else if (DGN.lair && DGN.lair.thr) { const L = DGN.lair; notice(L.name, lairCleared(L) ? 'THE THRONE ROOM' : `THE CHALLENGE · ${lairBoss(L).short.toUpperCase()}`, 3600); }
     else if (DGN.lair) { const L = DGN.lair; notice(f === dgnTop() ? (lairCleared(L) ? `${L.name} · the heart, empty now` : `${L.name} · the heart · ${lairBoss(L).name}`) : `${L.name} · floor ${f} of ${L.floors} · the ${natSp(L.S).name}`, f === dgnTop() ? 'THE LAIR’S HEART' : `FLOOR ${f}`, 3600); if (f === 1 && !lairProg(L)) setTimeout(() => lootMsg(natSp(L.S).desc, '#d8c8ff'), 2400); }
     else notice(f === 8 ? 'Olympus Mons · the summit' : `Olympus Mons · floor ${f} of 8 · creatures lv ${dgnLv(f)}–${dgnLv(f) + 3}`, DGN_NAMES[f].toUpperCase(), 3600);
     if (!DGN.lair && f === 1 && !(wanderer.ch3 && wanderer.ch3.dgnSeen)) { wanderer.ch3 = Object.assign({}, wanderer.ch3, { dgnSeen: true }); const c = curChar(); if (c) c.ch3 = wanderer.ch3; saveRoster(); setTimeout(() => lootMsg('Inside the mountain, every XP counts 1.9 ×', '#ffc94a'), 2600); setTimeout(() => lootMsg('Each floor’s warden holds the stairs up · the spring by the stairs heals you', '#cfd6e6'), 5200); }
@@ -14573,6 +14582,7 @@ function dgnLeave() { // back out onto the slope, by the door
     try {
       dgnClearFloor(); DGN.on = false; DGN.open = null; DGN.lair = null; for (const ch of world.chunks.values()) ch.visible = true; dgnRestoreLook();
       const G = LR ? LR.gate : world.dgnGate, p = player.position; if (G) p.set(G.x, wHeight(G.x, G.z + 2), G.z + 2); else p.set(5, wHeight(5, 14.5), 14.5);
+      if (LR && LR.thrBack) { const o = LR.thrBack.out; p.set(o.x, o.y != null ? o.y : groundAt(o.x, o.z, wHeight(o.x, o.z) + 2), o.z); } // back by the throne room's doors (the top of the Bastion, for Am-Grek's)
       player.rotation.y = 0; ex.yaw = Math.PI; ex.snap = true; vel.set(0, 0, 0); updateChunks(99);
       placeOrion().catch(() => null); placeCrew().catch(() => null); resRegroup(); renderTasks();
     } catch (e) { console.error(e); DGN.on = false; DGN.open = null; DGN.lair = null; }
@@ -14581,6 +14591,9 @@ function dgnLeave() { // back out onto the slope, by the door
       fd.style.transition = 'opacity .9s'; fd.style.opacity = 0; setTimeout(() => { fd.style.transition = ''; }, 950);
       notice('The Cygnus Terra Imperius', 'UNDOCKED · BACK IN ORBIT', 2800); return; }
     await dgnWarm();
+    if (LR && LR.thrBack && curArea() === LR.thrBack.area) { // back into the hall, where it happened (the screen stays dark until it's built)
+      state = 'explore'; try { thrEnter(LR.thrBack.room, LR.thrBack.out); } catch (e) { console.error(e); }
+      setTimeout(() => { if (!HOME.on) { fd.style.transition = 'opacity .9s'; fd.style.opacity = 0; } }, 1600); return; }
     state = 'explore'; fd.style.transition = 'opacity .9s'; fd.style.opacity = 0; setTimeout(() => { fd.style.transition = ''; }, 950);
     notice(LR ? LR.name : 'Olympus Mons', LR ? 'BACK ON THE SURFACE' : 'BACK ON THE SLOPE', 2400);
     if (!LR && khzJoined() && (wanderer.chapter | 0) === 3 && !(wanderer.ch3 && wanderer.ch3.hawMars)) { hwmPreload(); setTimeout(() => { if (state === 'explore' && !DGN.on) startHawMars().catch(e => { console.error(e); hwmEnd(); }); }, 1200); } // meanwhile, on the plain below
@@ -14596,7 +14609,7 @@ function dgnNear(p) { // what you can use in here
     return null; }
   if (DGN.lair) { const L = DGN.lair, top = dgnTop();
     if (d(DGN.up, 3)) return { id: 'dgnUp', label: dgnBeaten(DGN.f) ? (DGN.f + 1 === top ? (lairCleared(L) ? 'Down to the lair’s heart' : `Down to the lair’s heart · ${lairBoss(L).short}`) : `Deeper · floor ${DGN.f + 1}`) : 'The way down · the matriarch still stands' };
-    if (d(DGN.down, 3)) return { id: 'dgnDown', label: DGN.f === 1 || (DGN.f === top && lairCleared(L)) ? 'Leave the lair' : `Back up · floor ${DGN.f - 1}` };
+    if (d(DGN.down, 3)) return { id: 'dgnDown', label: L.thr ? (lairCleared(L) ? 'The doors · back to the hall' : 'The doors · withdraw from the challenge') : DGN.f === 1 || (DGN.f === top && lairCleared(L)) ? 'Leave the lair' : `Back up · floor ${DGN.f - 1}` };
     if (d(DGN.well, 2.4)) return { id: 'dgnWell', label: 'Healing spring' };
     return null; }
   if (d(DGN.up, 3)) return { id: 'dgnUp', label: dgnBeaten(DGN.f) ? `Stairs up · floor ${DGN.f + 1}${DGN.f + 1 === 8 ? ' · the summit' : ''}` : 'Stairs up · the warden still stands' };
@@ -14662,6 +14675,7 @@ function makeKhzHammer(kh) { // the hammer: obsidian head bound in brass, runes 
   g.rotation.x = Math.PI / 2; return g;
 }
 function dgnArena(g) {
+  if (DGN.arena && DGN.arena.thr) { thrArena(g); return; } // a leader in their own throne room
   const A = DGN.arena, [cx, cz] = A.c, lavaM = new THREE.MeshBasicMaterial({ color: 0xff6a1a });
   const ring = new THREE.Mesh(new THREE.RingGeometry(A.R - 3.2, A.R - 2.4, 64), lavaM); ring.rotation.x = -Math.PI / 2; ring.position.set(cx, .05, cz); g.add(ring);
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, p = new THREE.Mesh(new THREE.CylinderGeometry(.6, .9, 9 + (i % 3) * 2, 6), new THREE.MeshStandardMaterial({ color: 0x0e0a10, roughness: .3, metalness: .5 })); p.position.set(cx + Math.cos(a) * (A.R - 1.2), 4.5, cz + Math.sin(a) * (A.R - 1.2)); g.add(p); const s = glowSprite(0xff5a1a, 3, .7); s.position.set(p.position.x, 9.5, p.position.z); g.add(s); DGN.fx.push(s); }
@@ -15537,6 +15551,7 @@ const LHALL = { g: null, at: null, x: -18, z: 24 };
 function leaderHallBuild() {
   if (LHALL.g && LHALL.g.parent) LHALL.g.parent.remove(LHALL.g); LHALL.g = null; LHALL.at = null;
   const H = leaderHere(); if (!H) return;
+  const room = thrRoomOf(H.Lo); if (room) { const X = H.Lo.list[0]; setTimeout(() => lootMsg(tiPhone() ? `${X.boss} waits in the throne room · challenge them there` : `${X.full} waits for you in the throne room · ${room === 'bastion' ? 'at the top of the Bastion' : 'through the gate at the heart of the city'} · challenge them there to win the war`, '#ffd36a'), 3800); return; }
   const x = LHALL.x, z = LHALL.z, y = wHeight(x, z), g = new THREE.Group(), st = new THREE.MeshStandardMaterial({ color: 0x2a2630, roughness: .6, metalness: .4 }), gold = new THREE.MeshStandardMaterial({ color: 0xd8b060, metalness: .8, roughness: .3, emissive: 0x3a2808, emissiveIntensity: .6 });
   g.position.set(x, y, z); g.rotation.y = Math.atan2(-x, -z);
   for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 7, 1.4), st); p.position.set(s * 2.6, 3.5, 0); p.castShadow = true; g.add(p); const c = new THREE.Mesh(new THREE.ConeGeometry(.9, 1.6, 4), gold); c.position.set(s * 2.6, 7.8, 0); g.add(c); }
@@ -34042,7 +34057,7 @@ function updateWorldMode(dt) {
   // where's home, and your nearest beacon
   const dist = Math.hypot(p.x - 8, p.z), dirs = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
   const brg = (x, z) => dirs[((Math.round(Math.atan2(-(z - p.z), x - p.x) / (Math.PI / 4)) % 8) + 8) % 8];
-  let nav = DGN.on && DGN.lair ? `${DGN.lair.name} · ${DGN.f === dgnTop() ? 'the heart' : `floor ${DGN.f} of ${DGN.lair.floors}`}` : DGN.on ? `Olympus Mons · ${DGN.f === 8 ? 'the summit' : `floor ${DGN.f} of 8`} · ${DGN_NAMES[DGN.f]}` : isPl() || (world.adVisit && (curArea() === 'africa' || curArea() === 'europe')) ? (d => d < 8 ? 'At your ship' : `Your ship · ${Math.round(d)} m · ${brg(shipX(), shipZ() + 10)}`)(Math.hypot(p.x - shipX(), p.z - shipZ() - 10)) : curArea() === 'europe' ? (d => d < 6 ? 'At the Houses of Parliament' : `Parliament · ${Math.round(d)} m · ${brg(LON.door.x, LON.door.z)}`)(Math.hypot(p.x - LON.door.x, p.z - LON.door.z)) : dist < 6 ? 'At the station' : `Station · ${Math.round(dist)} m · ${brg(8, 0)}`;
+  let nav = DGN.on && DGN.lair ? `${DGN.lair.name} · ${DGN.lair.thr ? (lairCleared(DGN.lair) ? 'the challenge won' : 'the challenge') : DGN.f === dgnTop() ? 'the heart' : `floor ${DGN.f} of ${DGN.lair.floors}`}` : DGN.on ? `Olympus Mons · ${DGN.f === 8 ? 'the summit' : `floor ${DGN.f} of 8`} · ${DGN_NAMES[DGN.f]}` : isPl() || (world.adVisit && (curArea() === 'africa' || curArea() === 'europe')) ? (d => d < 8 ? 'At your ship' : `Your ship · ${Math.round(d)} m · ${brg(shipX(), shipZ() + 10)}`)(Math.hypot(p.x - shipX(), p.z - shipZ() - 10)) : curArea() === 'europe' ? (d => d < 6 ? 'At the Houses of Parliament' : `Parliament · ${Math.round(d)} m · ${brg(LON.door.x, LON.door.z)}`)(Math.hypot(p.x - LON.door.x, p.z - LON.door.z)) : dist < 6 ? 'At the station' : `Station · ${Math.round(dist)} m · ${brg(8, 0)}`;
   if (isPl() && !DGN.on) { const q = questTarget(); if (q && q.label !== 'Your ship') { const qd = q.far || Math.hypot(q.x - p.x, q.z - p.z); nav = `<b class="nav-q">◆ ${q.label} · ${qd > 1000 ? (qd / 1000).toFixed(1) + ' km' : Math.round(qd) + ' m'} · ${brg(q.x, q.z)}</b><br>` + nav; } } // where the quest is, above the way home (the siege: Hawthorne's base, not your ship)
   if (ex.vehicle) nav = `Rover · ${Math.round(Math.abs(ex.vehicle.speed) * 3.6)} km/h<br>` + nav;
   let bb = null, bdist = 1e9;
@@ -42184,6 +42199,7 @@ const thrFacGone = f => ['destroyed', 'subjugated'].includes(dipRes(f));
 function thrWhoIn(room) { // who holds court in this room right now (and if nobody, where they are)
   if (!wanderer) return { ids: [] }; const ch = wanderer.chapter | 0, c4 = wanderer.ch4 || {}, after = ch === 4 && c4.timeSkip, gathered = ch === 4 && c4.taroBack; // in IV, once Tyrotaronus is back, the leaders gather with Hak in Alphinos
   if (thrSlain()) return { ids: [], why: 'Nobody sits on the throne. Since Carax, nobody has dared.' };
+  { const T = thrFightFor(room); if (T) return { ids: thrFightIds(T), war: T }; } // at war: they wait for your challenge here, whatever the story says
   const ok = (id, fac) => !thrInParty(id) && !(fac && thrFacGone(fac));
   if (room === 'bastion') { if (ch !== 3) return { ids: [] }; if (fxZarkBastion()) return { ids: [], why: 'Lord Zark holds the Bastion now.' }; return ok('amgrek', 'grek') ? { ids: ['amgrek'] } : { ids: [], why: 'The High Hierarch is not here.' }; }
   if (room === 'alphinos') { if (ch === 3) return { ids: [], why: 'The Emperor is at Karribassa, on Janira Prime.' }; if (ch === 4) return { ids: [], why: after ? 'The Emperor receives you outside, on the palace steps.' : 'The Emperor is away.' }; return ok('hak', 'chompy') ? { ids: ['hak'] } : { ids: [], why: 'The Emperor is not here.' }; }
@@ -42202,25 +42218,26 @@ function thrEnter(room, out, lbl) { // through the doors: a home of its own kind
   if (room === 'bastion') { H.ox = BST.x; H.oz = BST.z; } // built over the Bastion's own footprint, so you never leave it
   homeEnter(H, []);
 }
-function thrBuild(H) { // the hall: a long carpet from the doors to the throne, pillars, braziers, banners, and each people's own touches
+function thrBuild(H) { // the room you walk into: built 900 m up, like every home
   const R = THR_ROOMS[H.throne], W = R.W || 24, D = R.D || 40, RH = R.RH || 14, cx = H.ox, cz = H.oz, y = wHeight(cx, cz) + 900;
   const G = new THREE.Group(); G.position.set(cx, y, cz); wScene.add(G); HOME.G = G; HOME.y = y; HOME.cols = []; HOME.mats = []; HOME.looks = [];
-  const mats = HOME.mats, M = (c, o = {}) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7, metalness: .05, emissive: c, emissiveIntensity: .22 }, o)); mats.push(m); return m; };
+  HOME.room = { x0: cx - W / 2 + .3, x1: cx + W / 2 - .3, z0: cz - D / 2 + .3, z1: cz + D / 2 - .3, top: y + RH - .4 };
+  HOME.exit = { x: cx, z: cz - D / 2 + 1.4 };
+  thrHall(H.throne, G, W, D, RH, HOME.mats, (x0, x1, z0, z1) => HOME.cols.push([cx + Math.min(x0, x1), cx + Math.max(x0, x1), cz + Math.min(z0, z1), cz + Math.max(z0, z1)]), (x, z, label, lines, r = 2) => HOME.looks.push({ x: cx + x, z: cz + z, r, label, lines }));
+}
+function thrHall(room, G, W, D, RH, mats, col, look) { // the hall: a long carpet from the doors to the throne, pillars, braziers, banners, and each people's own touches (in local space: the doors at -z, the throne at +z)
+  const R = THR_ROOMS[room], M = (c, o = {}) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7, metalness: .05, emissive: c, emissiveIntensity: .22 }, o)); mats.push(m); return m; };
   const B = c => { const m = new THREE.MeshBasicMaterial({ color: c }); mats.push(m); return m; };
   const add = (geo, m, x, yy, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, yy, z); o.rotation.y = ry; G.add(o); return o; };
   const box = (w, h, d, m, x, yy, z, ry = 0) => add(new THREE.BoxGeometry(w, h, d), m, x, yy, z, ry);
-  const col = (x0, x1, z0, z1) => HOME.cols.push([cx + Math.min(x0, x1), cx + Math.max(x0, x1), cz + Math.min(z0, z1), cz + Math.max(z0, z1)]);
-  const look = (x, z, label, lines, r = 2) => HOME.looks.push({ x: cx + x, z: cz + z, r, label, lines });
   const shell = new THREE.Mesh(new THREE.BoxGeometry(W, RH, D), M(R.wall, { side: THREE.BackSide, emissiveIntensity: R.gold ? .2 : .26 })); shell.position.y = RH / 2; G.add(shell);
   add(new THREE.PlaneGeometry(W - .02, D - .02), M(R.floor, { roughness: R.ice || R.gold ? .25 : .7, metalness: R.ice || R.gold ? .25 : .05, emissiveIntensity: R.gold ? .14 : .2 }), 0, .01, 0).rotation.x = -Math.PI / 2;
   for (const [x0, x1, z0, z1] of [[-W / 2 - .3, -W / 2, -D / 2, D / 2], [W / 2, W / 2 + .3, -D / 2, D / 2], [-W / 2, W / 2, D / 2, D / 2 + .3], [-W / 2, W / 2, -D / 2 - .3, -D / 2]]) col(x0, x1, z0, z1);
-  HOME.room = { x0: cx - W / 2 + .3, x1: cx + W / 2 - .3, z0: cz - D / 2 + .3, z1: cz + D / 2 - .3, top: y + RH - .4 };
   const trim = M(R.trim, { metalness: .8, roughness: .3, emissiveIntensity: .5 }), glow = B(R.glow), ban = M(R.ban, { side: THREE.DoubleSide, emissiveIntensity: .45 }), car = M(R.car, { roughness: .95, emissiveIntensity: .3 });
   const stone = M(R.gold ? 0xfaf6ea : R.wall, { roughness: .5, emissiveIntensity: R.gold ? .35 : .22 });
   // the doors you came in by, framed in light: the way out
   box(3.4, 5, .1, M(0x1c1814), 0, 2.5, -D / 2 + .06); box(4, .3, .2, trim, 0, 5.15, -D / 2 + .1); for (const s of [-1, 1]) box(.3, 5.3, .2, trim, s * 1.85, 2.65, -D / 2 + .1);
   box(3.2, .06, .06, glow, 0, 4.9, -D / 2 + .14);
-  HOME.exit = { x: cx, z: cz - D / 2 + 1.4 };
   // the carpet, all the way to the dais; the dais and the throne
   add(new THREE.PlaneGeometry(2.8, D - 6), car, 0, .03, -1.5).rotation.x = -Math.PI / 2;
   for (const s of [-1, 1]) add(new THREE.PlaneGeometry(.14, D - 6), trim, s * 1.47, .035, -1.5).rotation.x = -Math.PI / 2;
@@ -42230,7 +42247,7 @@ function thrBuild(H) { // the hall: a long carpet from the doors to the throne, 
   for (const s of [-1, 1]) box(.3, .9, 1.8, trim, s * (tw / 2 + .1), 1.9, tz);
   if (R.commons) { box(tw + .6, .4, 2.2, trim, 0, 5.1, tz + .2); } // the Speaker's canopy
   col(-tw / 2 - .6, tw / 2 + .6, tz - 1.1, D / 2);
-  look(0, tz - 2.9, R.commons ? 'The Speaker’s chair' : 'The throne', thrThroneLines(H.throne), 1.2);
+  look(0, tz - 2.9, R.commons ? 'The Speaker’s chair' : 'The throne', thrThroneLines(room), 1.2);
   // pillars down both sides (benches, in the Commons), braziers between them, banners on the walls
   const zs = []; for (let z = -D / 2 + 6; z < dz - 2.5; z += 6.2) zs.push(z);
   if (R.commons) { const leather = M(0x2f6b45, { roughness: .7, emissiveIntensity: .25 }), oak = M(0x4a2f1c, { roughness: .6 });
@@ -42306,6 +42323,58 @@ function thrGateNear(p) {
   return { id: 'thrGate', label: `${THR_ROOMS[T.key].name.split(' · ').slice(-1)[0].replace(/^the /, 'The ')}${who.length ? ' · ' + who.map(id => THR_WHO[id].short).join(' & ') : ''}` };
 }
 function thrGateUse() { const T = world.cityG && world.cityG.userData.thrGate; if (!T) return; sfx.whoosh(); thrEnter(T.key, { x: T.x, z: T.z + 2.4 }); }
+// ---- the challenge: a leader at war with you (Annihilation, Subjugation, Vassalisation, Tribute or Restoration) fights you in their own throne room ----
+function thrRoomOf(Lo) { // the throne room a war's leader holds court in, if they have one
+  const X = Lo && Lo.list && Lo.list[0], at = Lo && Lo.at; if (!X) return null; const k = X.key, P = at ? bodyById(at) : null;
+  if (k === 'hak' && at === 'aridaxx') return 'alphinos';
+  if ((k === 'vishara' || k === 'alexia') && at === 'eris') return 'citadel';
+  if (k === 'taredesiba' && P && P.name === 'Timpur Prime') return 'timpur';
+  if (k === 'archamus' && at === 'archiostal') return 'archiostal';
+  if (k === 'amgrek') return at === 'carax' ? (bstWhite() ? 'bastion' : null) : at === 'archiostal' ? 'archiostal' : null;
+  if (k === 'darius' && at === 'earth' && lonOpen()) return 'commons'; // (while New London is closed to you, he holds court by your ship, as before)
+  return null;
+}
+function thrFightFor(room) { // a war whose leader you'd challenge in this room
+  if (!wanderer || (wanderer.chapter | 0) < 3) return null;
+  try { const D = dip(); for (const F of dipFacsNow()) { const W = D.wars[F.id]; if (!W || W.won) continue; const Lo = leaderOf(F); if (Lo && thrRoomOf(Lo) === room) return { F, W, Lo, P: bodyById(Lo.at) }; } } catch (e) { console.error(e); }
+  return null;
+}
+const THR_FIGHT_ID = { hak: 'hak', vishara: 'vishara', alexia: 'alexia', darius: 'darius', taredesiba: 'timpur', archamus: 'archamus', archamusU: 'archamus', amgrek: 'amgrek' };
+const thrFightIds = T => [...new Set(T.Lo.list.map(X => THR_FIGHT_ID[X.key]).filter(Boolean))];
+const dipCbName = T => { const cb = T.W && T.W.cb; return (CBS[cb] && CBS[cb].name) || 'at war'; };
+function thrChallenge(room) {
+  const T = thrFightFor(room); if (!T || !HOME.on || !HOME.house || HOME.house.throne !== room) return;
+  const X = T.Lo.list[0], more = T.Lo.list.slice(1);
+  openChoice(`${X.full.toUpperCase()} · LV ${X.lv}`, [
+    { text: tiPhone() ? `Fight ${X.boss} (lv ${X.lv})${more.length ? `, then ${more.map(o => o.boss).join(', ')}` : ''}` : `Face ${X.full} (lv ${X.lv})${more.length ? `, then ${more.map(o => `${o.full} (lv ${o.lv})`).join(', ')}` : ''}, here in the throne room · win the war`, onPick: () => thrFight(room, T) },
+    { text: 'Not yet', onPick: () => {} }], `${dipFacName(T.F)} · ${dipCbName(T)}`);
+}
+function thrFight(room, T) { // the hall clears, and it's you and them
+  const H = HOME.house; if (!H || !H.throne || state !== 'explore') return;
+  const out = H.out(), area = H.area, R = THR_ROOMS[room];
+  const L = leaderLair(T.F, T.W, T.Lo, T.P || (world.planet && world.planet.P) || bodyById('earth'));
+  Object.assign(L, { thr: room, th: thrTh(room), name: R.name, thrBack: { room, out, area } });
+  const fd = $('#fade'); state = 'loadingCh'; fd.style.transition = 'opacity .5s'; fd.style.opacity = 1; ex.keys.clear(); vel.set(0, 0, 0); sfx.thud();
+  setTimeout(async () => {
+    try { npcClear(); homeTeardown(); HOME.house = null; HOME.inside = []; NPC.area = null; const p = player.position; p.set(out.x, out.y != null ? out.y : wHeight(out.x, out.z), out.z); lairEnter(L, room === 'bastion' ? { x: BST.x, z: BST.z + BST_W / 2 + 1 } : { x: out.x, z: out.z - 2 }, 1, null, true); } // (the gate is where a save made mid-fight puts you: outside the Bastion's door, not halfway up it)
+    catch (e) { console.error(e); try { dgnBail(); } catch (e2) {} }
+    await dgnWarm(); state = 'explore'; fd.style.transition = 'opacity .9s'; fd.style.opacity = 0; setTimeout(() => { fd.style.transition = ''; }, 950);
+  }, 520);
+}
+function thrTh(room) { // the lair look, in the room's own colours
+  const R = THR_ROOMS[room], C = c => new THREE.Color(c), hx = c => '#' + c.getHexString();
+  return { hue: 0, floor: [hx(C(R.floor)), hx(C(R.floor).multiplyScalar(.9))], wall: [hx(C(R.wall)), hx(C(R.wall).multiplyScalar(.9))], emis: C(R.wall).multiplyScalar(.3).getHex(), glow: R.glow, light: R.glow,
+    fog: C(R.wall).multiplyScalar(.35).getHex(), hemi: [C(0xffffff).lerp(C(R.glow), .3).getHex(), C(R.floor).multiplyScalar(.4).getHex()], word: [], place: [] };
+}
+function thrArena(g) { // the throne room itself, built over the arena's hall: the doors behind you, the throne ahead
+  const A = DGN.arena, room = A.thr, R = THR_ROOMS[room], [cx, cz] = A.c, W = A.W - .2, D = A.D - .2, RH = Math.max(14, R.RH || 14);
+  const G = new THREE.Group(); G.position.set(cx, 0, cz); G.rotation.y = Math.PI; g.add(G); // turned round: the throne to the north, where the arena's throne always is
+  thrHall(room, G, W, D, RH, [], (x0, x1, z0, z1) => { const a = cx - Math.max(x0, x1), b = cx - Math.min(x0, x1), c = cz - Math.max(z0, z1), d = cz - Math.min(z0, z1); if (b - a > W - 1 || d - c > D - 1) return; DGN.solid.push({ x: (a + b) / 2, z: (c + d) / 2, hw: (b - a) / 2, hd: (d - c) / 2 }); }, () => {});
+  for (const k of [-1, 1]) { const Lt = new THREE.PointLight(R.glow, 55, 70, 1.4); Lt.position.set(cx, RH - 2, cz + k * D / 4); g.add(Lt); }
+  const L = new THREE.PointLight(R.glow, 60, 50, 1.4); L.position.set(cx, 8, cz - D / 2 + 8); g.add(L); DGN.arenaL = L;
+  A.throne = [cx, cz - D / 2 + 3]; DGN.curtain = null; DGN.barrier = false;
+  lairBossPlace();
+}
 // ---- talking to them ----
 const thrAl = () => { const a = ((wanderer.align && wanderer.align.p) | 0); return a >= 34 ? 'good' : a <= -34 ? 'evil' : 'neutral'; };
 const thrWar = id => { const f = { amgrek: 'grek', archamus: thrCh() === 3 ? 'order' : 'grek', hak: 'chompy', vishara: 'erisian', alexia: 'erisian', darius: 'hfos', timpur: 'timpur' }[id]; try { const w = f && dipWar(f); return !!(w && !w.won); } catch (e) { return false; } };
@@ -42318,6 +42387,7 @@ function thrTalk(L) {
 }
 function thrMenu(L) {
   const id = L.id, K = THR_KB[id], nm = THR_WHO[id].name, opts = [{ text: 'Ask anything', onPick: () => thrAsk(L) }];
+  { const T = HOME.house && thrFightFor(HOME.house.throne); if (T && thrFightIds(T).includes(id)) opts.unshift({ text: tiPhone() ? `Challenge ${T.Lo.list[0].boss} · win the war` : `Challenge ${T.Lo.list[0].full} · win the war (${dipCbName(T)})`, onPick: () => thrChallenge(HOME.house.throne) }); }
   const Q = thrSQ(id); if (Q) opts.push({ text: 'Is there anything I can do for you?', onPick: () => giverTalk({ leader: id, name: Q.name }) });
   opts.push({ text: id === 'timpur' ? 'Tell me about yourself' : 'Who are you, really?', onPick: () => thrSay(L, K.about()) });
   if (id === 'timpur') opts.push({ text: 'Tell me the history of your people', onPick: () => thrHistory(L) });
