@@ -4578,3 +4578,20 @@ Your wanderer carries a paper notebook now. Make pages and type whatever you lik
 - **On phones:** one page at a time, with **Pages** for the list, and the page shrinks to sit above the keyboard.
 
 Tested in a headless browser: writing, new pages, tearing out, both years, saving, loading, two wanderers, editing a wanderer, opening it on foot and in space, and phone sizes both ways up. No errors. Not tested on a real phone with its own keyboard.
+
+## A camera, sketches, and residents' diaries
+**The camera.** Press **O** on foot, aboard or in space (or Pause → **Camera**). The world stands still, the HUD goes, and you frame a shot.
+- **Framing:** drag to look, WASD to move, E and Q for up and down, and the wheel to zoom. On phones, drag with one finger, move and pinch with two, or use the pad. The lens stays within a short distance of you (further in space).
+- **Face me** turns the lens round for a selfie (**Face the ship** in space), and **Hide me** takes you out of the shot.
+- **Photos** go in your journal. **Put it on a page** gives the last one a page of its own; the rest wait under **Photo** in the journal until you stick them somewhere. Each can have a caption, and **Save picture** downloads it.
+- **Room:** up to 120 photos for each wanderer. They're small (20 to 50 KB each in testing), and they're in your save and in exported saves.
+
+**Sketches.** **Sketch** in the journal opens a drawing pad: six colours, three line widths, a rubber, undo and clear, with a mouse, finger or pen. It goes on the page when you're done, and you can open it later and keep drawing.
+
+**Residents' diaries.** Every resident keeps a diary, written from what really happens to them: founding an empire, wars won and lost, houses, roommates, guilds, lairs, fights, arrests and deaths, and meeting you. On quiet days they write about other things. Each writes in their own voice, from their personality and alignment.
+- **Asking:** talk to a resident on foot and choose **Can I read your diary?** They'll say yes once they trust you. Talking to them, trading with them and sharing a guild all help. Kind, cheerful, charming and loyal residents open up sooner; shy, proud and grumpy ones, and villains, later. War with their empire sets you back.
+- **Sneaking a look:** they might catch you at once, and every page you turn is another risk. If they do, they trust you less, they write about it, and they keep the diary on them for ten minutes. You can apologise, flatter them, or make it worse.
+- **Wanderers you sent into the world:** the journal you wrote as them is at the front of their diary, photos and sketches included. You can read it, but not change it.
+- **Residents you already have** start with what's on record: the day they set out, and their empire, guild, house and roommates.
+
+Tested in a headless browser: photos on foot and in space, on Low and High; selfies, hiding, captions, throwing photos away, saving and loading; drawing, rubbing out, undo and editing a sketch later; diaries from real wars, deaths, guilds and lair runs, asking, sneaking, getting caught and apologising; and phone sizes both ways up. The journal's own tests still pass. No errors. Not tested on a real phone, on Ultra, aboard your ship, or inside a lair.
