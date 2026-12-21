@@ -4553,3 +4553,17 @@ Wanderers and residents can have names of up to **28 characters** (it was 14), s
 - **Allowed characters:** unchanged (A–Z, 0–9, spaces, full stops and hyphens).
 - **Main menu:** a long name beside Wanderers wraps onto another line instead of widening the menu on small phones.
 - **Cantina brawls:** a long name wraps inside its own half of the fight bar.
+
+## Lip sync in every cutscene
+Everyone who speaks on screen in a cutscene now moves their mouth, with a mouth made for their own model.
+- **Why some had none:** cutscene voices never reached the code that moves the lips, Malia's and Nico's mouth parts were looked up under the wrong names, and many scenes and models had no lip sync at all.
+- **In time with the voice:** each clip is analysed once, the first time it plays, for how loud it is and whether the sound is wide or round. The mouth opens on the words and shuts in the pauses. Lines without a voice clip move with the letters of the subtitle.
+- **Made for each character:**
+  - **Faces** (humans, Chompy, Erisians, Grek, Taredesibans and most of the cast): the lips part and the chin drops, with teeth and a tongue inside. Beards and cheeks stay in place.
+  - **Models with a jaw joint:** the jaw itself moves.
+  - **Dragons and beaked characters:** the snout or beak opens.
+  - **Helmets and masks** (Croxian, Archamus hooded and the like): no mouth is drawn. The vents or lights pulse with the voice.
+- **Who it covers:** the nightmares, the falls and deaths, the visions and dreams, the London flashback, the cantina arrest, the trial, every ending, and people you talk to in the world who use the same models.
+- **Off camera:** voices with nobody in shot (radio calls, "A VOICE IN THE DARK", your own first-person lines) have no lips to move.
+
+Tested in a headless browser: more than 30 scenes played through, logging whether the speaker's mouth moved on each line. Every speaker in shot moved. About 40 models were checked with the mouth shut, half open and wide open. With the real sound engine, the mouth followed the voice's loudness closely, at about 0.04 ms a frame. Not tested: touch controls, Ultra graphics, the ice-pier meeting with James, the pod landing, and most in-world conversations.

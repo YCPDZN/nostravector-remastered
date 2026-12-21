@@ -4895,7 +4895,7 @@ const sfx = (() => {
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     s.connect(lp); lp.connect(g); g.connect(master); s.start(t); s.stop(t + dur);
   }
-  let sevBus = null;
+  let sevBus = null; const saidAt = new WeakMap(); // when each spoken clip started: by the sound's own clock, and the page's
   return {
     init,
     // an audio context for the Sevirrus cutscenes (played in a frame): it is this one, so their sound starts without a tap of its own and
@@ -5017,7 +5017,7 @@ const sfx = (() => {
         if (!ctx || !buf) { res(); return; }
         try { if (narrSrc) narrSrc.stop(); } catch {}
         const src = ctx.createBufferSource(), g = ctx.createGain();
-        src.buffer = buf; g.gain.value = vol; src.connect(g); g.connect(master); src.onended = () => { if (narrSrc === src) narrSrc = null; res(); }; src.start(); narrSrc = src;
+        src.buffer = buf; g.gain.value = vol; src.connect(g); g.connect(master); src.onended = () => { if (narrSrc === src) narrSrc = null; res(); }; src.start(); narrSrc = src; saidAt.set(src, [ctx.currentTime, performance.now()]);
       });
     },
     // a voice from far away / through ringing ears: muffled and quieter
@@ -5027,7 +5027,7 @@ const sfx = (() => {
         try { if (narrSrc) narrSrc.stop(); } catch {}
         const src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
         lp.type = 'lowpass'; lp.frequency.value = 850; lp.Q.value = .7; g.gain.value = vol;
-        src.buffer = buf; src.connect(lp); lp.connect(g); g.connect(master); src.onended = () => { if (narrSrc === src) narrSrc = null; res(); }; src.start(); narrSrc = src;
+        src.buffer = buf; src.connect(lp); lp.connect(g); g.connect(master); src.onended = () => { if (narrSrc === src) narrSrc = null; res(); }; src.start(); narrSrc = src; saidAt.set(src, [ctx.currentTime, performance.now()]);
       });
     },
     breath(v = 1) { noise(.42, 1100, 260, .05 * v); },
@@ -5054,8 +5054,14 @@ const sfx = (() => {
       try { if (voiceSrc) voiceSrc.stop(); } catch {}
       if (!vAn) { vAn = ctx.createAnalyser(); vAn.fftSize = 1024; vAn.connect(master); vData = new Float32Array(vAn.fftSize); }
       const src = ctx.createBufferSource(), g = ctx.createGain();
-      src.buffer = buf; g.gain.value = vol; src.connect(g); g.connect(vAn); src.start(); voiceSrc = src;
+      src.buffer = buf; g.gain.value = vol; src.connect(g); g.connect(vAn); src.start(); voiceSrc = src; saidAt.set(src, [ctx.currentTime, performance.now()]);
       src.onended = () => { if (voiceSrc === src) voiceSrc = null; };
+    },
+    // for the lips: the clip on a channel ('voice', 'narr', or whichever is speaking), and how many seconds into a clip we are (−1: not playing)
+    speaking(ch) { const s = ch === 'voice' ? voiceSrc : ch === 'narr' ? narrSrc : narrSrc || voiceSrc; return s && saidAt.has(s) ? s.buffer : null; },
+    clipTime(buf) {
+      const s = !buf || !ctx ? null : narrSrc && narrSrc.buffer === buf ? narrSrc : voiceSrc && voiceSrc.buffer === buf ? voiceSrc : null, a = s && saidAt.get(s); if (!a) return -1;
+      const t = ctx.state === 'running' ? ctx.currentTime - a[0] - (ctx.outputLatency || 0) : (performance.now() - a[1]) / 1000; return t <= buf.duration ? Math.max(0, t) : -1; // (a headset's delay counted)
     },
     voiceLevel() {
       if (!vAn || !voiceSrc) return 0;
@@ -5904,15 +5910,9 @@ function setupJames(m) {
     else if (!/^pants/.test(n)) upper.attach(o);
   }
   ra.attach(hand);
-  // lip sync: hinge the jaw just below the ears, and let the mouth line open
-  const jawMesh = meshes.find(o => /^jaw/i.test(o.name || '')), mouthMesh = meshes.find(o => /^mouth/i.test(o.name || ''));
-  const jawP = piv(0, 1.565, -.03), mouthP = piv(0, 1.551, .18);
-  m.updateMatrixWorld(true);
-  head.attach(jawP); head.attach(mouthP);
-  if (jawMesh) jawP.attach(jawMesh);
-  if (mouthMesh) mouthP.attach(mouthMesh);
   for (const g of [head, la, ra]) upper.attach(g);
-  Object.assign(james, { root, model: m, k: 1, body: upper, head, la, ra, ll, rl, hand, jawP, mouthP, mouthY: mouthP.position.y, mouth: 0, phase: 0, ready: true, walking: false, speed: 1.6, stopZ: 3.25, lean: 0, headTilt: 0, headYaw: 0, raise: 0 });
+  Object.assign(james, { root, model: m, k: 1, body: upper, head, la, ra, ll, rl, hand, H: 1.85, rest: new Map(), phase: 0, ready: true, walking: false, speed: 1.6, stopZ: 3.25, lean: 0, headTilt: 0, headYaw: 0, raise: 0 });
+  m.userData.glb = 'jamesGlb'; speakRig(james); // his mouth (see the lip sync)
   const lan = new THREE.Group();
   lan.add(new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, .18, 12), new THREE.MeshStandardMaterial({ color: 0x2a2d33, metalness: .6, roughness: .4 })));
   const core = new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); core.position.y = .01; lan.add(core);
@@ -5943,13 +5943,7 @@ function jamesTick(dt) {
   damp(J.ra.rotation, 'x', -J.raise + W.ra * (1 - Math.min(1, J.raise)), J.walking ? 12 : 3, dt); // his lantern arm swings too, less when it's raised
   J.body.rotation.z = Math.sin(time * 1.3) * .012;
   if (J.swing) { J.la.rotation.x = -1.35 + Math.sin(time * 7) * 1.05; J.body.rotation.x = .12 + Math.sin(time * 7) * .06; }
-  if (J.jawP) {
-    const target = J.quiet ? 0 : clamp((sfx.voiceLevel() - .015) / .24, 0, 1);
-    J.mouth += (target - J.mouth) * Math.min(1, dt * (target > J.mouth ? 28 : 14));
-    J.jawP.rotation.x = J.mouth * .24;
-    J.mouthP.scale.y = 1 + J.mouth * 3.4;
-    J.mouthP.position.y = J.mouthY - J.mouth * .006;
-  }
+  if (J.lips) lipDrive(J.lips, lipLine(/JAMES/) || (J.quiet || ex.dlg ? LIP_SHUT : lipVoice()), dt);
 }
 
 function makeFrost() {
@@ -6554,7 +6548,7 @@ const NARR_TEXT = [
 ];
 const STORM_LEN = 300; // the super blizzard lasts five minutes of active play once it hits
 const waitMs = ms => new Promise(r => setTimeout(r, ms));
-function showNarr(who, text) { lipState.narrWho = who; lipState.narrUntil = Math.max(lipState.narrUntil, performance.now() + (text ? Math.min(6000, 600 + text.length * 45) : 0)); const el = $('#xNarr'); $('#xNarrW').textContent = who; $('#xNarrT').textContent = text || ''; el.classList.toggle('notext', !text); el.classList.toggle('long', !!text && text.length > 90); el.classList.add('on'); }
+function showNarr(who, text) { lipState.narrWho = who; lipState.narrT = performance.now(); lipState.narrText = text || ''; lipState.had = false; const el = $('#xNarr'); $('#xNarrW').textContent = who; $('#xNarrT').textContent = text || ''; el.classList.toggle('notext', !text); el.classList.toggle('long', !!text && text.length > 90); el.classList.add('on'); }
 function hideNarr() { lipState.narrWho = null; $('#xNarr').classList.remove('on'); }
 function stopNarration() { world.narrTok = (world.narrTok || 0) + 1; world.narrating = false; sfx.stopNarr(); hideNarr(); }
 async function stormHits() {
@@ -6966,7 +6960,7 @@ function loadCroxian() {
     const el = document.getElementById('cpCroxian'); if (!el) return null;
     const bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const sc = await parseGlb(u8.buffer); const R = autoRig(SkeletonUtils.clone(sc), SPECIES.chompy.height); // same height as a Chompy wanderer, shorter than a Grek
+    const sc = await parseGlb(u8.buffer, 'cpCroxian'); const R = autoRig(SkeletonUtils.clone(sc), SPECIES.chompy.height); // same height as a Chompy wanderer, shorter than a Grek
     armRig(R, 'none'); R.weapon = 'sword';
     const sock = R.rh ? boneSocket(R.rh) : R.ra ? handSocket(R.ra) : null; if (sock) { const sy = makeScythe(); sock.add(sy); R.gear.push(sy); }
     R.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -7236,7 +7230,7 @@ async function startCh2Intro(from) {
     const el = document.getElementById('cpOrion');
     if (el && !ci.orion) {
       const bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      const R = autoRig(SkeletonUtils.clone(await parseGlb(u8.buffer)), 1.85); armRig(R, 'none'); R.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); R.lips = faceRig(R.root); ci.orion = R;
+      const R = autoRig(SkeletonUtils.clone(await parseGlb(u8.buffer, 'cpOrion')), 1.85); armRig(R, 'none'); R.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); speakRig(R); ci.orion = R;
     }
   } catch (e) { console.error('Orion failed to load', e); }
   if (ci.orion) { afScene.add(ci.orion.root); ci.orion.root.position.set(1.5, 0, 26); ci.orion.root.rotation.set(0, Math.PI, 0); ci.orion.root.visible = true; ci.orion.mode = 'idle'; }
@@ -7246,23 +7240,9 @@ function ciFx(blur, red, tunnel, lid = 0, sat = 1) {
   renderer.domElement.style.filter = blur > .05 || sat < .99 ? `blur(${blur.toFixed(2)}px) saturate(${sat.toFixed(2)}) contrast(${(1 + red * .25).toFixed(2)})` : '';
   const fx = $('#c2fx'); fx.style.setProperty('--red', red.toFixed(3)); fx.style.setProperty('--tun', tunnel.toFixed(3)); fx.style.setProperty('--lid', lid.toFixed(3));
 }
-// a hinged jaw and mouth for lip sync, built from the model's own Jaw / Mouth meshes; the mouth is set to a grim, frightened line
-function faceRig(root) {
-  root.updateMatrixWorld(true);
-  const jm = root.getObjectByName('Jaw'), mm = root.getObjectByName('Mouth_neutral') || root.getObjectByName('Mouth neutral');
-  if (!jm || !jm.parent) return null;
-  const bj = new THREE.Box3().setFromObject(jm), cj = bj.getCenter(new THREE.Vector3());
-  const jaw = new THREE.Group(); jm.parent.add(jaw); jaw.position.copy(jm.parent.worldToLocal(new THREE.Vector3(cj.x, bj.max.y, bj.min.z))); jaw.updateMatrixWorld(true); jaw.attach(jm);
-  let mouth = null;
-  if (mm && mm.parent) { const c = new THREE.Box3().setFromObject(mm).getCenter(new THREE.Vector3()); mouth = new THREE.Group(); mm.parent.add(mouth); mouth.position.copy(mm.parent.worldToLocal(c)); mouth.updateMatrixWorld(true); mouth.attach(mm); mouth.scale.y = -.85; }
-  return { jaw, mouth, base: jaw.rotation.x, open: 0 };
-}
-function lipTick(L, dt, talking) {
-  if (!L) return;
-  const target = talking ? clamp((sfx.voiceLevel() - .015) / .24, 0, 1) : 0;
-  L.open += (target - L.open) * Math.min(1, dt * (target > L.open ? 28 : 14));
-  L.jaw.rotation.x = L.base + .05 + L.open * .26; // never quite closed: he's breathing hard
-  if (L.mouth) L.mouth.scale.y = -.85 * (1 + L.open * 3.2);
+function lipTick(L, dt, talking) { // Orion over you on the road: never quite closed, he's breathing hard
+  if (!L) return; const v = talking && lipLine() || LIP_SHUT, b = .1 + Math.sin(performance.now() / 260) * .05;
+  if (L.mouth) L.mouth.scale.y = -.85; lipDrive(L, [Math.max(b, v[0]), v[1]], dt); // a grim, frightened line
 }
 const ciDummy = { ra: new THREE.Object3D(), la: new THREE.Object3D(), rl: new THREE.Object3D(), ll: new THREE.Object3D() };
 // smooth pseudo-random wobble (for handheld camera and a body that won't hold still)
@@ -11743,8 +11723,8 @@ function setupSoldier(m) {
     else if (/goggles|sensor glass/.test(n)) { c.set(0x40e6ff); mt.emissive = new THREE.Color(0x40e6ff); mt.emissiveIntensity = 2.2; }
   });
   const by = n => m.getObjectByName(n);
-  const jaw = m.getObjectByName('Jaw');
-  Object.assign(soldier, { jaw, jawY: jaw ? jaw.position.y : 0, mouth: 0, talking: false, root, body: by('body'), head: by('head'), la: by('leftArm'), ra: by('rightArm'), ll: by('leftLeg'), rl: by('rightLeg'), phase: 0, walking: false, dir: [0, 1], speed: 1.4, ready: true });
+  Object.assign(soldier, { model: m, H: 2.05, rest: new Map(), talking: false, root, body: by('body'), head: by('head'), la: by('leftArm'), ra: by('rightArm'), ll: by('leftLeg'), rl: by('rightLeg'), phase: 0, walking: false, dir: [0, 1], speed: 1.4, ready: true });
+  m.userData.glb = 'hfosGlb'; speakRig(soldier);
   root.visible = false;
 }
 function soldierTick(dt) {
@@ -11758,11 +11738,7 @@ function soldierTick(dt) {
     S.ll.rotation.x = sw; S.rl.rotation.x = -sw; S.la.rotation.x = -sw * .6; S.ra.rotation.x = sw * .6;
   } else for (const l of [S.ll, S.rl, S.la, S.ra]) damp(l.rotation, 'x', 0, 6, dt);
   S.body.rotation.z = Math.sin(time * 1.1) * .01;
-  if (S.jaw) {
-    const target = S.talking ? clamp((sfx.voiceLevel() - .015) / .24, 0, 1) : 0;
-    S.mouth += (target - S.mouth) * Math.min(1, dt * (target > S.mouth ? 28 : 14));
-    S.jaw.position.y = S.jawY - S.mouth * .05; S.jaw.rotation.x = S.mouth * .18;
-  }
+  if (S.lips) lipDrive(S.lips, S.talking ? lipLine(/SOLDIER/) || lipVoice() : LIP_SHUT, dt);
 }
 const MEET_LINES = [
   ['ARMOURED SOLDIER', 'You’re late, Brown.'],
@@ -11926,7 +11902,7 @@ let hdWLoad = null;
 function embGlb(id) {
   const el = document.getElementById(id); if (!el) return Promise.resolve(null);
   const u8 = b64u8(el.textContent);
-  return parseGlb(u8.buffer).then(sc => faceOutId(id) ? faceOut(sc) : sc).then(sc => DEITY_TAGS[id] ? deityDress(sc, DEITY_TAGS[id]) : IMPORT_TAGS[id] ? majestyDress(sc, IMPORT_TAGS[id]) : sc).catch(() => null);
+  return parseGlb(u8.buffer, id).then(sc => faceOutId(id) ? faceOut(sc) : sc).then(sc => DEITY_TAGS[id] ? deityDress(sc, DEITY_TAGS[id]) : IMPORT_TAGS[id] ? majestyDress(sc, IMPORT_TAGS[id]) : sc).catch(() => null);
 }
 function firstMesh(sc) { let m = null; if (sc) sc.traverse(o => { if (!m && o.isMesh) m = o; }); return m; }
 function loadWorldHD() {
@@ -12741,7 +12717,7 @@ function grekPivots(sc) {
 }
 const HIDE_RE = /weapon|holster|sidearm|shield|thorn|helmet|visor|backpack|pack battery|hose|chest control|chest vent|main button|switch|dial|wrist|badge|oxygen|status light|crest|cloak|piping|cape/;
 function dressTownsfolk(src, d) {
-  const m = SkeletonUtils.clone(src), drop = [];
+  const m = SkeletonUtils.clone(src), drop = []; if (d.name) m.userData.lipName = String(d.name).toUpperCase();
   m.traverse(o => {
     if (!o.isMesh) return;
     const n = (o.name || '').replace(/_/g, ' ').toLowerCase(), mn = (o.material && o.material.name || '').toLowerCase();
@@ -12787,6 +12763,7 @@ function dressTownsfolk(src, d) {
 // so a person costs a handful of draw calls instead of a hundred
 const TOWN_SKIN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: .05 });
 function bakeRig(R) {
+  if (lipNamed(R)) speakRig(R); // someone with lines: their mouth is made first, and stays out of the bake
   const holders = new Set([R.model, R.ra, R.la, R.raL, R.laL, R.rl, R.ll, R.rk, R.lk, R.neck, R.head, R.torso, R.hips].filter(Boolean));
   R.root.updateMatrixWorld(true);
   const groups = new Map();
@@ -13083,7 +13060,7 @@ function fbSay(who, text, clip, vol = 1.25, far = false) {
   // each word's share of the line is its length plus a little for the gap after it
   const wt = words.map(w => w.replace(/[^\w’']/g, '').length + 1.6 + (/[.!?…,;:—]$/.test(w) ? 2.2 : 0)), starts = []; let acc = 0;
   for (const w of wt) { starts.push(acc); acc += w; }
-  fb.sub = { who, words, starts, total: acc, pages: fbPages(words), start: performance.now(), dur, n: 0, vo: !!clip, kind: /JAMES/.test(who) ? 'james' : /ORION/.test(who) ? 'orion' : /ARCHAMUS/.test(who) ? 'arch' : 'crox' };
+  fb.sub = { who, clip: clip || null, words, starts, total: acc, pages: fbPages(words), start: performance.now(), dur, n: 0, vo: !!clip, kind: /JAMES/.test(who) ? 'james' : /ORION/.test(who) ? 'orion' : /ARCHAMUS/.test(who) ? 'arch' : 'crox' };
   fbSubEl.className = 'on ' + fb.sub.kind; fbSubEl.querySelector('.w').textContent = who; fbSubEl.querySelector('.t').innerHTML = '';
   if (clip) (far ? sfx.playFar(clip, vol) : sfx.playNarr(clip, vol)).then(() => { if (fb.sub && fb.sub.words === words) fb.sub.done = performance.now(); });
   else setTimeout(() => { if (fb.sub && fb.sub.words === words) fb.sub.done = performance.now(); }, dur * 1000);
@@ -13394,17 +13371,9 @@ function cantBlood(n = 1, vic) {
 }
 // lip sync in the cantina: whoever is speaking opens their mouth with the voice
 function cantinaLips(dt) {
-  const lvl = clamp((sfx.voiceLevel() - .015) / .24, 0, 1), dw = ex.dlg && ex.dlg.who;
-  const who = dw ? (/ORION/.test(dw) ? 'orion' : /DANIEL/.test(dw) ? 'daniel' : null) : cant.speaker;
-  const ease = (o, tgt) => o + (tgt - o) * Math.min(1, dt * (tgt > o ? 28 : 14));
-  const O = world.orion;
-  if (O && O.lips) { const L = O.lips; L.open = ease(L.open || 0, who === 'orion' ? lvl : 0); L.jaw.rotation.x = L.base + L.open * .26; if (L.mouth) L.mouth.scale.y = .7 * (1 + L.open * 3.2); }
+  const v = lipLine(/ORION|DANIEL|WOMAN|IRIE/) || lipVoice(), dw = ex.dlg && ex.dlg.who, who = dw ? (/ORION/.test(dw) ? 'orion' : /DANIEL/.test(dw) ? 'daniel' : null) : cant.speaker;
   const mc = cant.crowd && cant.crowd.find(m => m.c.mc);
-  for (const [k, R] of [['daniel', cant.D], ['woman', cant.W], ['mc', mc && mc.R]]) {
-    const mo = R && R.model.userData.mouth; if (!mo) continue;
-    mo.userData.open = ease(mo.userData.open || 0, who === k ? lvl : 0);
-    mo.scale.set(1 - mo.userData.open * .25, 1 + mo.userData.open * 6, 1);
-  }
+  for (const [k, R] of [['orion', world.orion], ['daniel', cant.D], ['woman', cant.W], ['mc', mc && mc.R]]) if (R) lipDrive(speakRig(R), who === k ? v : LIP_SHUT, dt);
 }
 function startCantinaScene() {
   Object.assign(cant, { on: true, t: 0, said: {}, phase: 'scene' });
@@ -19881,7 +19850,7 @@ async function orionSealPlay(after) {
   for (let i = 0; i < 9; i++) { const a = -1.2 + i * .3, sc = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .9), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff3a2a : 0xd04020, transparent: true, opacity: .35 })); sc.position.set(Math.sin(a) * 6, 2.2 + (i % 3) * .5, -Math.cos(a) * 6); sc.lookAt(0, 2.2, 0); S.add(sc); } // the conquered systems, red on his screens
   const vo = await Promise.race([loadDataScript('orionSealedVoices').then(ok => ok ? sfx.loadClips('orionSealedVoices') : []).catch(() => []), new Promise(r => setTimeout(() => r([]), 4000))]) || [];
   const R = await companionRig('orion').catch(() => null); if (!OSL.on) return;
-  if (R) { if (R.root.parent) R.root.parent.remove(R.root); R.root.position.set(0, 0, 0); R.root.rotation.y = 0; R.mode = 'idle'; R.root.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); S.add(R.root); try { R.lips = R.lips || faceRig(R.root); } catch (e) {} }
+  if (R) { if (R.root.parent) R.root.parent.remove(R.root); R.root.position.set(0, 0, 0); R.root.rotation.y = 0; R.mode = 'idle'; R.root.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); S.add(R.root); speakRig(R); }
   key.target.position.set(0, 1.6, 0); OSL.R = R; OSL.vo = vo; OSL.lens = ORI_SEALED.map((l, i) => vo[i] ? vo[i].duration : l.split(/\s+/).length * .34);
   OSL.dur = 1.6 + OSL.lens.reduce((a, b) => a + b + .7, 0) + 2;
   const fd = $('#fade'); fd.style.transition = 'opacity 1.4s'; fd.style.opacity = 0; renderer.domElement.style.filter = 'contrast(1.12) saturate(.9)';
@@ -21083,7 +21052,7 @@ async function c4eBuild(kind) {
     want.amg = amgRig(1.07); want.tim = leadTimpur('none'); } // Am-Grek, High Hierarch, and Timpur IV, crowned
   const keys = Object.keys(want), got = await Promise.all(keys.map(k => Promise.resolve(want[k]).catch(() => null))); const R = {}; keys.forEach((k, i) => { R[k] = got[i]; });
   C4E.zark = add(R.zark, 0, 0, 0); if (C4E.zark) c4eHot(C4E.zark);
-  if (R.orion) { c4eBlackArmour(R.orion); R.orion.lips = faceRig(R.orion.root); /* his own face rig, as everywhere else */ C4E.orion = add(R.orion, 0, -15, 0); C4E.orion.root.visible = false; }
+  if (R.orion) { c4eBlackArmour(R.orion); C4E.orion = add(R.orion, 0, -15, 0); C4E.orion.root.visible = false; }
   if (R.arch) { C4E.arch = add(R.arch, -2.6, 3.6, 1.79); C4E.arch.root.visible = false; const g = glowSprite(0xffd88a, 4.2, 0); g.position.y = 2.6; C4E.arch.root.add(g); C4E.archGlow = g; }
   C4E.ring = []; C4E.watch = [];
   if (kind === 'neutral') { // they came in with you, and stand at the edge of the hall to watch
@@ -21683,7 +21652,7 @@ function nicoRig() {
   return nicoRigP || (nicoRigP = (async () => {
     const el = document.getElementById('nicoGlb'); if (!el) return null;
     const bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const sc = await parseGlb(u8.buffer).catch(() => null); if (!sc) return null;
+    const sc = await parseGlb(u8.buffer, 'nicoGlb').catch(() => null); if (!sc) return null;
     const R = autoRig(SkeletonUtils.clone(sc), 1.72); armRig(R, 'pistols'); return R; // Lady Luck, and her two pistols
   })());
 }
@@ -22021,76 +21990,244 @@ function escapeEndTick(dt) {
   }
 }
 
-/* ---- lip sync for everyone who speaks: Hawthorne, Darius, Nico, Malia, the HFOS guards, Croxian (his mask's eyes flare),
-   and Orion through the trial and the escape. Each model gives us what it has: a jaw joint, a Jaw mesh to hinge, a lower lip,
-   a smile, or glowing eyes. A recorded line moves the mouth with the voice; a line with no recording yet still moves it while
-   the words appear. ---- */
-const lipState = { narrWho: null, narrUntil: 0 };
+/* ============ lip sync for everyone who speaks, in every cutscene and conversation ============
+   · The voice: each recording is read once, as its line starts (lipTrack): how far the mouth is open a hundred times a second, and
+     whether the sound is wide (ee, s) or round (oo, w). It works for both voice channels (dialogue, and the cutscenes' own), and a quiet
+     line moves the mouth as much as a shouted one. A line with no recording yet speaks its own letters as they appear.
+   · The face (speakRig): every model gets the mouth its face allows, built the first time it speaks:
+       face  people of every species: the skin, jaw, lip and beard below the mouth line drop round the jaw's hinge (as a morph, so it works
+             on a skinned body and on one made of loose parts), over a mouth with teeth and a tongue in it, cut to that face
+       bone  a hinged jaw of the model's own: dragons, the Catharsis, the Grek, Charon, Javek
+       beak  Archamus unhooded: the beak parts
+       mask  no mouth to see (Croxian's helm, Archamus's respirator, Khazglar, the Pontifexes): the lights of the mask speak
+       scale the townsfolk's small drawn mouths
+   · Who's speaking (LIP_WHO): the name on the line finds its body among the ones on screen, so a new scene needs nothing of its own.
+   A scene that moves a mouth itself (lipDrive) is left to it. ---- */
+const lipState = { narrWho: null, narrT: 0, narrText: '', had: false };
+const LIP = { rigs: [], seen: new Map(), live: new Set(), key: '', at: 0, found: [], tracks: new WeakMap(), geo: new WeakMap() };
+{ const rr = renderer.render.bind(renderer); renderer.render = (S, C) => { if (S && S.isScene && C && C.isPerspectiveCamera) LIP.seen.set(S, { C, t: performance.now() }); return rr(S, C); }; } // which stages are on screen, and through whose eyes
+// ---- the voice ----
+function lipTrack(buf) { // { n, o, w }: a hundred frames a second, open 0..255 and wide −127 (round) .. 127
+  let T = LIP.tracks.get(buf); if (T) return T;
+  const sr = buf.sampleRate, hop = Math.max(1, Math.round(sr / 100)), D = buf.getChannelData(0), n = Math.ceil(D.length / hop), e = new Float32Array(n), lo = new Float32Array(n), mi = new Float32Array(n), hi = new Float32Array(n);
+  const ka = 1 - Math.exp(-2 * Math.PI * 420 / sr), kb = 1 - Math.exp(-2 * Math.PI * 1300 / sr), kc = 1 - Math.exp(-2 * Math.PI * 3200 / sr); let a = 0, b = 0, c = 0;
+  for (let i = 0, j = 0; i < n; i++) { let s = 0, sl = 0, sm = 0, sh = 0, k = 0;
+    for (; k < hop && j < D.length; k++, j++) { const x = D[j]; a += (x - a) * ka; b += (x - b) * kb; c += (x - c) * kc; s += x * x; sl += a * a; sm += (b - a) * (b - a); sh += (x - c) * (x - c); }
+    k = k || 1; e[i] = Math.sqrt(s / k); lo[i] = sl / k; mi[i] = sm / k; hi[i] = sh / k; }
+  const top = Float32Array.from(e).sort()[Math.floor(n * .93)] || 1e-4, ref = Math.max(top, .004), o = new Uint8Array(n), w = new Int8Array(n);
+  for (let i = 0; i < n; i++) {
+    const E = (e[Math.max(0, i - 1)] + e[i] * 2 + e[Math.min(n - 1, i + 1)]) / 4 / ref, sum = lo[i] + mi[i] + hi[i] + 1e-9, h = hi[i] / sum, m = mi[i] / (lo[i] + mi[i] + 1e-9);
+    let v = Math.pow(clamp((E - .06) / .94, 0, 1), .66); const hiss = clamp((h - .3) / .3, 0, 1); // an s or an f is loud, but the teeth are together
+    v *= (.62 + .38 * clamp(m * 1.7, 0, 1)) * (1 - hiss * .65); // "ah" opens further than "oo" or "ee"
+    o[i] = Math.round(clamp(v, 0, 1) * 255); w[i] = Math.round(clamp(E < .06 ? 0 : hiss * .9 + (m < .28 ? -(.28 - m) * 3.2 : (m - .28) * .7), -1, 1) * 127);
+  }
+  T = { n, o, w }; LIP.tracks.set(buf, T); return T;
+}
+const LIP_SHUT = [0, 0];
+function lipAt(buf, t) { // the mouth at t seconds into a recording (a touch early, as a real mouth is); shut once it's over
+  if (!buf || !(t >= 0)) return LIP_SHUT; const T = lipTrack(buf), i = Math.round((t + .035) * 100); if (i >= T.n) return LIP_SHUT;
+  return [T.o[i] / 255, T.w[i] / 127];
+}
+const LIP_CH = { a: [1, .1], o: [.75, -.8], e: [.55, .5], i: [.42, .7], y: [.4, .5], u: [.45, -1], w: [.3, -1], m: [0, 0], b: [0, 0], p: [0, 0], f: [.12, .3], v: [.14, .2], s: [.18, .7], z: [.18, .6], l: [.4, .1], r: [.35, -.3], ' ': [.06, 0] };
+function lipText(text, i) { // no recording: the letter being said
+  const c = (text[Math.max(0, Math.min(text.length - 1, Math.floor(i)))] || ' ').toLowerCase(); return LIP_CH[c] || (/[a-z0-9]/.test(c) ? [.28, .1] : /[à-ÿ]/.test(c) ? [.6, 0] : LIP_SHUT);
+}
+function lipSpeech() { // every line being said right now: [who, [open, wide]]
+  const out = [], d = ex.dlg;
+  if (typing) { const p = typing.dur && sfx.speaking('voice'); out.push(['JAMES BROWN', p ? lipAt(p, sfx.clipTime(p)) : !typing.dur && typing.i < typing.text.length ? lipText(typing.text, typing.i) : LIP_SHUT]); } // the drop, on the ice
+  if (d && !d.choice && d.lines && d.lines[d.i] != null) { const b = d.bufs && d.bufs[d.i]; out.push([d.who, b ? lipAt(b, sfx.clipTime(b)) : d.n < d.lines[d.i].length ? lipText(d.lines[d.i], d.n) : LIP_SHUT]); }
+  const S = fb.sub; if (S && S.who && !S.done) { const t = (performance.now() - S.start) / 1000; out.push([S.who, S.clip ? lipAt(S.clip, sfx.clipTime(S.clip)) : t < S.dur ? lipText(S.words.join(' '), t / S.dur * S.words.join(' ').length) : LIP_SHUT]); }
+  if (lipState.narrWho && !(S && !S.done && S.who === lipState.narrWho)) { const t = (performance.now() - lipState.narrT) / 1000, p = sfx.speaking(); if (p) lipState.had = true; // a shouted line over the action: its recording, or its words
+    out.push([lipState.narrWho, p ? lipAt(p, sfx.clipTime(p)) : !lipState.had && t < lipState.narrText.length * .06 ? lipText(lipState.narrText, t / .06) : LIP_SHUT]); }
+  return out;
+}
+const lipLine = re => { const s = lipSpeech().find(o => !re || re.test(o[0])); return s ? s[1] : null; }; // the mouth of the line being said (by re, if given)
+const lipVoice = () => { const p = sfx.speaking('voice'); return p ? lipAt(p, sfx.clipTime(p)) : LIP_SHUT; }; // whatever the dialogue channel is saying
+// ---- who: a name on a line, and the models that can be them (the first one on screen speaks; all: every one of them) ----
+const LIP_WHO = [
+  [/SEVIRRUS/, ['chSevirrus', 'leader_chompy'], 1], [/YOUNG THOMAS/, ['tiHawYoung', 'ww3Thomas']], [/HAWTHORNE’S|TAMA/, ['tiTama']], [/HAWTHORNE|^(THE )?GRAND IMPERARCH$/, ['tiHaw', 'tiHawC', 'ww3Thomas', 'tiHawYoung']],
+  [/CHARON AND KIZNA/, ['cpCharon', 'KIZNA'], 1], [/CROXIAN MASCAR · MALIA/, ['cpCroxianU', 'cpCroxian', 'cpMalia'], 1], [/CROXIAN/, ['cpCroxianU', 'cpCroxian']], [/MALIA/, ['cpMalia']], [/ORION/, ['cpOrion', 'ww3Orion', 'ww3OrionEye', 'orionCath']],
+  [/^NICO/, ['nicoGlb']], [/JAMES/, ['cpJamesTI', 'jamesGlb']], [/ANCIN/, ['leader_human']], [/PRINCE OF ZARK|^(EMPEROR )?HAK/, ['leader_chompy']], [/JAKAL/, ['sevJakal']], [/DAMIX/, ['sevDamix']], [/SETTLER/, ['sevSettler']],
+  [/VISHARA/, ['leader_erisian']], [/ALEXIA/, ['tiAlexia']], [/NYREXIA/, ['cpNyrexia']], [/ARCHAMUS/, ['prArchamusU', 'prArchamus']], [/ZARK/, ['prZark']], [/OBSID/, ['vcObs']], [/TYROMAIRON/, ['vcMair']], [/TYRONIHLUS/, ['vcNihl']], [/TYROTARONUS/, ['vcTaro']],
+  [/AM-GREK/, ['AM-GREK']], [/TIMPUR IV|TAREDESIBA I\b/, ['timpurGlb']], [/TALINA/, ['ww3Talina']], [/YI LIANG/, ['ww3Yi']], [/KHAZGLAR/, ['cpKhaz']], [/KIZNA/, ['KIZNA']], [/CHARON/, ['cpCharon']], [/JAVEK/, ['cpJavek', 'cpJavekC', 'cpJavekR']],
+  [/JOSIAH RICHARDS/, ['chJosiah']], [/JOSIAH/, ['cpJosiah2']], [/DRAVEN/, ['DRAVEN']], [/^TERRA IMPERIA$/, ['hfosGlb'], 1], [/^HFOS|ARMOURED SOLDIER/, ['hfosGlb']], [/CHOMPY GUARD/, ['sp_chompy']], [/ERISIAN GUARD/, ['sp_erisian']], [/GREK WARDEN/, ['sp_grek']], [/PONTIFEX|SISTER/, ['cpPontifex']]
+];
+const LIP_NAMED = new Set(LIP_WHO.flatMap(o => o[1]).filter(k => !/^(hfosGlb|sp_)/.test(k))); // (not the crowds, who are baked whole)
+const lipId = R => { const u = R.model && R.model.userData || {}; return u.lipName && (LIP_NAMED.has(u.lipName) || !u.glb || !LIP_NAMED.has(u.glb)) ? u.lipName : u.glb || ''; };
+const lipNamed = R => LIP_NAMED.has(lipId(R));
+function lipAdd(R) { if (R && R.model) { LIP.rigs.push(new WeakRef(R)); LIP.key = ''; } return R; } // every body is known here as it's built (autoRig)
+const lipStatic = (root, H) => { const R = { root, model: root, rest: new Map(), H: H || 1.8, static: true }; lipAdd(R); return R; }; // a posed figure with no rig (Nico at home)
+function lipScene(o) { let v = true, s = o; while (s.parent) { if (!s.visible) v = false; s = s.parent; } return v && s.visible && s.isScene ? s : null; } // the stage it stands on, if it's in view there
+function lipFind(who) { // the bodies saying this line
+  const now = performance.now(), W = who.toUpperCase(), rule = LIP_WHO.find(r => r[0].test(W)), hit = new Map();
+  if (LIP_SPEAKERS[W]) { let R = null; try { R = LIP_SPEAKERS[W](); } catch (e) {} if (R && R.model && lipScene(R.root)) return [R]; }
+  let dead = 0; const V = new THREE.Vector3(), V2 = new THREE.Vector3();
+  for (const r of LIP.rigs) { const R = r.deref(); if (!R) { dead++; continue; } if (!R.root.parent) continue; const id = lipId(R); if (rule ? !rule[1].includes(id) : id !== W) continue;
+    const S = lipScene(R.root), on = S && LIP.seen.get(S); if (!on || now - on.t > 600) continue; // not on this stage, or not in this scene
+    const d = R.root.getWorldPosition(V).distanceTo(on.C.getWorldPosition(V2)); (hit.get(id) || hit.set(id, []).get(id)).push([d, R]); }
+  if (dead > 200) LIP.rigs = LIP.rigs.filter(r => r.deref());
+  const near = L => L.sort((a, b) => a[0] - b[0]);
+  if (!rule) { const L = hit.get(W); return L ? [near(L)[0][1]] : []; }
+  if (rule[2]) return near([...hit.values()].flat()).slice(0, 10).map(o => o[1]);
+  for (const id of rule[1]) if (hit.has(id)) return [near(hit.get(id))[0][1]];
+  return [];
+}
+const LIP_SPEAKERS = { // the Federation's guards all share a face: which one is talking
+  'HFOS OFFICER': () => arr.officer, 'HFOS DOOR GUARD': () => LON.guards && LON.guards[2], 'HFOS GUARD': () => summon.G || (trial.actors.guards || [])[0]
+};
+// ---- the face ----
+// What a model needs told. at: where the mouth is, when nothing in the model is called one (fractions of its height); gap: how far it opens, in
+// half-widths; hw: a wider or narrower mouth than the one drawn; add: other parts that move with the jaw; amp: a jaw joint's swing; lights, plate:
+// a mask's lights, and the part of it that moves
+const LIP_CFG = {
+  cpJamesTI: { gap: 1.1, eps: .02, add: /cybernetic lower jaw/ }, chJosiah: { line: /^mesh 47$/, skin: /^mesh (17|18)$/, hw: .8, gap: .6 },
+  // one-piece bodies from Orion's war: [half-width, height, across], which way the head is turned, the chin (in half-widths) and the hinge
+  ww3Orion: { at: [.0135, .8545, .0065], chin: 2.1, reach: 6, gap: .62 }, ww3OrionEye: { at: [.0125, .8562, .0036], chin: 2.1, reach: 6, gap: .62 }, ww3Thomas: { at: [.016, .8588, .002], chin: 2, reach: 5.5, gap: .5 },
+  ww3Talina: { yaw: .35, at: [.0135, .8748, -.008], chin: 2, reach: 5.5, gap: .55 }, ww3Yi: { yaw: .35, at: [.0165, .8718, -.0153], chin: 2, reach: 5, gap: .5 }, sevDamix: { at: [.027, .7915, 0], chin: 3, reach: 3.3, gap: .7 },
+  nicoGlb: { gap: .85, hw: .8 }, timpurGlb: { hw: 1.9, gap: .75 }, taredGlb: { hw: 1.9, gap: .75 }, sp_taredesiban: { hw: 1.9, gap: .75 }, sevSettler: { hw: 1.6, gap: .7, dark: 0x1a1420 },
+  sp_grek: { kind: 'bone', amp: .3 }, sp_oilkoumene: { kind: 'bone', amp: .23 }, vcObs: { kind: 'bone', amp: .23 }, vcNihl: { kind: 'bone', amp: .23 }, vcTaro: { kind: 'bone', amp: .23 }, prZark: { kind: 'bone', amp: .34 },
+  orionCath: { kind: 'bone', amp: .46, add: /serrated tooth -/ }, tiHawC: { kind: 'bone', amp: .46 }, cpJavek: { kind: 'bone', amp: .5 }, cpJavekR: { kind: 'bone', amp: .5 }, cpJavekC: { kind: 'bone', amp: .5 },
+  cpCharon: { kind: 'bone', amp: .2, lights: /luminous eye|voice grille/, col: 0xffb060 }, prArchamusU: { kind: 'beak', amp: .34 },
+  vcMair: { kind: 'bone', amp: .22, lights: /breathing grille|eye slit/, col: 0xb070ff }, // his jaw works under the veil
+  prArchamus: { kind: 'mask', lights: /respirator vent|\beye/, col: 0xffc860 }, cpCroxian: { kind: 'mask', lights: /centre light|cyan eye|helmet circuit/, col: 0x40e6ff, plate: /centre (face shield|light)/ },
+  cpKhaz: { kind: 'mask', lights: /visor rim|visor opening/, col: 0xff9a30 }, cpPontifex: { kind: 'mask', lights: /red fissure|visor slit/, col: 0xff2030, plate: /cheek blade|cheek inset|lower red fissure/ }
+};
+const lipNm = o => (o.name || '').replace(/[_.]/g, ' ').toLowerCase().trim();
+const LIP_LINE = /(^|\s)(mouth neutral|mouth line|gentle smile|mouth)( \d+)?$/, LIP_UP = /upper lip$/, LIP_LO = /lower lip$/, LIP_IN = /(mouth interior|beard mouth inset)$/;
+const LIP_SKIN = /(^|\s)(face|jaw|chin|beard|cheek|goatee|lower lip|mouth interior|tongue|lower teeth|skin)(\s|$)/, LIP_NOT = /breast|chest|plate|wing|pauldron|bicep|bracer|thigh|knee|shin|boot|lamella|belt|clasp|guard|armou?r|neck|collar|upper|moust|crease|fold|nose|scar|bone|implant|shield/;
 function speakRig(R) {
   if (!R) return null; if (R.lips !== undefined) return R.lips;
-  const m = R.model; m.updateMatrixWorld(true);
-  const nb = o => o.traverse(c => { if (c.isMesh) c.userData.noBake = true; }); // keep the moving parts out of the baked body
-  let jj = null; m.traverse(o => { if (!jj && !o.isMesh && /^jaw$/.test(o.name || '')) jj = o; });
-  if (jj) { nb(jj); return (R.lips = { kind: 'bone', jaw: jj, base: jj.rotation.x, open: 0, amp: .2 }); }
-  const jm = m.getObjectByName('Jaw') || m.getObjectByName('Malia jaw');
-  const mm = m.getObjectByName('Mouth neutral') || m.getObjectByName('Mouth_neutral') || m.getObjectByName('Mouth line');
-  const lo = m.getObjectByName('Lower lip');
-  if (jm && jm.parent) {
-    const bj = new THREE.Box3().setFromObject(jm), cj = bj.getCenter(new THREE.Vector3());
-    const jaw = new THREE.Group(); jm.parent.add(jaw); jaw.position.copy(jm.parent.worldToLocal(new THREE.Vector3(cj.x, bj.max.y, bj.min.z))); jaw.updateMatrixWorld(true); jaw.attach(jm); nb(jm);
-    if (lo && lo.parent) { jaw.attach(lo); nb(lo); }
-    let mouth = null;
-    if (mm && mm.parent) { const c = new THREE.Box3().setFromObject(mm).getCenter(new THREE.Vector3()); mouth = new THREE.Group(); mm.parent.add(mouth); mouth.position.copy(mm.parent.worldToLocal(c)); mouth.updateMatrixWorld(true); mouth.attach(mm); nb(mm); }
-    return (R.lips = { kind: 'hinge', jaw, mouth, base: jaw.rotation.x, open: 0, amp: .24 });
+  const m = R.model, keep = new Map(); R.lips = null; if (!m) return null;
+  for (const [o, r] of R.rest || []) { keep.set(o, o.rotation.clone()); o.rotation.copy(r); } // measured standing as it was built, whatever the scene has it doing
+  try { R.lips = lipBuild(R, m, LIP_CFG[(m.userData || {}).glb] || {}); } catch (e) { console.warn('lips', (m.userData || {}).glb, e); }
+  for (const [o, r] of keep) o.rotation.copy(r); R.root.updateMatrixWorld(true);
+  return R.lips;
+}
+const lipKeep = o => o.traverse(c => { if (c.isMesh) c.userData.noBake = true; }); // the moving parts stay out of the baked body
+function lipLights(m, C) { // a mask's lights, each its own copy so only this one speaks
+  const L = []; if (C.lights) m.traverse(o => { if (!o.isMesh || !C.lights.test(lipNm(o)) || !o.material || Array.isArray(o.material) || !o.material.emissive) return; o.material = o.material.clone(); lipKeep(o);
+    L.push({ m: o, e: o.material.emissive.clone(), k: o.material.emissiveIntensity, c: new THREE.Color(C.col) }); });
+  return L;
+}
+function lipBuild(R, m, C) {
+  R.root.updateMatrixWorld(true);
+  if (m.userData.mouth && m.userData.mouth.isObject3D) { const o = m.userData.mouth; return { kind: 'scale', mouth: o, base: o.scale.y || 1, bx: o.scale.x || 1, open: 0, wide: 0 }; }
+  const lights = lipLights(m, C); if (C.kind === 'mask') { const plate = []; if (C.plate) { const g = new THREE.Group(), P = []; m.traverse(o => { if (o.isMesh && C.plate.test(lipNm(o))) P.push(o); }); if (P.length) { P[0].parent.add(g); for (const o of P) { g.attach(o); lipKeep(o); } plate.push(g); } }
+    return lights.length ? { kind: 'mask', lights, plate, drop: (R.H || 1.9) * .0055 / (m.getWorldScale(new THREE.Vector3()).y || 1), open: 0, wide: 0 } : null; }
+  let jj = null; m.traverse(o => { if (!jj && !o.isMesh && /^jaw$/i.test(o.name || '')) jj = o; });
+  if (C.kind === 'bone' && jj) { if (R.head && R.kind !== 'skeleton') { let a = jj; while (a && a !== R.head) a = a.parent; if (!a) R.head.attach(jj); } // some hang the jaw on the body: it goes with the head
+    if (C.add) { const T = []; m.traverse(o => { if (o.isMesh && C.add.test(lipNm(o))) T.push(o); }); for (const o of T) jj.attach(o); }
+    lipKeep(jj); m.traverse(o => { if (o.isMesh && /mouth|cavity|upper lip|upper tooth/.test(lipNm(o))) o.userData.noBake = true; }); return { kind: 'bone', jaw: jj, base: jj.rotation.x, amp: C.amp || .24, lights, open: 0, wide: 0 }; }
+  if (C.kind === 'beak') { let bk = null; m.traverse(o => { if (o.isMesh && /beak/.test(lipNm(o))) bk = o; }); if (!bk) return null; // a lower half of his beak, tucked up inside the upper, on a hinge at its root
+    const G = bk.geometry; G.computeBoundingBox(); const b = G.boundingBox, h = new THREE.Group(), lo = new THREE.Mesh(G, bk.material.clone()), z0 = lerp(b.min.z, b.max.z, .12), y0 = lerp(b.min.y, b.max.y, .52); lo.material.color.multiplyScalar(.62); lo.castShadow = true; lo.name = 'Lower bill';
+    h.position.set(0, y0, z0); lo.scale.set(.8, .8, .8); lo.position.set(0, -y0 * .8 - (b.max.y - b.min.y) * .06, -z0 * .8); h.add(lo); const w = new THREE.Group(); w.name = 'Bill hinge'; bk.parent.add(w); w.position.copy(bk.position); w.quaternion.copy(bk.quaternion); w.scale.copy(bk.scale); w.add(h); lipKeep(bk); lipKeep(w);
+    return { kind: 'bone', jaw: h, base: 0, amp: C.amp, lights, open: 0, wide: 0 }; }
+  const F = lipFace(R, m, C); if (F) return Object.assign(F, { lights });
+  if (jj) { lipKeep(jj); return { kind: 'bone', jaw: jj, base: jj.rotation.x, amp: .24, lights, open: 0, wide: 0 }; }
+  const eyes = []; m.traverse(o => { if (o.isMesh && /\beye/.test(lipNm(o)) && o.material && o.material.emissive && o.material.emissive.getHex()) eyes.push(o); }); // nothing else to speak with: its eyes
+  if (!eyes.length) return null; for (const e of eyes) { e.material = e.material.clone(); lipKeep(e); }
+  return { kind: 'mask', lights: eyes.map(o => ({ m: o, e: o.material.emissive.clone(), k: o.material.emissiveIntensity || 1, c: o.material.emissive.clone() })), open: 0, wide: 0 };
+}
+function lipVerts(R, o, inv) { // a part's points in the body's own space, with what turns a move there back into the part's (null for a point the head doesn't carry)
+  const p = o.geometry.attributes.position, n = p.count, P = new Float32Array(n * 3), M = new THREE.Matrix4(), v = new THREE.Vector3();
+  if (!o.isSkinnedMesh) { M.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; } return { P, back: new THREE.Matrix3().setFromMatrix4(M.clone().invert()), W: null }; }
+  const sk = o.skeleton, hb = sk.bones.findIndex(b => /^head/i.test(b.name || '')); if (hb < 0) return null;
+  sk.update(); const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, W = new Float32Array(n);
+  M.multiplyMatrices(sk.bones[hb].matrixWorld, sk.boneInverses[hb]).multiply(o.bindMatrix).premultiply(o.bindMatrixInverse).premultiply(o.matrixWorld).premultiply(inv);
+  for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === hb) w += sw.getComponent(i, k); W[i] = w; v.fromBufferAttribute(p, i).applyMatrix4(M); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; }
+  return { P, back: new THREE.Matrix3().setFromMatrix4(M.clone().invert()), W };
+}
+function lipFace(R, m, C) {
+  const inv = new THREE.Matrix4().copy(R.root.matrixWorld).invert().premultiply(new THREE.Matrix4().makeRotationY(-(C.yaw || 0))), parts = []; m.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.position) parts.push([o, lipNm(o)]); });
+  const cache = new Map(), pts = o => { if (!cache.has(o)) cache.set(o, lipVerts(R, o, inv)); return cache.get(o); };
+  const box = o => { const q = pts(o), b = new THREE.Box3(), v = new THREE.Vector3(); if (q) for (let i = 0; i < q.P.length; i += 3) if (!q.W || q.W[i / 3] > .4) b.expandByPoint(v.set(q.P[i], q.P[i + 1], q.P[i + 2])); return b; };
+  const find = re => { const f = parts.find(([, n]) => re.test(n)); return f && f[0]; };
+  // the mouth line: its middle, its half-width, how far forward it is, and its curve (a smile's corners sit higher)
+  let hw, ym, zm, x0 = 0, line = null; const mo = C.line ? find(C.line) : find(LIP_LINE), up = find(LIP_UP), lo = find(LIP_LO), inn = find(LIP_IN), single = !!C.at;
+  if (C.at) { const k = R.H; [hw, ym, x0] = C.at.map(q => q * k); zm = -1e9; for (const [o] of parts) { const q = pts(o); if (q) for (let i = 0; i < q.P.length; i += 3) if (Math.abs(q.P[i] - x0) < hw * .8 && Math.abs(q.P[i + 1] - ym) < hw * .8 && q.P[i + 2] > zm) zm = q.P[i + 2]; } }
+  else if (up && lo) { const a = box(up), b = box(lo); hw = Math.max(a.max.x - a.min.x, b.max.x - b.min.x) / 2; ym = (a.min.y + b.max.y) / 2; zm = Math.max(a.max.z, b.max.z); x0 = (a.min.x + a.max.x) / 2; }
+  else if (mo) { const b = box(mo); hw = (b.max.x - b.min.x) / 2; ym = (b.min.y + b.max.y) / 2; zm = b.max.z; x0 = (b.min.x + b.max.x) / 2;
+    const P = pts(mo).P, N = 9, s = new Float32Array(N), c = new Float32Array(N); for (let i = 0; i < P.length; i += 3) { const k = clamp(Math.round((P[i] - x0) / hw * 4 + 4), 0, 8); s[k] += P[i + 1]; c[k]++; }
+    if (c.every(v => v > 0)) line = Array.from(s, (v, k) => v / c[k] - ym); }
+  else if (inn) { const b = box(inn); hw = (b.max.x - b.min.x) / 2; ym = (b.min.y + b.max.y) / 2; zm = b.max.z; }
+  else return null;
+  if (!(hw > 1e-4)) return null; if (C.hw) hw *= C.hw;
+  const lineY = x => { if (!line) return ym; const k = clamp((x - x0) / hw * (C.hw || 1) * 4 + 4, 0, 8), i = Math.min(7, Math.floor(k)); return ym + lerp(line[i], line[i + 1], k - i); };
+  if (single) for (const [o] of parts) { const q = pts(o); if (!q || !q.W) continue; const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, T = new Map(); // some hang the face on the neck, not the head: the bone that carries the mouth
+    for (let i = 0; i < q.W.length; i++) if (Math.abs(q.P[i * 3] - x0) < hw * 1.5 && Math.abs(q.P[i * 3 + 1] - ym) < hw * 1.5 && q.P[i * 3 + 2] > zm - hw * 2) for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k); T.set(b, (T.get(b) || 0) + sw.getComponent(i, k)); }
+    if (!T.size) continue; q.b = [...T].sort((a, b) => b[1] - a[1])[0][0]; for (let i = 0; i < q.W.length; i++) { let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === q.b) w += sw.getComponent(i, k); q.W[i] = w; } }
+  // the parts that move: skin, jaw, beard, lower lip (never the neck, the armour or anything above)
+  const move = parts.filter(([o, n]) => { if (C.skin) return C.skin.test(n); if (single) return o.isSkinnedMesh || o.geometry.attributes.position.count > 800; if (o === mo || LIP_UP.test(n)) return false; if (!(LIP_SKIN.test(n) && !LIP_NOT.test(n)) && !(C.add && C.add.test(n))) return false;
+    const b = box(o); return !b.isEmpty() && b.max.y > ym - hw * 2.4 && b.min.y < ym && b.max.z > zm - hw * 3.4 && Math.abs((b.min.x + b.max.x) / 2 - x0) < hw * 3.2; }).map(p => p[0]);
+  if (!move.length) return null;
+  const face = parts.find(([o, n]) => /(^|\s)face$/.test(n) && move.includes(o)), fb3 = face && box(face[0]); // the hinge: below the ear, halfway back in the head
+  const zh = fb3 && !single ? (fb3.min.z + fb3.max.z) / 2 : zm - hw * (C.reach || 3.2), yh = ym + hw * .35, reach = zm - zh, gap = hw * (C.gap || .72), th = gap / reach, cs = Math.cos(th), sn = Math.sin(th), chin = (C.chin || 0) * hw;
+  const soft = single && move[0].material.map, lens = u => u >= 1 ? 0 : Math.pow(1 - Math.pow(u, 2.2), .62);
+  const D = (x, y, z, out, raw) => { // where this point goes with the mouth wide open
+    const d = lineY(x) - y; out.set(0, 0, 0); if (z < zh) return out; if (d < 0) { const k = lens(Math.abs(x - x0) / hw / 1.15) * (1 - smooth(0, hw * 1.1, -d)) * smooth(zh + reach * .5, zh + reach * .8, z); return out.set(0, gap * .2 * k, 0); } // the upper lip lifts a little in the middle
+    let w = lerp(lens(Math.abs(x - x0) / hw), 1, smooth(0, hw * 1.15, d)) * smooth(zh, zh + reach * .35, z); if (soft && !raw) w *= smooth(hw * .1, hw * .4, d); if (chin) w *= (1 - smooth(chin, chin * 1.5, d)) * (1 - smooth(hw * 2.2, hw * 3.4, Math.abs(x - x0)));
+    const a = y - yh, b = z - zh; return out.set(0, (a * cs - b * sn - a) * w, (a * sn + b * cs - b) * w); };
+  const rise = parts.filter(([o, n]) => !single && (o === mo || LIP_UP.test(n) || /moust|upper (teeth|tooth)/.test(n) || (C.skin && /^mesh 48$/.test(n))) && o.geometry.attributes.position.count > 20 && !box(o).isEmpty() && Math.abs(box(o).min.y - ym) < hw * 1.2).map(p => p[0]); // above the line: lifted with it, never dropped
+  const v = new THREE.Vector3(), L = { kind: 'face', morphs: [], patch: null, open: 0, wide: 0, mood: C.mood || 0 };
+  // the skin's height at the mouth line, read off the parts themselves (what the mouth is laid on)
+  const N = 14, surf = new Float32Array(N + 1).fill(-1e9), deep = [-.6, -.45, -.33, -.22, -.1, 0, .1, .2, .3, .42, .55, .7, .85], low = deep.map(() => new Float32Array(N + 1).fill(-1e9)), tri = (P, a, b, c) => {
+    const ax = P[a * 3], ay = P[a * 3 + 1], bx = P[b * 3], by = P[b * 3 + 1], cx = P[c * 3], cy = P[c * 3 + 1]; if (Math.min(ay, by, cy) > ym + hw || Math.max(ay, by, cy) < ym - hw) return;
+    const lx = Math.min(ax, bx, cx), hx = Math.max(ax, bx, cx), q = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(q) < 1e-14) return;
+    for (let i = 0; i <= N; i++) { const x = x0 + (i / N * 2 - 1) * hw; if (x < lx || x > hx) continue;
+      for (let g = single ? 0 : 3; g < deep.length; g++) { const y = lineY(x) - deep[g] * hw, s = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / q, t = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / q; if (s < -1e-3 || t < -1e-3 || s + t > 1.002) continue;
+        const z = s * P[a * 3 + 2] + t * P[b * 3 + 2] + (1 - s - t) * P[c * 3 + 2]; if (z < zm + hw) { if (deep[g] <= 0 && z > surf[i]) surf[i] = z; if (z > low[g][i]) low[g][i] = z; } } } };
+  const small = single ? [] : move.filter(o => !o.isSkinnedMesh && o.geometry.attributes.position.count <= 60 && !LIP_LO.test(lipNm(o)) && box(o).max.y < ym + hw * .2), hinges = new Map(); // a beard's many strands swing together on one hinge: a morph apiece would be a waste
+  L.hinges = []; L.th = th; for (const o of small) { let h = hinges.get(o.parent); if (!h) { h = new THREE.Group(); h.name = 'Jaw hinge'; const p = o.parent; R.root.add(h); h.position.set(x0, yh, zh); h.updateMatrixWorld(true); p.attach(h); h.userData.q = h.quaternion.clone(); h.userData.ax = new THREE.Vector3(1, 0, 0); hinges.set(p, h); L.hinges.push(h); } h.attach(o); o.userData.noBake = true; }
+  for (const o of [...move, ...rise]) {
+    const top = rise.includes(o), lip = LIP_LO.test(lipNm(o)) || LIP_UP.test(lipNm(o)); if (small.includes(o)) continue; const q = pts(o); if (!q) continue; const P = q.P, n = P.length / 3;
+    if (!top && !LIP_LO.test(lipNm(o)) && !(C.add && C.add.test(lipNm(o)))) { const ix = o.geometry.index, c = ix ? ix.count : n; for (let t = 0; t + 2 < c; t += 3) { const a = ix ? ix.getX(t) : t, b = ix ? ix.getX(t + 1) : t + 1, e = ix ? ix.getX(t + 2) : t + 2; if (q.W && !single && q.W[a] < .4) continue; tri(P, a, b, e); } }
+    let G = LIP.geo.get(o.geometry);
+    if (!G) { const op = new Float32Array(n * 3), rd = new Float32Array(n * 3); let any = false;
+      for (let i = 0; i < n; i++) { if (q.W && q.W[i] < .05) continue; const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (top) v.set(0, gap * .2 * lens(Math.abs(x - x0) / hw / 1.15) * (1 - smooth(0, hw * 1.3, Math.max(0, y - lineY(x) - hw * .12))), 0); else D(x, y, z, v); if (lip) v.x -= (x - x0) * .1; if (v.lengthSq() > 1e-12) { if (q.W) v.multiplyScalar(q.W[i]); v.applyMatrix3(q.back); op[i * 3] = v.x; op[i * 3 + 1] = v.y; op[i * 3 + 2] = v.z; any = true; }
+        if (lip) { v.set(-(x - x0) * .32, 0, hw * .08).applyMatrix3(q.back); rd[i * 3] = v.x; rd[i * 3 + 1] = v.y; rd[i * 3 + 2] = v.z; } }
+      if (!any) { LIP.geo.set(o.geometry, 'none'); continue; }
+      G = o.geometry.clone(); G.morphAttributes = { position: [new THREE.BufferAttribute(op, 3), new THREE.BufferAttribute(rd, 3)] }; G.morphTargetsRelative = true; LIP.geo.set(o.geometry, G); LIP.geo.set(G, G); }
+    if (G === 'none') continue;
+    o.geometry = G; o.updateMorphTargets(); o.userData.noBake = true; o.frustumCulled = false; L.morphs.push(o);
   }
-  if (m.userData.mouth) return (R.lips = { kind: 'scale', mouth: m.userData.mouth, base: m.userData.mouth.scale.y || 1, open: 0 });
-  const sm = m.getObjectByName('Gentle smile') || mm || lo;
-  if (sm) { nb(sm); return (R.lips = { kind: 'scale', mouth: sm, base: sm.scale.y || 1, open: 0 }); }
-  const eyes = []; m.traverse(o => { if (o.isMesh && /eye/i.test(o.name || '') && o.material && o.material.emissive && o.material.emissive.getHex()) eyes.push(o); });
-  if (eyes.length) { for (const e of eyes) e.material = e.material.clone(); return (R.lips = { kind: 'glow', eyes, base: eyes[0].material.emissiveIntensity || 1, open: 0 }); }
-  return (R.lips = null);
+  if (!L.morphs.length) return null;
+  if (mo && !mo.isSkinnedMesh) { const p = mo.parent, G = new THREE.Group(); G.name = 'Mouth line'; R.root.add(G); G.position.set(x0, ym, zm); G.updateMatrixWorld(true); p.attach(G); G.attach(mo); L.mouth = G; } // so a scene can set its curve (a grim line, a softer one)
+  if (up) up.userData.noBake = true; if (mo) mo.userData.noBake = true; if (inn) inn.userData.noBake = true;
+  for (let i = 0; i <= N; i++) { if (surf[i] < -1e8) surf[i] = surf[i - 1] > -1e8 ? surf[i - 1] : zm - hw * .25; let z = surf[i]; for (let g = 0; g < deep.length; g++) low[g][i] = z = Math.max(z, low[g][i]); } // (each depth: the furthest forward the skin comes from the line down to there)
+  // the mouth itself, laid on that skin: teeth above, the dark, a tongue, and the edge of a lower lip where the model has none
+  const eps = hw * (C.eps || (single ? .1 : .07)), rim = !lo && !single, sk = face ? face[0].material : move[0].material, lipC = new THREE.Color(sk && sk.color && !sk.map ? sk.color.getHex() : 0xb88a76).multiply(new THREE.Color(.72, .5, .5)); if (C.lip) lipC.set(C.lip);
+  const dark = new THREE.Color(C.dark || 0x1c0608), mid = new THREE.Color(C.dark || 0x3a0f12), teeth = new THREE.Color(soft ? 0x8f867a : 0xd9d2c4), tong = new THREE.Color(soft ? 0x4a1a1a : 0x8c3a3c);
+  const rows = [[0, dark, 1], [.05, teeth, .8], [.27, teeth, .8], [.3, dark, 1], [.62, mid, 1], [.72, tong, .72], [1, tong, .72], ...(rim ? [[1, lipC, 1], [1.2, lipC, 1]] : [])], nr = rows.length, nc = N + 1;
+  const base = new Float32Array(nr * nc * 3), op = new Float32Array(nr * nc * 3), rd = new Float32Array(nr * nc * 3), col = new Float32Array(nr * nc * 3), nor = new Float32Array(nr * nc * 3), idx = [];
+  for (let r = 0; r < nr; r++) for (let i = 0; i < nc; i++) { const [t, c, span] = rows[r], u = i / N * 2 - 1, x = x0 + u * hw * .97, y = lineY(x), k = (r * nc + i) * 3, z = low[single ? deep.length - 1 : Math.max(0, deep.findIndex(e => e >= Math.min(.85, t * (C.gap || .72))))][i] + eps; D(x, y - 1e-6, surf[i], v, true);
+    const cc = Math.abs(u) > span ? (r === 0 || r === 3 || r === 4 ? c : r < 3 ? dark : mid) : c; base[k] = x; base[k + 1] = y; base[k + 2] = z; { const up = gap * .2 * lens(Math.abs(u) / 1.15) * Math.max(0, 1 - t); op[k] = -(x - x0) * .1; op[k + 1] = v.y * t + up; op[k + 2] = t > 1 ? hw * .02 : 0; } rd[k] = -(x - x0) * .32; col[k] = cc.r; col[k + 1] = cc.g; col[k + 2] = cc.b; nor[k + 1] = .1; nor[k + 2] = 1;
+    if (r && i) { const a = (r - 1) * nc + i - 1, b = a + 1, d = r * nc + i - 1, e = d + 1; if (!(rim && r === nr - 2)) idx.push(a, d, b, b, d, e); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(base, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.morphAttributes.position = [new THREE.BufferAttribute(op, 3), new THREE.BufferAttribute(rd, 3)]; g.morphTargetsRelative = true;
+  const pm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); pm.name = 'Speaking mouth'; pm.material.userData.noUp = true; pm.frustumCulled = false; pm.visible = false; pm.userData.noBake = pm.userData.noMeasure = true;
+  R.root.add(pm); pm.rotation.y = C.yaw || 0; pm.updateMatrixWorld(true); const f0 = face ? face[0] : move.find(o => !small.includes(o)); let hold = f0.isSkinnedMesh ? f0.skeleton.bones[(pts(f0) || {}).b] || f0.skeleton.bones.find(b => /^head/i.test(b.name || '')) : f0.parent; if (!f0.isSkinnedMesh && /^jaw$/i.test(hold.name || '')) hold = hold.parent; hold.attach(pm); // it goes where the head goes
+  L.patch = pm; return L;
 }
-function lipApply(L, o) {
-  if (!L.kind) { L.jaw.rotation.x = L.base + .05 + o * .26; if (L.mouth) L.mouth.scale.y = -.85 * (1 + o * 3.2); return; } // Orion's face (faceRig)
-  if (L.kind === 'bone' || L.kind === 'hinge') { L.jaw.rotation.x = L.base + o * L.amp; if (L.mouth) L.mouth.scale.y = 1 + o * 2.4; }
-  else if (L.kind === 'scale') L.mouth.scale.y = L.base * (1 + o * 2.6);
-  else if (L.kind === 'glow') for (const e of L.eyes) e.material.emissiveIntensity = L.base * (1 + o * 1.8);
+const LIP_Q = new THREE.Quaternion();
+function lipApply(L, o, w = 0) {
+  if (L.kind === 'face') { const r = clamp(-w, -.35, 1) * Math.min(1, o * 3); for (const m of L.morphs) if (m.morphTargetInfluences) { m.morphTargetInfluences[0] = o; m.morphTargetInfluences[1] = r; }
+    for (const h of L.hinges || []) h.quaternion.copy(h.userData.q).multiply(LIP_Q.setFromAxisAngle(h.userData.ax, o * L.th));
+    if (L.patch) { L.patch.visible = o > .02; L.patch.morphTargetInfluences[0] = o; L.patch.morphTargetInfluences[1] = r; } }
+  else if (L.kind === 'bone') { L.jaw.rotation.x = L.base + o * L.amp; }
+  else if (L.kind === 'mask') { for (const g of L.plate || []) g.position.y = -o * L.drop; }
+  else if (L.kind === 'scale') L.mouth.scale.set(L.bx * (1 - Math.max(0, -w) * o * .4 + Math.max(0, w) * o * .15), L.base * (1 + o * 6), L.mouth.scale.z);
+  if (L.lights) for (const q of L.lights) { q.m.material.emissive.copy(q.e).lerp(q.c, Math.min(1, o * 1.4)); q.m.material.emissiveIntensity = q.k * (1 - (L.hush || 0) * .6 * (1 - o)) + o * (L.kind === 'mask' ? 2.2 : 1.4); }
 }
-const lipFlap = () => { const t = performance.now() / 1000; return clamp(.42 + .34 * Math.sin(t * 17) + .22 * Math.sin(t * 29 + 1), 0, 1); };
-function speechLevel(who) {
-  const d = ex.dlg;
-  if (d && d.who === who && !d.choice && d.lines && d.lines[d.i] != null) {
-    const vb = d.bufs && d.bufs[d.i];
-    if (vb) return clamp((sfx.voiceLevel() - .015) / .24, 0, 1);
-    return d.n < d.lines[d.i].length ? lipFlap() : 0; // no recording yet: talk while the words appear
-  }
-  if (state === 'hawMars' || state === 'c4End') { const S = fb.sub; if (S && S.who === who && !S.done) return S.vo ? clamp((sfx.voiceLevel() - .015) / .24, 0, 1) : lipFlap(); } // the Sol speech and the endings: the line on screen
-  if (lipState.narrWho === who && performance.now() < lipState.narrUntil) return lipFlap(); // shouted lines over the action
-  return 0;
+function lipDrive(L, target, dt, own) { // ease the mouth to a shape: quick to open, a little slower to close (a mask's lights dim a little between words, so the words show)
+  if (!L) return; const [o, w] = target || LIP_SHUT; if (own !== false) L.own = performance.now();
+  L.open += (o - L.open) * Math.min(1, dt * (o > L.open ? 32 : 22)); L.wide += (w - L.wide) * Math.min(1, dt * 16); if (L.lights && L.lights.length) L.hush = clamp((L.hush || 0) + (target === LIP_SHUT ? -dt * 2 : dt * 5), 0, 1); if (L.open < .004 && !o) L.open = 0; lipApply(L, L.open, L.wide);
 }
-const LIP_SPEAKERS = {
-  'THOMAS HAWTHORNE': () => (state === 'hawMars' && HWM.haw) || (haw.R && haw.R.root.visible ? haw.R : null) || (esc.H && esc.H.R) || trial.actors.haw,
-  'DARIUS ANCIN': () => trial.actors.darius,
-  'NICO': () => (trial.on && trial.actors.nico) || esc.N,
-  'MALIA DE TORO': () => { const f = esc.foes.find(o => o.name === 'MALIA DE TORO'); return f && f.R; },
-  'CROXIAN MASCAR': () => { const f = esc.foes.find(o => o.name === 'CROXIAN MASCAR'); return (f && f.R) || (world.boss && world.boss.R) || (fb.C && fb.C.root.visible ? fb.C : null); },
-  'HFOS OFFICER': () => arr.officer,
-  'HFOS DOOR GUARD': () => LON.guards && LON.guards[2],
-  'HFOS GUARD': () => summon.G || (trial.actors.guards || [])[0],
-  'OBSIDNIA': () => state === 'c4End' && C4E.kind === 'tared' ? C4E.zark : null,
-  'ORION MASCAR': () => (state === 'c4End' && C4E.orion) || ((trial.on || esc.on) ? world.orion : null) // everywhere else his own tick moves his mouth
-};
 function lipsTick(dt) {
-  for (const who in LIP_SPEAKERS) {
-    let R = null; try { R = LIP_SPEAKERS[who](); } catch (e) {}
-    if (!R || !R.model) continue;
-    const L = R.lips === undefined ? speakRig(R) : R.lips; if (!L) continue;
-    const target = speechLevel(who);
-    L.open += (target - L.open) * Math.min(1, dt * (target > L.open ? 28 : 14));
-    if (target > 0 || L.open > .003 || L.moving) { lipApply(L, L.open); L.moving = L.open > .003; }
-  }
+  const now = performance.now(), say = lipSpeech(), want = new Map(), key = state + '|' + say.map(s => s[0]).join('|');
+  if (key !== LIP.key || now - LIP.at > 250) { LIP.key = key; LIP.at = now; LIP.found = say.map(s => lipFind(s[0])); for (const [S, on] of LIP.seen) if (now - on.t > 4000) LIP.seen.delete(S); } // who that is: looked up as the speaker changes, and a few times a second (a cut, someone walking in)
+  say.forEach((s, i) => { for (const R of LIP.found[i] || []) { const L = R.lips === undefined ? speakRig(R) : R.lips; if (L && !(L.own && now - L.own < 200)) want.set(L, s[1]); } });
+  for (const L of want.keys()) LIP.live.add(L);
+  for (const L of LIP.live) { if (L.own && now - L.own < 200) { LIP.live.delete(L); continue; } lipDrive(L, want.get(L) || LIP_SHUT, dt, false); if (!want.has(L) && !L.open && !L.hush) LIP.live.delete(L); }
 }
-{ const pn = sfx.playNarr.bind(sfx); sfx.playNarr = (b, v) => { if (b) lipState.narrUntil = performance.now() + b.duration * 1000; return pn(b, v); }; }
 function londonGuardsTick(dt) {
   hawthorneTick(dt); summonTick(dt); escapeTick(dt);
   if (!LON.guards || curArea() !== 'europe') return;
@@ -27294,7 +27431,7 @@ async function shipCrewPlace() {
 }
 async function compRigFor(id) { // a fresh rig of a companion, for the ship
   if (id === 'nico') return nicoCompanionRig();
-  if (id === 'orion') { const el = document.getElementById('cpOrion'), bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); const R = autoRig(SkeletonUtils.clone(await parseGlb(u8.buffer)), 1.85); armRig(R, 'rifle'); return R; }
+  if (id === 'orion') { const el = document.getElementById('cpOrion'), bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); const R = autoRig(SkeletonUtils.clone(await parseGlb(u8.buffer, 'cpOrion')), 1.85); armRig(R, 'rifle'); return R; }
   const c = charById(id); return c ? loadCharRig(c, 1.85) : companionRig(id); // Hak, Darius, Vishara, a Pontifex, Khazglar…: the rig they walk with on the ground
 }
 /* ---- followers come aboard: whoever is following you walks the Nostra's decks behind you, the way they do on the ground.
@@ -27550,7 +27687,7 @@ async function companionRig(id) { // the rig any companion walks and fights with
   if (String(id).startsWith('pont:')) { const R = await pontRig(pontById(id.slice(5))); if (!R) throw new Error('no Pontifex ' + id); return R; }
   const L = COMPANIONS.find(o => o.id === id && o.tag), red = id === 'javek' && fallenComp('javek'), tag = red ? 'cpJavekR' : L && L.tag; // fallen Javek: hood, cape and glasses off, the red optical sensor back in his goggles
   if (L) { await glbReady(tag); const el = document.getElementById(tag); if (!el) throw new Error('no model for ' + id); const bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const sc = await parseGlb(u8.buffer); if (L.mod === 'kizna') feminiseRobot(sc); const R = autoRig(gearNoMeasure(SkeletonUtils.clone(sc)), L.h || 1.9); armRig(R, L.weapon || 'none'); if (id === 'javek') R.javekRed = red;
+    const sc = await parseGlb(u8.buffer, tag); if (L.mod === 'kizna') feminiseRobot(sc); const R = autoRig(gearNoMeasure(SkeletonUtils.clone(sc)), L.h || 1.9); armRig(R, L.weapon || 'none'); if (id === 'javek') R.javekRed = red;
     if (id === 'khazglar') { const own = []; R.model.traverse(o => { if (/^weapon$/i.test(o.name || '')) own.push(o); }); for (const o of own) if (o.parent) o.parent.remove(o); // the model carries a hammer of its own: one hammer, not two
       const sock = R.rh ? boneSocket(R.rh) : R.ra ? handSocket(R.ra) : null; if (sock) { const H = makeKhzHammer(); sock.add(H); R.gear.push(H); } R.weapon = 'sword'; } // his legendary hammer
     return R; }
@@ -27558,7 +27695,7 @@ async function companionRig(id) { // the rig any companion walks and fights with
 }
 async function nicoCompanionRig() { // a rig of her own (the escape and the menu have theirs), with her two pistols
   const el = document.getElementById('nicoGlb'); if (!el) throw new Error('no Nico model');
-  nicoSrcP = nicoSrcP || (async () => { const bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return parseGlb(u8.buffer); })();
+  nicoSrcP = nicoSrcP || (async () => { const bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return parseGlb(u8.buffer, 'nicoGlb'); })();
   const R = autoRig(SkeletonUtils.clone(await nicoSrcP), 1.72); armRig(R, 'pistols'); R.gearKind = 'pistols'; return R;
 }
 function nicoGear(R, kind) { // pistols, or Orion's kind of obsidian pickaxe when she's mining
@@ -32221,7 +32358,7 @@ async function loadNico(pregnant) {
   if (nicoCache[key]) return nicoCache[key];
   const el = document.getElementById('nicoGlb'); if (!el) return null;
   const bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  const sc = await parseGlb(u8.buffer), g = new THREE.Group(); g.add(sc);
+  const sc = await parseGlb(u8.buffer, 'nicoGlb'), g = new THREE.Group(); g.add(sc);
   sc.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
   if (pregnant) {
     const top = sc.getObjectByName('White sleeveless top');
@@ -32232,7 +32369,7 @@ async function loadNico(pregnant) {
   }
   sc.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(sc); g.scale.setScalar(1.72 / Math.max(.01, b.max.y - b.min.y)); sc.position.y = -b.min.y;
-  g.userData.mouth = sc.getObjectByName('Gentle smile');
+  g.userData.glb = 'nicoGlb';
   nicoCache[key] = g; return g;
 }
 const FARM_SEQ = [
@@ -32283,12 +32420,12 @@ async function startFarmInterior() {
   if (!fhc.orion) {
     try {
       const el = document.getElementById('cpOrion'), bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      const R = autoRig(SkeletonUtils.clone(await parseGlb(u8.buffer)), 1.85); armRig(R, 'none'); R.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); R.lips = faceRig(R.root); fhc.orion = R;
+      const R = autoRig(SkeletonUtils.clone(await parseGlb(u8.buffer, 'cpOrion')), 1.85); armRig(R, 'none'); R.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); speakRig(R); fhc.orion = R;
     } catch (e) { console.warn('Orion (farm) failed', e); }
   }
   await new Promise(r => setTimeout(r, 1150));
   if (fhc.orion) { fhc.scene.add(fhc.orion.root); fhc.orion.root.position.set(1.1, 0, .9); fhc.orion.root.rotation.set(0, Math.atan2(-2.35, -2.15), 0); fhc.orion.mode = 'idle'; if (fhc.orion.lips && fhc.orion.lips.mouth) fhc.orion.lips.mouth.scale.y = .7; }
-  if (nico) { fhc.scene.add(nico); nico.position.set(-1.25, 0, -1.25); nico.rotation.set(0, Math.atan2(2.35, 2.15), 0); fhc.nico = nico; }
+  if (nico) { fhc.scene.add(nico); nico.position.set(-1.25, 0, -1.25); nico.rotation.set(0, Math.atan2(2.35, 2.15), 0); if (fhc.nico !== nico) fhc.nicoR = lipStatic(nico, 1.72); fhc.nico = nico; }
   closeDialog(); state = 'farmCut'; fhc.t = 0; fhc.shot = -1;
   ui.xhud.classList.add('cineonly'); bo.style.opacity = 0;
   setTimeout(() => dialogSeq(FARM_SEQ, endFarmInterior, clips || []), 900);
@@ -32296,8 +32433,7 @@ async function startFarmInterior() {
 function farmCutTick(dt) {
   fhc.t += dt;
   const d = ex.dlg, who = d ? d.who : '', line = d ? FARM_SEQ.findIndex(g => g[1] === d.lines) : -1;
-  if (fhc.orion) { animRig(fhc.orion, dt); const L = fhc.orion.lips; if (L) { const t = who === 'ORION MASCAR', target = t ? clamp((sfx.voiceLevel() - .015) / .24, 0, 1) : 0; L.open += (target - L.open) * Math.min(1, dt * 18); L.jaw.rotation.x = L.base + L.open * .35; } }
-  if (fhc.nico && fhc.nico.userData.mouth) { const m = fhc.nico.userData.mouth, open = who === 'NICO' ? clamp((sfx.voiceLevel() - .015) / .24, 0, 1) : 0; m.scale.y = 1 + open * 2.2; }
+  if (fhc.orion) animRig(fhc.orion, dt);
   if (fhc.cradle) fhc.cradle.rotation.z = Math.sin(fhc.t * 1.1) * .045; // rocking gently
   // shots: Nico over Orion's shoulder, Orion over Nico's, and the cradle when the baby comes up
   const shot = line < 0 ? 0 : line === 2 || line === 4 ? 2 : who === 'NICO' ? 0 : 1;
@@ -32397,7 +32533,7 @@ function nhKeys(kind) { // the recording for each line nhLines(kind) gives, in t
 }
 async function nhRig(id) {
   if (id === 'daniel') return humanRig({ name: 'DANIEL BROWN', c: [0x6a7a4b, 0x4a3a2a], skin: 4 });
-  if (id === 'nico') { const g = await loadNico(false); if (!g) return null; const c = SkeletonUtils.clone(g); c.userData.mouth = c.getObjectByName('Gentle smile'); return { root: c, static: true }; }
+  if (id === 'nico') { const g = await loadNico(false); if (!g) return null; const c = SkeletonUtils.clone(g); c.userData.glb = 'nicoGlb'; return lipStatic(c, 1.72); }
   if (id === 'croxian') return glbRig('cpCroxianU', 1.85, 'none', true);
   if (id === 'orion') return glbRig('cpOrion', 1.85, 'none');
   return null;
@@ -32430,7 +32566,6 @@ function nicoHouseTick(dt) {
   NH.t += dt; const d = ex.dlg, who = d ? d.who : '';
   const ids = { 'DANIEL BROWN': 'daniel', NICO: 'nico', 'CROXIAN MASCAR': 'croxian', 'ORION MASCAR': 'orion' }, sp = NH.actors[ids[who]];
   for (const [id, R] of Object.entries(NH.actors)) { if (!R.static) animRig(R, dt); }
-  const nm = NH.actors.nico && NH.actors.nico.root.userData.mouth; if (nm) nm.scale.y = who === 'NICO' ? 1 + Math.abs(Math.sin(NH.t * 11)) * 1.6 : 1;
   if (fhc.cradle) fhc.cradle.rotation.z = Math.sin(NH.t * 1.1) * .045;
   // the speaker, over the shoulder of whoever they're talking to; a wide shot of the room between lines
   let pos, at;
@@ -32872,8 +33007,8 @@ async function placeOrion() {
     world.orionLoad = world.orionLoad || (async () => {
       const el = document.getElementById('cpOrion'); if (!el) return null;
       const bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      const R = autoRig(SkeletonUtils.clone(await parseGlb(u8.buffer)), 1.85); armRig(R, 'none'); R.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-      R.lips = faceRig(R.root); return (world.orion = R);
+      const R = autoRig(SkeletonUtils.clone(await parseGlb(u8.buffer, 'cpOrion')), 1.85); armRig(R, 'none'); R.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      speakRig(R); return (world.orion = R);
     })().catch(e => { console.error('Orion failed to load', e); world.orionLoad = null; return null; });
     if (!(await world.orionLoad)) return;
   }
@@ -32893,7 +33028,6 @@ function orionTick(dt) {
   else { if (orionJoined()) orionGear(R, 'rifle'); R.mode = 'idle'; if (d < 8) R.root.rotation.y = angLerp(R.root.rotation.y, Math.atan2(p.x - o.x, p.z - o.z), Math.min(1, dt * 3)); }
   animRig(R, dt);
   orionPhonePose(R, dt);
-  if (R.lips) { const t = !!(ex.dlg && ex.dlg.who === 'ORION MASCAR'), L = R.lips, target = t ? clamp((sfx.voiceLevel() - .015) / .24, 0, 1) : 0; L.open += (target - L.open) * Math.min(1, dt * (target > L.open ? 28 : 14)); L.jaw.rotation.x = L.base + L.open * .26; if (L.mouth) L.mouth.scale.y = .7 * (1 + L.open * 3.2); }
 }
 // ---- Orion Mascar as a companion: the same orders as James, his own replies (ORIONCOMMAND1–5, the same in Chapters II–V), level 14 and rising with you ----
 const OBARK = {
@@ -33017,7 +33151,7 @@ function menuOrion() {
   if (!menuOrionLoad) menuOrionLoad = (async () => {
     const el = document.getElementById('cpOrion'); if (!el) return null;
     const bin = atob(el.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const R = autoRig(SkeletonUtils.clone(await parseGlb(u8.buffer)), 1.85); armRig(R, 'none'); R.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    const R = autoRig(SkeletonUtils.clone(await parseGlb(u8.buffer, 'cpOrion')), 1.85); armRig(R, 'none'); R.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
     menuOrionR = R; return R;
   })().catch(() => null);
   menuOrionLoad.then(R => { if (!R || state !== 'title' || !orionJoined()) return; const p = player.position; scene.add(R.root); R.root.visible = true; R.root.position.set(p.x - 1.7, height(p.x - 1.7, p.z - .4), p.z - .4); R.mode = 'idle'; });
@@ -33600,18 +33734,7 @@ function loadLeader(sp) {
         m.position.set(-c.x, -b.min.y, -c.z);
         holder.scale.setScalar((LEADER_HEIGHT[sp] || 2) / Math.max(.01, b.max.y - b.min.y));
         m.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-        // lip sync rig: use the model's jaw joint, or hinge a jaw mesh like James's
-        let jaw = null, mouth = null;
-        m.traverse(o => { if (!jaw && !o.isMesh && /^jaw$/i.test(o.name || '')) jaw = o; });
-        if (!jaw) {
-          const jm = m.getObjectByName('Jaw'), mm = m.getObjectByName('Mouth_neutral') || m.getObjectByName('Mouth neutral');
-          if (jm && jm.parent) {
-            m.updateMatrixWorld(true);
-            jaw = new THREE.Group(); jaw.position.set(0, 1.565, -.03); jm.parent.add(jaw); jaw.updateMatrixWorld(true); jaw.attach(jm);
-            if (mm && mm.parent) { mouth = new THREE.Group(); mouth.position.set(0, 1.553, .18); mm.parent.add(mouth); mouth.updateMatrixWorld(true); mouth.attach(mm); }
-          }
-        }
-        holder.userData.lips = jaw ? { jaw, base: jaw.rotation.x, mouth, amp: sp === 'grek' ? .2 : .26, open: 0 } : null;
+        m.userData.glb = el.id; (dream.lipR = dream.lipR || {})[sp] = { root: holder, model: m, rest: new Map(), H: b.max.y - b.min.y }; speakRig(dream.lipR[sp]); // the mouth this one's face allows
         dream.leaders[sp] = holder; res(holder);
       }, () => res(null));
     } catch { res(null); }
@@ -33643,13 +33766,7 @@ function updateDream(dt) {
   camera.lookAt(0, h * .72, 0);
   if (dream.cur) {
     dream.cur.position.y = Math.sin(t * 1.1) * .03; dream.cur.rotation.y = Math.sin(t * .35) * .08;
-    const L = dream.cur.userData.lips;
-    if (L) {
-      const target = clamp((sfx.voiceLevel() - .015) / .24, 0, 1);
-      L.open += (target - L.open) * Math.min(1, dt * (target > L.open ? 28 : 14));
-      L.jaw.rotation.x = L.base + L.open * L.amp;
-      if (L.mouth) L.mouth.scale.y = 1 + L.open * 3.4;
-    }
+    const D = dream.lipR && dream.lipR[dream.sp]; if (D && D.lips) lipDrive(D.lips, ex.dlg && lipLine() || LIP_SHUT, dt);
   }
   dream.ring.rotation.z += dt * .3; dream.ring2.rotation.z -= dt * .18;
   const pa = dream.motes.geometry.attributes.position.array;
@@ -33882,7 +33999,7 @@ function faceOut(sc) {
   });
   return sc;
 }
-function parseGlb(buf) { return new Promise((res, rej) => new GLTFLoader().parse(buf, '', g => res(g.scene), e => rej(e))); }
+function parseGlb(buf, id) { return new Promise((res, rej) => new GLTFLoader().parse(buf, '', g => { if (id) g.scene.userData.glb = id; res(g.scene); }, e => rej(e))); } // id: the pack it came from (the lips know a character by it)
 function charScene(c) {
   if (charCache[c.id]) return charCache[c.id];
   charCache[c.id] = (async () => {
@@ -33890,7 +34007,7 @@ function charScene(c) {
     if (c.builtin) { await glbReady(c.tag); const bin = atob(document.getElementById(c.tag).textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); buf = u8.buffer; }
     else if (cc.pending && cc.pending.id === c.id) buf = cc.pending.data.slice(0);
     else { const rec = await idb.get(c.id); if (!rec) throw new Error('missing model'); buf = rec.data.slice(0); }
-    const sc = await parseGlb(buf);
+    const sc = await parseGlb(buf, c.builtin ? c.tag : null);
     if (c.tag === 'chSevirrus') sinisterEyes(sc);
     if (DEITY_TAGS[c.tag]) deityDress(sc, DEITY_TAGS[c.tag]); // Archamus and Lord Zark, as gods should look
     else if (IMPORT_TAGS[c.tag]) majestyDress(sc, IMPORT_TAGS[c.tag]); // Project BC, Sevirrus and Orion, majestic
@@ -34022,7 +34139,7 @@ function autoRig(src, targetH) {
     }
   }
   for (const o of [R.ra, R.la, R.raL, R.laL, R.rl, R.ll, R.rk, R.lk, R.neck, R.head, R.torso, R.hips]) if (o && !R.rest.has(o)) R.rest.set(o, o.rotation.clone());
-  return R;
+  return lipAdd(R);
 }
 function boneSocket(bone) {
   const s = new THREE.Group(), w = new THREE.Vector3(); bone.updateWorldMatrix(true, false); bone.getWorldScale(w);
@@ -35833,7 +35950,7 @@ function redSkinGrob(sc) { // Jaximus (and Roximus before him) were red-skinned:
 }
 function feminiseRobot(sc) {
   // Kizna: Charon's frame, slimmer and in rose and lilac, with swept-back antennae and a hip plate
-  sc.scale.x *= .84; sc.scale.z *= .9;
+  sc.scale.x *= .84; sc.scale.z *= .9; sc.userData.lipName = 'KIZNA';
   const rose = new THREE.Color(0xd46a9a), lilac = new THREE.Color(0x9a92b8);
   sc.traverse(o => {
     if (!o.isMesh || !o.material) return;
