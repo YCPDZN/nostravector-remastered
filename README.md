@@ -50,7 +50,9 @@ The full feature-by-feature history is in **[CHANGELOG.md](CHANGELOG.md)**.
 - **People:** every playthrough has its own 1,000 named people, made from the same seed as its terrain, so a new game has new people (residents are the only ones who carry over). They live in Ad-Nostra, New London, Earth's six cities, Alphinos, Karribassa, the Citadel el Erisconos, Carax (Grek only; in Malana for Chapter IV, back in Chapter V), Malana, Archiostal, Timpur Prime and Obra-Spira, and they are those cities' crowds. Each has a faction (Human Federation of Sol, Erisian Empire, Chompy Empire, Republic of Timpur, pirates, or none), a job, a house with a door you can knock on and an interior of its own, a daily routine, and trips to other worlds (traders and pirates travel most). They never take a resident slot. Talk to them and become friends, close friends, rivals or enemies, or fall for someone: a crush, dates, then partners. A close friend or partner can be asked to become a resident. Traders have names too. Pause → **People** lists everyone you've met. Saves made before this keep their 144 people and gain 856 more. Marriage and children are planned for a later update.
 - **Puppets and blocs:** Timpur and Eris answer to the Chompy Empire (Eris to Terra Imperia while Alexia holds it), and in Chapter III the Grek answer to the Order and the Catharsis to the Grek. War on one brings in its whole bloc. You can also set two factions on each other: each calls its puppets, and one set on its own puppet loses it. Set the Catharsis on the Grek in Chapter III and Lord Zark's fleet dashes from Ulmira to Carax; if Am-Grek falls there, he surrenders the Grek's lands to Zark.
 - **Enemy deputies:** every ruler you're at war with appoints a deputy, as you can: a resident picks a companion you offered them or their strongest guildmate, a faction leader a companion you lent them or one of their officers. Deputies defend worlds you bombard, counterattack and rally. Invade their world and beat them for the world and war score, then the ruler sends someone else to another world. On the main menu the leader stands behind their deputy, a hand on their shoulder, and every companion has lines for serving them.
-- **Keep a journal:** a notebook of your own with as many as 500 pages, for whatever you want to write. Each page is dated by the story: 2125 AD, then 2127 AD after the two years in Chapter IV.
+- **Keep a journal:** a notebook of your own with as many as 500 pages, for whatever you want to write, draw or stick in. Each page is dated by the story: 2125 AD, then 2127 AD after the two years in Chapter IV.
+- **Take photos:** press O, frame a shot with the world standing still, and stick it in your journal with a caption.
+- **Read residents’ diaries:** every resident keeps one, written from what really happens to them. Earn their trust and ask, or sneak a look and hope they don’t notice.
 - **Nostrapedia:** the in-game encyclopaedia of leaders, companions, ancient figures, Terra Imperia, the Primes and Vectors, and your own story's events.
 - **Custom creations:** a species creator, a planet maker, ready-made and uploaded characters (.glb, rigged automatically), and an adventure maker you can play as anyone.
 
@@ -75,6 +77,7 @@ The full feature-by-feature history is in **[CHANGELOG.md](CHANGELOG.md)**.
 | Build | BUILD (Undo last piece in the menu) · ATTACK to place · TAKE to dismantle | B to open · F to place · Z to undo · E to dismantle · X to stop |
 | Inventory and crafting | Bag | I or Tab |
 | Journal | ☰, then Journal | J, or Esc, then Journal |
+| Camera | ☰, then Camera | O, or Esc, then Camera |
 | Map | Tap the minimap | M (the galaxy map in space) |
 | Pause | ☰ | Esc |
 
