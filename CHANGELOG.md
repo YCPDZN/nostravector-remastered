@@ -4595,3 +4595,19 @@ Tested in a headless browser: writing, new pages, tearing out, both years, savin
 - **Residents you already have** start with what's on record: the day they set out, and their empire, guild, house and roommates.
 
 Tested in a headless browser: photos on foot and in space, on Low and High; selfies, hiding, captions, throwing photos away, saving and loading; drawing, rubbing out, undo and editing a sketch later; diaries from real wars, deaths, guilds and lair runs, asking, sneaking, getting caught and apologising; and phone sizes both ways up. The journal's own tests still pass. No errors. Not tested on a real phone, on Ultra, aboard your ship, or inside a lair.
+
+## Throne rooms you can walk into
+**The Bastion of Carax, white and gold.** In Chapter III the Bastion is white stone with gold trim, gold braziers and a gold spire light, until the Catharsis takes it (then it's black and red, as in Chapters IV and V). Climb to the top floor and the doors open on **Am-Grek's throne room**. He receives you in front of his throne. He's there in Chapter III only.
+
+**Every seat of power has an interior.** Walk up to the gate at the front of each capital (press E / tap ENTER):
+- **Alphinos, Aridaxx:** Hak Chompjak. In Chapter III he's at Karribassa and in Chapter IV on the palace steps, as the story needs, so the hall is empty then.
+- **The Citadel el Erisconos, Eris:** Vishara before the coup and after the restoration; Alexia while she rules.
+- **Archiostal:** Archamus and Am-Grek in Chapter V (and Am-Grek in Chapter IV after the two years). In Chapters III and IV Archamus stays out in the gardens, where you fight him.
+- **Timpur, Timpur Prime:** a new capital city, with **Timpur IV** on his throne. Ask him about his history: the Taredesiban Empire, its fall, the Confederation and the Republic.
+- **The House of Commons, New London:** from Chapter III the Parliament door opens on the chamber, with its green benches. **Darius Ancin** sits there in Chapter V. Chapter II's trial is unchanged.
+
+**Talking to them.** Their lines are written, not voiced. The first time each chapter they greet you by how things stand (allies, at war, conquered), then: **Ask anything…** (type a question and they answer from what they know: themselves, their people, the war, the other leaders, the places you name), **Is there anything I can do for you?** (their side quests), their own story, and farewell. Anyone dead, defeated or driven out isn't there.
+
+**Side quests move inside.** In Chapter V the leaders with a hall (Hak, Vishara, Archamus, Am-Grek, Timpur IV and Darius) give and take their quests there, not on the street. Quests from Darius are handed in on Earth.
+
+Tested in a headless browser with a Chapter III save (the white Bastion, the climb, Am-Grek, questions, leaving back to the top floor) and a Chapter V save (every gate, every leader, their quests, Timpur IV's history, and the Commons). No errors. Not tested on a real phone or in Chapter IV.
