@@ -4547,3 +4547,9 @@ The black holes at the hearts of the other galaxies (M31* in Andromeda, LMC*, SM
 - **Lost again:** "…and no one holds them now." The save remembers which of these systems have ever had a world held.
 
 Tested in a headless browser: M31* before and after the Terran Empire took Alt-Zerry, and after it lost it again; LMC* with Nubecula as your colony; and Cyrannus, never touched. No errors.
+
+## Longer names
+Wanderers and residents can have names of up to **28 characters** (it was 14), spaces included. The new limit applies when you create a wanderer, edit one, or edit a resident. Names already in your saves stay as they are; edit them to make them longer.
+- **Allowed characters:** unchanged (A–Z, 0–9, spaces, full stops and hyphens).
+- **Main menu:** a long name beside Wanderers wraps onto another line instead of widening the menu on small phones.
+- **Cantina brawls:** a long name wraps inside its own half of the fight bar.
