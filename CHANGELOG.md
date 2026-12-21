@@ -4621,3 +4621,25 @@ At war with a leader who has a throne room, under any casus belli (Annihilation,
 - Zark, Hawthorne, resident rulers, the Terran Emperor and companions you put on a throne still fight you in their halls as before.
 
 Tested in a headless browser: Hak (Subjugation), Vishara (Tribute, then withdrawing and challenging again), Am-Grek and Archamus in Archiostal, Timpur IV, and Am-Grek in the white Bastion in Chapter III (Vassalisation), through the menu, the fight, the win and back into the hall. No errors. Not tested: Alexia, Darius in the Commons, Restoration and Annihilation wars, or a real phone.
+
+## Difficulty
+Six difficulties, one per wanderer. Saves from before this count as **Normal**.
+
+| | Enemies' damage | Your damage | Storms, heat and cold (Hell = as before) | Out of air | XP |
+|---|---|---|---|---|---|
+| **Narrative** | ÷ 3 | × 2.5 | × 0.08 (five times gentler than Normal) | ÷ 5 | × 2 |
+| **Easy** | ÷ 2 | × 1.25 | × 0.13 (three times gentler than Normal) | ÷ 3 | × 1.25 |
+| **Normal** | × 1 | × 1 | × 0.4 | × 1 | × 1 |
+| **Hard** | × 1.25 | × 1 | × 0.6 | × 1 | × 0.85 |
+| **Brutal** | × 1.75 | × 1 | × 0.8 | × 1 | × 0.35 |
+| **Hell** | × 2.5 | × 1 | × 1 | × 1 | × 0.5 |
+
+- **Changing it:** pause → Options → Difficulty, or main menu → Settings → Difficulty. It takes effect at once, belongs to the wanderer you're playing, and is kept when you save.
+- **Starting difficulty:** pick it in the character creator (Identity), or set what new wanderers begin on in Settings → Starting difficulty.
+- **Enemies' damage** covers wildlife, bosses, guards, brawls, the creatures aboard your ship and ships in space, against you, your companions and your ship. **Your damage** is your own blows, rifles and ship's guns, not your companions'.
+- **Weather** covers how fast storms, heat and cold drain your hazard protection, the burning or freezing after that, the singularity storm's radiation and falling debris, and Antarctica's super blizzard (about 90 seconds in the open on Hell, nearly four minutes on Normal).
+- **Not affected:** custom adventures, which have a difficulty of their own.
+- **Fixed on the way:** taking damage from running out of air no longer breaks your movement speed.
+- The numbers are all in one table, `DIFFS`, near the top of the game's script.
+
+Tested in a headless browser: every difficulty's storm times on Vey, Carax, Nadir and in the blizzard (Hell matches the old game exactly), damage both ways, ship damage and XP; choosing it in the creator, Settings and Options; editing, saving and reloading; old saves loading as Normal; and phone sizes both ways up. No errors. Not tested: a full fight or a whole chapter played through on each difficulty, or a real phone.
