@@ -4567,3 +4567,14 @@ Everyone who speaks on screen in a cutscene now moves their mouth, with a mouth 
 - **Off camera:** voices with nobody in shot (radio calls, "A VOICE IN THE DARK", your own first-person lines) have no lips to move.
 
 Tested in a headless browser: more than 30 scenes played through, logging whether the speaker's mouth moved on each line. Every speaker in shot moved. About 40 models were checked with the mouth shut, half open and wide open. With the real sound engine, the mouth followed the voice's loudness closely, at about 0.04 ms a frame. Not tested: touch controls, Ultra graphics, the ice-pier meeting with James, the pod landing, and most in-world conversations.
+
+## A journal of your own
+Your wanderer carries a paper notebook now. Make pages and type whatever you like: notes, plans, a diary, a story.
+- **Opening it:** press **J** on foot, aboard your ship or in space, or choose **Journal** in the pause menu (the way in on phones). The game pauses while you write, and none of its keys do anything but type. Esc closes it. J keeps its other jobs: punching in a brawl, and sending the leaders forward when they're with you.
+- **Pages:** each has a title and up to 20,000 characters, and there's room for 500. **New page** adds one at the end, the arrows turn them, and the list on the left goes straight to any page. **Tear out** removes one, and asks once more first.
+- **The year:** every page is stamped with the year it was started, and the chapter and place you were in. It's **2125 AD** from the Prologue to early Chapter IV, and **2127 AD** after the two years, through Chapter V. Old pages keep their date.
+- **One each:** every wanderer has a journal of their own.
+- **Saving:** the journal is kept when you save the game, like everything else, and it's in exported saves. It says **Not saved yet** until you do, with a **Save game** button beside it.
+- **On phones:** one page at a time, with **Pages** for the list, and the page shrinks to sit above the keyboard.
+
+Tested in a headless browser: writing, new pages, tearing out, both years, saving, loading, two wanderers, editing a wanderer, opening it on foot and in space, and phone sizes both ways up. No errors. Not tested on a real phone with its own keyboard.
