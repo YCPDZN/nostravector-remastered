@@ -91,6 +91,7 @@ The full feature-by-feature history is in **[CHANGELOG.md](CHANGELOG.md)**.
 - **There are three slots.** Each holds all your wanderers and puts you back exactly where you saved, in every chapter: on foot, driving, in space, aboard the Nostra, or partway through an escape.
 - **Saves are stored in the browser** (IndexedDB, with no practical size limit), so each browser and device keeps its own.
 - **Export / Import** (Save / Load screen) moves everything to another browser or device in one `.json` file. Export now and then on itch.io, because browsers can wipe site storage.
+- **Export GLB** (Wanderers screen, or a resident's bio) downloads that character's 3D model as a `.glb` file for Blender, Unity, Godot and the like.
 
 ---
 

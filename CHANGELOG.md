@@ -4643,3 +4643,15 @@ Six difficulties, one per wanderer. Saves from before this count as **Normal**.
 - The numbers are all in one table, `DIFFS`, near the top of the game's script.
 
 Tested in a headless browser: every difficulty's storm times on Vey, Carax, Nadir and in the blizzard (Hell matches the old game exactly), damage both ways, ship damage and XP; choosing it in the creator, Settings and Options; editing, saving and reloading; old saves loading as Normal; and phone sizes both ways up. No errors. Not tested: a full fight or a whole chapter played through on each difficulty, or a real phone.
+
+## Export a wanderer as a .glb
+**Wanderers → Export GLB** downloads the active wanderer's 3D model as one file (`nostravector-<name>.glb`) for Blender, Unity, Godot or any other 3D program. Tap a resident on the Wanderers screen for the same button at the bottom of their bio.
+
+- **As they look now:** species, face, hair, beard, outfit, colours, visor and how far your alignment has darkened them. Uplifted species, Pontifexes and Sisters export too.
+- **Ready to use:** in metres, feet on the ground, in the model's rest pose. A wanderer's limbs turn on parts named `RightArm`, `LeftArm`, `RightLeg` and `LeftLeg`. There is no skeleton or animation in the file, because the game moves the limbs in code.
+- **Not in the file:** armour and weapons you've equipped, and what only the game can draw (the edge-light, fine surface relief, auras).
+- **Internet:** the exporter is part of Three.js and loads from the same CDN the first time you use it.
+- **Fixed on the way:** on short desktop windows the Wanderers screen ran off the bottom, with Back out of reach. The list now shrinks to fit.
+- The code is one section of the game's script, "export a wanderer", after the Wanderers screen.
+
+Tested in a headless browser by clicking the buttons: all six species, every outfit, the residents and uplifted species in two saves, a Pontifex and a Sister, on the ordinary and the villain menu; with the exporter unreachable, then trying again; and phone sizes both ways up. The files pass the Khronos glTF validator with no errors. Not tested: a real phone, itch.io, residents made Taredesiban with the old button, or importing into Blender, Unity or Godot.
