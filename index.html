@@ -240,6 +240,9 @@ body.ch4 .res-chat .neutral b{color:#ffb0a8}
   .res-chat{left:50%;transform:translateX(-50%);bottom:auto;top:calc(var(--st) + 88px);width:min(300px,36vw);text-align:center} /* top centre, under CHAT and the wanted stars: clear of the objectives, the health bars and the stick */
   .res-chat div:nth-last-child(n+3){display:none}
 }
+/* a short desktop window: the Wanderers list gives way, so every button under it (Back above all) stays on the screen */
+@media (min-width:721px) and (min-aspect-ratio:1/1) and (min-height:521px) and (max-height:899px){ #title #rosterList{max-height:clamp(96px,calc(100vh - 556px),340px)} }
+@media (min-width:721px) and (min-aspect-ratio:1/1) and (min-height:521px) and (max-height:779px){ #title #rosterList{max-height:clamp(96px,calc(100vh - 484px),340px)}#mRoster>.mi{padding-top:11px;padding-bottom:11px} }
 /* phones held sideways: the title screen is only ~390px tall, so the logo shrinks, the rows tighten and the screen scrolls if it still must */
 @media (orientation:landscape) and (max-height:520px){
   #title{padding:calc(var(--st) + 14px) 24px calc(var(--sb) + 10px) calc(var(--sl) + max(24px,4vw));overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y;grid-template-rows:auto auto 1fr}
@@ -1569,6 +1572,7 @@ body.cc-ingame #cc{background:none} body.cc-ingame > *:not(#cc):not(#c):not(scri
       <button class="mi" id="rNew"><i>+</i><span>New wanderer</span><em class="arr">›</em></button>
       <button class="mi" id="rEdit"><i>—</i><span>Edit active</span><em class="arr">›</em></button>
       <button class="mi" id="rBio"><i>—</i><span>Bio · their story</span><em class="arr">›</em></button>
+      <button class="mi" id="rGlb"><i>—</i><span>Export GLB</span><em class="val">3D model</em></button>
       <button class="mi" id="rSend"><i>—</i><span>Send into the world</span><em class="arr">›</em></button>
       <button class="mi danger" id="rDel"><i>—</i><span>Delete active</span></button>
       <button class="mi back" data-go="mMain"><i>‹</i><span>Back</span></button>
@@ -4659,6 +4663,7 @@ const look = { ready: false };
 const graphite = new THREE.Color(0x2a2f3a);
 
 function clipFront(mat, ax, ay) {
+  mat.userData.clip = [ax, ay]; // (the .glb export cuts the same opening)
   mat.side = THREE.DoubleSide;
   mat.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNvP;')
@@ -5978,7 +5983,7 @@ function renderRoster() {
   $('#mRoster .sub-head').textContent = `Wanderers ${roster.length}/${MAX_WANDERERS} · tap to switch`;
   $('#rNew').disabled = roster.length >= MAX_WANDERERS;
   $('#rNew span').textContent = roster.length >= MAX_WANDERERS ? `Roster full (${MAX_WANDERERS})` : 'New wanderer';
-  $('#rEdit').disabled = !roster.length; $('#rDel').disabled = !roster.length; $('#rBio').disabled = !roster.length;
+  $('#rEdit').disabled = !roster.length; $('#rDel').disabled = !roster.length; $('#rBio').disabled = !roster.length; $('#rGlb').disabled = !roster.length || GLBX.busy;
   $('#rSend').disabled = roster.length < 2 || residents.length >= MAX_RESIDENTS; // someone has to stay behind to play, and the world holds 500
   if (residents.length >= MAX_RESIDENTS) $('#rSend span').textContent = `World full (${MAX_RESIDENTS} residents)`;
   // the wanderers you sent away: still here, living their own lives, never playable again
@@ -6026,6 +6031,116 @@ $('#rDel').addEventListener('click', () => {
 });
 $('#skipBtn').addEventListener('click', () => { sfx.click(); endIntro(); });
 
+
+/* ============ export a wanderer: their 3D model as a .glb file ============
+   Wanderers → Export GLB saves the active wanderer exactly as they look (species, face, hair, outfit, colours, alignment) for Blender,
+   Unity, Godot or any other 3D program; a resident's bio has the same button. They stand in the model's rest pose, in metres, feet on
+   the ground, with the limbs on pivots named RightArm, LeftArm, RightLeg and LeftLeg. A .glb can't hold the game's own shaders, so the
+   things those draw are made real first: the helmet's face opening is cut into its mesh, shells seen from inside are turned round, and
+   painted vertex colours are baked in. The edge-light, fine relief, auras and glows stay in the game; so do armour and weapons. */
+const GLBX = { busy: false, lib: null, limbs: { ra: 'RightArm', la: 'LeftArm', rl: 'RightLeg', ll: 'LeftLeg' } };
+const glbName = c => `nostravector-${String(c.name || 'wanderer').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'wanderer'}.glb`;
+async function glbBody(c) { // a copy of their body, ready to write out
+  if (c.resSp && (c.resSp !== 'taredesiban' || c.species !== 'taredesiban') && (c.resSp !== 'uplift' || c.resUp)) { const R = await resModel(c); return R && glbBake({ m: R.m, limbs: {} }, c); } // a Pontifex, a Sister, an uplifted species: their own models
+  const sp = spOf(c), of = outfitOf(c);
+  if (sp !== 'human') { if (!(await loadSpecies(sp))) return null; }
+  else {
+    if (!look.ready) return null;
+    for (const k of new Set(['hawthorne', faceOf(c)])) if (FACE_SRC[k]) await faceTemplate(k); // (Hawthorne's for the borrowed beard)
+    if (of !== 'suit' && !(await loadOutfit(of))) return null;
+  }
+  const was = lastLookC; // whoever is on screen: you, or a look you're trying on in the creator
+  try { // from here to the end nothing waits, so the change of body is never drawn
+    vileHeadOff(); applyLook(c);
+    const info = speciesInfo[curSpecies], m = SkeletonUtils.clone(info.model), src = [], dst = [], limbs = {};
+    info.model.traverse(o => src.push(o)); m.traverse(o => dst.push(o));
+    for (const o of [ex.held, BELLY.m, ...armorFx.parts]) { const i = o ? src.indexOf(o) : -1; if (i > 0 && dst[i].parent) dst[i].parent.remove(dst[i]); } // what you're holding and wearing belongs to the wanderer you're playing
+    for (const k in GLBX.limbs) { const i = src.indexOf(info.rig[k]); if (i >= 0) { limbs[k] = dst[i]; dst[i].rotation.set(0, 0, 0); } }
+    dst.forEach((o, i) => { if (o.isMesh) o.material = src[i].material; });
+    return glbBake({ m, limbs }, c); // (now, while the shared colours are theirs)
+  } finally { applyLook(was || wanderer); }
+}
+function glbClip(geo, [ax, ay]) { // the face opening clipFront draws in its shader, cut for real
+  const s = geo.index ? geo.toNonIndexed() : geo, P = s.attributes.position, N = s.attributes.normal, op = [], on = [];
+  const inside = p => p[2] > .02 && (p[0] / ax) ** 2 + ((p[1] - 1.689) / ay) ** 2 < 1;
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const edge = (a, b) => { let lo = 0, hi = 1; for (let i = 0; i < 18; i++) { const t = (lo + hi) / 2; if (inside(mix(a, b, t))) hi = t; else lo = t; } return mix(a, b, lo); }; // from a (kept) towards b (cut away)
+  const put = (...vs) => { for (const v of vs) { op.push(v[0], v[1], v[2]); on.push(v[3], v[4], v[5]); } };
+  const tri = (a, b, c, d) => {
+    if (d) { const ab = mix(a, b, .5), bc = mix(b, c, .5), ca = mix(c, a, .5); tri(a, ab, ca, d - 1); tri(ab, b, bc, d - 1); tri(ca, bc, c, d - 1); tri(ab, bc, ca, d - 1); return; }
+    const v = [a, b, c], cut = v.map(inside), n = cut.filter(Boolean).length; if (n === 3) return; if (!n) { put(a, b, c); return; }
+    const i = cut.indexOf(n === 1), p = v[i], q = v[(i + 1) % 3], r = v[(i + 2) % 3]; // the odd one out
+    if (n === 1) { const pq = edge(q, p), pr = edge(r, p); put(pq, q, r); put(pq, r, pr); } else put(p, edge(p, q), edge(p, r));
+  };
+  const at = i => [P.getX(i), P.getY(i), P.getZ(i), N.getX(i), N.getY(i), N.getZ(i)];
+  for (let i = 0; i < P.count; i += 3) tri(at(i), at(i + 1), at(i + 2), P.count < 9000 ? 1 : 0); // split once first, for a smooth rim
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(op, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(on, 3)); return g;
+}
+function glbFlip(geo) { // inside out: a .glb has no "seen from behind only"
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  for (const k in g.attributes) { const { array: a, itemSize: z, count } = g.attributes[k]; for (let i = 0; i < count; i += 3) for (let c = 0; c < z; c++) { const p = (i + 1) * z + c, q = p + z, t = a[p]; a[p] = a[q]; a[q] = t; } }
+  if (g.attributes.normal) { const n = g.attributes.normal.array; for (let i = 0; i < n.length; i++) n[i] = -n[i]; }
+  return g;
+}
+function glbBake({ m, limbs }, c) { // plain meshes and plain materials only; nothing the game is using is changed
+  const mats = new Map(), geos = new Map(), gone = [], MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'sheenColorMap', 'sheenRoughnessMap', 'transmissionMap'];
+  const plain = (old, white) => {
+    const M = old.isMeshPhysicalMaterial ? THREE.MeshPhysicalMaterial : old.isMeshBasicMaterial ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial, n = new M();
+    if (old.isMeshStandardMaterial || old.isMeshBasicMaterial) n.copy(old); else { n.name = old.name; if (old.color) n.color.copy(old.color); n.map = old.map || null; n.transparent = old.transparent; n.opacity = old.opacity; n.side = old.side; }
+    n.userData = {}; if (n.side === THREE.BackSide) n.side = THREE.FrontSide; if (white) n.color.set(0xffffff);
+    if (n.emissive) { const e = n.emissive, k = Math.max(e.r, e.g, e.b); if (!k) n.emissiveIntensity = 1; else if (k > 1) { e.multiplyScalar(1 / k); n.emissiveIntensity *= k; } } // a .glb's colours stop at 1: a brighter glow goes into its strength
+    for (const k of ['color', 'sheenColor']) if (n[k]) { const q = n[k]; q.setRGB(clamp(q.r, 0, 1), clamp(q.g, 0, 1), clamp(q.b, 0, 1), THREE.LinearSRGBColorSpace); }
+    const key = [n.type, n.name, n.side, n.transparent, n.opacity, n.alphaTest, n.vertexColors, n.metalness, n.roughness, n.emissiveIntensity, n.clearcoat, n.clearcoatRoughness, n.sheen, n.sheenRoughness, ...['color', 'emissive', 'sheenColor'].map(k => n[k] ? n[k].toArray().join() : ''), ...MAPS.map(k => n[k] ? n[k].uuid : '')].join('|');
+    if (!mats.has(key)) mats.set(key, n); return mats.get(key); // the same material once, however many parts wear it
+  };
+  const shape = (o, old) => {
+    const clip = old.userData.clip, back = old.side === THREE.BackSide, paint = old.vertexColors && o.geometry.attributes.color, uv = MAPS.some(k => old[k]);
+    const key = [o.geometry.uuid, clip || '', back, uv, paint ? old.color.toArray().join() : ''].join('|'); if (geos.has(key)) return geos.get(key);
+    let g = clip ? glbClip(o.geometry, clip) : back ? glbFlip(o.geometry) : o.geometry.clone(); g.userData = {};
+    if (!uv) for (const k of ['uv', 'uv1', 'uv2', 'uv3']) g.deleteAttribute(k);
+    if (paint) { const a = g.attributes.color, q = new Float32Array(a.count * 3), K = old.color; for (let i = 0; i < a.count; i++) { q[i * 3] = Math.min(1, a.getX(i) * K.r); q[i * 3 + 1] = Math.min(1, a.getY(i) * K.g); q[i * 3 + 2] = Math.min(1, a.getZ(i) * K.b); } g.setAttribute('color', new THREE.BufferAttribute(q, 3)); }
+    const n = g.attributes.normal; if (n) for (let i = 0; i < n.count; i++) { const x = n.getX(i), y = n.getY(i), z = n.getZ(i), l = Math.hypot(x, y, z); if (l > 1e-6) n.setXYZ(i, x / l, y / l, z / l); else n.setXYZ(i, 0, 1, 0); }
+    geos.set(key, g); return g;
+  };
+  let part = 0;
+  m.traverse(o => {
+    o.userData = {}; const mt = o.material, one = Array.isArray(mt) ? mt[0] : mt;
+    if (!o.visible || o.isLight || o.isPoints || o.isLine || o.isSprite || (o.isMesh && (!one || one.isShaderMaterial || one.blending === THREE.AdditiveBlending))) { gone.push(o); return; } // hidden parts, and light and smoke only the game can draw
+    if (!o.isMesh) return;
+    o.geometry = shape(o, one); o.material = Array.isArray(mt) ? mt.map(x => plain(x)) : plain(mt, mt.vertexColors && !!o.geometry.attributes.color);
+    if (!o.name) o.name = `part_${++part}`;
+  });
+  for (const o of gone) if (o.parent) o.parent.remove(o);
+  for (const k in limbs) limbs[k].name = GLBX.limbs[k];
+  const root = new THREE.Group(); root.name = String(c.name || 'Wanderer'); root.add(m); root.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(root); if (!b.isEmpty()) m.position.y -= b.min.y; root.updateMatrixWorld(true);
+  return root;
+}
+async function exportGlb(c) { // resolves to the file's name once it's downloading
+  if (GLBX.busy) return null; GLBX.busy = true;
+  try {
+    if (!GLBX.lib) GLBX.lib = import('three/addons/exporters/GLTFExporter.js').catch(e => { GLBX.lib = null; throw e; }); // fetched the first time it's wanted
+    const { GLTFExporter } = await GLBX.lib, root = await glbBody(c); if (!root) throw new Error('no model');
+    const buf = await new Promise((res, rej) => new GLTFExporter().parse(root, res, rej, { binary: true }));
+    const a = document.createElement('a'), url = window.URL.createObjectURL(new window.Blob([buf], { type: 'model/gltf-binary' }));
+    a.href = url; a.download = glbName(c); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => window.URL.revokeObjectURL(url), 5000);
+    return a.download;
+  } finally { GLBX.busy = false; }
+}
+async function exportGlbFrom(btn, c, say) { // from a button: it shows the work, then says how it went
+  if (GLBX.busy) return; const t = btn.querySelector('span') || btn, was = t.textContent; t.textContent = 'Exporting…'; btn.disabled = true;
+  await new Promise(r => setTimeout(r, 40)); // let that be drawn
+  try { const f = await exportGlb(c); if (f) { sfx.chime(); say(`${c.name} exported · ${f}`); } }
+  catch (e) { console.error('glb export', e); say('Couldn’t export. Check your connection and try again'); }
+  finally { t.textContent = was; btn.disabled = false; }
+}
+let rGlbT = 0;
+$('#rGlb').addEventListener('click', () => {
+  const c = roster.find(x => x.id === activeId); if (!c) return; sfx.click();
+  exportGlbFrom($('#rGlb'), wanderer && wanderer.id === c.id ? wanderer : c, m => {
+    const h = $('#mRoster .sub-head'); h.textContent = m; clearTimeout(rGlbT); rGlbT = setTimeout(() => { h.textContent = `Wanderers ${roster.length}/${MAX_WANDERERS} · tap to switch`; }, 5000);
+  });
+});
 
 /* ============ antarctica cutscene ============ */
 const aScene = new THREE.Scene();
@@ -41387,10 +41502,11 @@ function bioOpen(c) {
   el.querySelector('.bio-own-h').textContent = c.npc ? 'Your notes' : `In ${pr.p} own words`;
   ta.value = (c.bio && c.bio.text) || ''; ta.placeholder = c.npc ? `Your own notes on ${c.name}: how you met, what ${pr.s} told you, what you think of ${pr.o}.` : res ? `Write ${c.name}’s backstory, a memory, a secret: whatever makes ${pr.o} who ${pr.s} ${pr.pl ? 'are' : 'is'}.` : `Your own backstory for ${c.name}: where ${pr.s} grew up, what ${pr.s} lost, what ${pr.s} ${pr.pl ? 'fight' : 'fights'} for.`;
   const act = el.querySelector('.bio-act');
-  act.innerHTML = '<button data-save>Save</button>' + (res ? '<button data-per>Personality…</button>' : '') + '<button data-x>Close</button>';
+  act.innerHTML = '<button data-save>Save</button>' + (res ? '<button data-per>Personality…</button><button data-glb>Export GLB</button>' : '') + '<button data-x>Close</button>';
   act.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; sfx.click();
     if (b.hasAttribute('data-save')) { const t = ta.value.trim().slice(0, 1200), tgt = [c]; if (c.id === activeId) tgt.push(roster.find(x => x.id === activeId), wanderer); for (const o of tgt) if (o) { if (t) o.bio = { text: t, at: Date.now() }; else delete o.bio; } if (c.npc && c.gen) { const x = npcX(c.id); if (c.bio) x.bio = c.bio; else delete x.bio; } saveRoster(); /* (the one you're playing: its roster entry too) */ b.textContent = 'Saved'; setTimeout(() => { b.textContent = 'Save'; }, 1400); return; }
+    if (b.hasAttribute('data-glb')) { exportGlbFrom(b, c, m => { const s = el.querySelector('.bio-sub'); s.textContent = m; }); return; }
     el.classList.add('hidden');
     if (b.hasAttribute('data-per')) resPersonaOpen(c);
   };
