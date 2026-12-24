@@ -442,7 +442,7 @@ Coming down to a planet no longer drops you straight onto the ground. Below 420 
   - **Chichén Itzá:** El Castillo with its serpent stairs, the Great Ball Court, the Temple of the Warriors and the Thousand Columns, El Caracol and the Sacred Cenote, in the Yucatán jungle.
   - **The Colosseum:** half-ruined, with the arena and its hypogeum, the Arch of Constantine, the Forum and the pines of the Palatine.
   - **The Taj Mahal:** on the Yamuna, with its minarets, the mosque and its twin, the long pool and cypresses of the garden, and the Great Gate.
-- **Ad-Nostra** is marked on Kenya's coast. Land there and you set down outside the town, as before.
+- **Ad-Nostra** is marked at Cape Town, South Africa. Land there and you set down outside the town, as before.
 - **New London** is Federation airspace: you can fly past its skyline, but you're still wanted there, so you can't land.
 - **Continent enemies:** away from the cities, every continent has its own wildlife, hunting in packs, alone or from the air, with neutral herds that charge if you attack them and prey that bolts.
   - **Europe:** wolf packs, brown bears, wild boar and red deer.
@@ -502,7 +502,7 @@ You can now step into the ring yourself, the way Orion did in The Salt Lantern. 
 - Indoors, the roof lifts away and the camera stays inside the room.
 
 ### Ad-Nostra from the Nostra
-Land on Earth, board the Nostra and sit at the helm: **Fly to Ad-Nostra, East Africa** sets you down in the open ground north of Orion's farm. The town, the harbour and The Salt Lantern are a short walk west. Board the Nostra there and take off to return to orbit over Earth. Saves made at Ad-Nostra, or aboard there, come back to Ad-Nostra. The ferry south is closed while the Nostra waits outside town.
+Land on Earth, board the Nostra and sit at the helm: **Fly to Ad-Nostra, Cape Town** sets you down in the open ground north of Orion's farm. The town, the harbour and The Salt Lantern are a short walk west. Board the Nostra there and take off to return to orbit over Earth. Saves made at Ad-Nostra, or aboard there, come back to Ad-Nostra. The ferry south is closed while the Nostra waits outside town.
 
 ### The capitals, rebuilt
 Every tower's windows are now mapped by world position, so every tower has properly sized floors of lit rooms instead of stretched noise. Windows and street lines brighten as the sun goes down. Each city has a style of its own:
@@ -2497,7 +2497,7 @@ Docking used to drop you onto what was really a small green planet: open hills, 
 ### Busier cities, built to stay fast
 - **Crowded capitals:** Alphinos (90 people), Karribassa, Malana, Archiostal and Carax (60 each; Carax's Grek-era crowd, not Chapter IV's) now have real crowds, with **humans among the locals**: about three in ten.
 - **Earth's cities have people now:** New York (70, every skin tone), **New Kingston (55, Black Jamaicans)**, New Tokyo (70), New Beijing (60), New Paris (60) and New Cairo (55).
-- **Ad-Nostra's streets** have 40 people, mostly Black Kenyans on the coast, from Chapter II on.
+- **Ad-Nostra's streets** have 40 people, mostly Black South Africans, from Chapter II on.
 - **Performance-friendly by design.** Every citizen is just a few numbers walking about. Only the nearest wear a full animated body, from a small reusable pool (about 18 on computers, 6 on phones). The rest are simple silhouettes drawn all at once, and far ones barely update. Phones get about a third of the crowd. The capitals with crowds replace their old 14 or 20 full-body strollers with this.
 
 ### Menace or hero
@@ -2829,7 +2829,7 @@ None of this runs in New London, inside a lair, in a cutscene or during any scri
 - **Fix:** beating a phase now saves the next one the moment his health hits zero. Before, phase two was only saved a couple of seconds into the cutscene where the Frame drops in, and phase three only once the titanium Frame had loaded, so leaving or blacking out at the wrong moment could put you back a phase. The XP for beating him on foot is given at that moment too.
 
 ### Orion Mascar's fight is at his house
-- **He waits for you at his own house, in East Africa,** under his crimson beacon in front of it: the house where he found you in Chapter II. He no longer turns up wherever you land on Earth. Landing anywhere else on Earth tells you where he is instead.
+- **He waits for you at his own house, in Cape Town,** under his crimson beacon in front of it: the house where he found you in Chapter II. He no longer turns up wherever you land on Earth. Landing anywhere else on Earth tells you where he is instead.
 - **Getting there:** choose "Fly to Orion's house" at the helm when you're landed on Earth (it's there while he's waiting), or set down at **Orion's house**, a new place in Earth's sky beside Ad-Nostra and Nico's farmhouse. Its light is red while he's there. You're set down by your ship, about 40 m from him, with him and the house in front of you; the fight starts when you walk up to him.
 - He's placed whenever you're there with the side quest live: flying in, loading a save there, or coming to after a blackout. The objectives, the notices and the map marker all point to his house.
 
@@ -4655,3 +4655,10 @@ Tested in a headless browser: every difficulty's storm times on Vey, Carax, Nadi
 - The code is one section of the game's script, "export a wanderer", after the Wanderers screen.
 
 Tested in a headless browser by clicking the buttons: all six species, every outfit, the residents and uplifted species in two saves, a Pontifex and a Sister, on the ordinary and the villain menu; with the exporter unreachable, then trying again; and phone sizes both ways up. The files pass the Khronos glTF validator with no errors. Not tested: a real phone, itch.io, residents made Taredesiban with the old button, or importing into Blender, Unity or Godot.
+
+## Ad-Nostra is at Cape Town
+Ad-Nostra has moved from Kenya's coast to **Cape Town, South Africa** (33.92°S, 18.45°E). Orion's house and Nico's farmhouse moved with it and sit just inland, to the east.
+
+- **On the globe:** all three are marked at Cape Town, on dry land, with the Atlantic to the west as it is in the town itself. The map's coordinates in Ad-Nostra match.
+- **In the text:** the helm, notices, quest text, Nostrapedia and the map in Orion's house say Cape Town instead of East Africa.
+- **Not changed:** the town, its people, the savanna and its wildlife.
